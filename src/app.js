@@ -7964,7 +7964,7 @@ function renderTemplates() {
       box.addEventListener('change', () => dir8.set({ dir8: box.checked || undefined }));
       eight.append(el('label', { className: 'lock', title: 'Add the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions: 3 x 8 frames' }, [box, ' 8 directions']));
       if (o.dir8) {
-        const pick = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels, so the drawing stays as it is. Side view: the side each diagonal faces' },
+        const pick = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels, so the drawing stays as it is.' },
           Object.entries(DIAGONAL_MODES).map(([key, m]) => el('option', { value: key, textContent: m.label, selected: (o.diagonals || 'turned') === key })));
         pick.addEventListener('change', () => dir8.set({ diagonals: pick.value === 'turned' ? undefined : pick.value }));
         const only = el('input', { type: 'checkbox', className: 'tpl-only-diagonals', checked: !!o.onlyDiagonals });

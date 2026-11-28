@@ -55,7 +55,6 @@ export const DIAGONAL_MODES = {
   // into the turn, the face a pixel further, the body 1 to 2, the legs stay (a slight twist). Little
   // is squeezed, so the pixel art stays as drawn; no side picture is used.
   subtle: { label: 'Subtle', options: { near: 0.88, far: 1.0, shift: 2, skew: 2, faceShift: 1, body: { near: 0.92, far: 1.0, shift: 1 }, legs: { from: 0.66, shift: 0 } } },
-  side: { label: 'Side view', options: null },
 };
 
 /**

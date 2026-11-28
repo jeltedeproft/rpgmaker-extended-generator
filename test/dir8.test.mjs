@@ -33,8 +33,8 @@ test('turned diagonals: the front turned toward the side, one outline, never a s
   const blue = [...Array(20).keys()].filter((x) => at(0, x)[2] === 255);
   assert.ok(red.length && red.every((x) => x < 10), `the face moves left: ${red}`);
   assert.deepEqual(blue, [], 'the side picture adds nothing outside the outline');
-  // Side view: down-left is just the left picture.
-  assert.deepEqual([...diagonalsOf(walk, 'side').data.subarray(0, 20 * 20 * 4)], [...walk.data.subarray(20 * 20 * 4, 2 * 20 * 20 * 4)]);
+  // Side view is gone: a sheet saved with it is drawn Turned.
+  assert.deepEqual([...diagonalsOf(walk, 'side').data], [...d.data]);
 });
 
 test('turned diagonals: face parts (eyes, mouth...) move further toward the turn than the head', async () => {
