@@ -7936,7 +7936,7 @@ function renderTemplates() {
     return select;
   };
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
-  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onReset = null, onCrop = null, cropped = false, xp = false, dir8 = null }) => {
+  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null }) => {
     const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export' });
     tick.addEventListener('change', () => onToggle(tick.checked));
     // The standard sheets show their name as text of their own, so it looks (and is) changeable.
@@ -7945,38 +7945,34 @@ function renderTemplates() {
     const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take this sheet out of the list' });
     remove.addEventListener('click', onRemove);
     const actions = [remove];
-    if (onReset) {
-      const reset = el('button', { type: 'button', className: 'small-button', textContent: 'Reset', title: 'Back to the standard: its own name, parts, automatic size, 4 directions' });
-      reset.addEventListener('click', onReset);
-      actions.unshift(reset);
-    }
+
     if (base === 'FG' && onCrop) {
       const crop = el('button', { type: 'button', className: `small-button${cropped ? ' active' : ''}`, textContent: cropped ? 'Cropped' : 'Crop…',
         title: 'Cut it out of the whole portrait: pick the part (e.g. the face of a full-body picture); Width and Height set the size it is made' });
       crop.addEventListener('click', onCrop);
       actions.unshift(crop);
     }
-    // 8 directions (walk sheets): the diagonals made from the 4 directions, under them or alone.
-    const eight = el('div', { className: 'tpl-dir8' });
+    // Directions (walk sheets): 4, or 8 with the diagonals under them, or the diagonals alone; then
+    // how the diagonals are made.
+    let directions = el('span');
+    let made = el('span');
     if (dir8 && base === 'TV') {
       const o = dir8.get();
-      const box = el('input', { type: 'checkbox', className: 'tpl-dir8-on', checked: !!o.dir8 });
-      box.addEventListener('change', () => dir8.set({ dir8: box.checked || undefined }));
-      eight.append(el('label', { className: 'lock', title: 'Add the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions: 3 x 8 frames' }, [box, ' 8 directions']));
+      const value = !o.dir8 ? '4' : o.onlyDiagonals ? 'diagonals' : '8';
+      directions = el('select', { className: 'tpl-directions', title: '8 directions: the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions, 3 x 8 frames. Diagonals only: just the 4 diagonals' },
+        [['4', '4 directions'], ['8', '8 directions'], ['diagonals', '8 directions (diagonals only)']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
+      directions.addEventListener('change', () => dir8.set({ dir8: directions.value !== '4' || undefined, onlyDiagonals: directions.value === 'diagonals' || undefined }));
       if (o.dir8) {
-        const pick = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels, so the drawing stays as it is.' },
+        made = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels, so the drawing stays as it is' },
           Object.entries(DIAGONAL_MODES).map(([key, m]) => el('option', { value: key, textContent: m.label, selected: (o.diagonals || 'turned') === key })));
-        pick.addEventListener('change', () => dir8.set({ diagonals: pick.value === 'turned' ? undefined : pick.value }));
-        const only = el('input', { type: 'checkbox', className: 'tpl-only-diagonals', checked: !!o.onlyDiagonals });
-        only.addEventListener('change', () => dir8.set({ onlyDiagonals: only.checked || undefined }));
-        eight.append(pick, el('label', { className: 'lock', title: 'Leave out the walk rows (down, left, right, up): the sheet is just the 4 diagonals' }, [only, ' Diagonals only']));
+        made.addEventListener('change', () => dir8.set({ diagonals: made.value === 'turned' ? undefined : made.value }));
       }
     }
     return [tick, nameBox, partsSelect(base, onBase, xp),
       ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['width', 'height', 'columns', 'rows'][k], (v) => onSize(f, v))),
-      eight, el('div', { className: 'tpl-actions' }, actions)];
+      directions, made, el('div', { className: 'tpl-actions' }, actions)];
   };
-  const head = ['', 'Name', 'Made of', 'Width', 'Height', 'Columns', 'Rows', '8 directions', ''].map((text) => el('span', { className: 'tpl-head', textContent: text }));
+  const head = ['', 'Name', 'Made of', 'Width', 'Height', 'Columns', 'Rows', 'Directions', 'Diagonals', ''].map((text) => el('span', { className: 'tpl-head', textContent: text }));
   const builtIn = SHEET_KEYS.filter((sheet) => !sheetOption(sheet).removed).flatMap((sheet) => {
     const options = () => ((state.settings.sheetOptions ||= {})[sheet] ||= {});
     return row({
@@ -7984,13 +7980,6 @@ function renderTemplates() {
       onToggle: (on) => { options().off = !on || undefined; sheetsChanged(); },
       name: sheetOption(sheet).name, placeholder: SHEET_NAMES[sheet],
       onName: (v) => { options().name = v && v !== SHEET_NAMES[sheet] ? v : undefined; sheetsChanged(); },
-      onReset: () => {
-        const removed = sheetOption(sheet).removed;
-        state.settings.sheetOptions[sheet] = removed ? { removed } : {};
-        if (state.settings.templates) delete state.settings.templates[sheet];
-        sheetsChanged();
-        renderTemplates();
-      },
       dir8: { get: () => sheetOption(sheet), set: (v) => { Object.assign(options(), v); sheetsChanged(); renderTemplates(); } },
       base: sheetBase(sheet),
       onBase: (v) => { options().base = v === sheet ? undefined : v; sheetsChanged(); renderTemplates(); },
@@ -8025,8 +8014,7 @@ function renderTemplates() {
   }));
   $('template-grid').replaceChildren(...head, ...builtIn, ...extras);
   const removed = SHEET_KEYS.filter((s) => sheetOption(s).removed);
-  $('restore-sheets').hidden = !removed.length;
-  $('restore-sheets').textContent = `Bring back ${removed.map((s) => SHEET_NAMES[s]).join(', ')}`;
+
 }
 // ---------- crop: a portrait sheet cut out of the whole portrait ----------
 
@@ -8130,7 +8118,10 @@ $('crop-reset').addEventListener('click', () => {
 });
 
 $('restore-sheets').addEventListener('click', () => {
-  for (const s of SHEET_KEYS) if (state.settings.sheetOptions?.[s]) delete state.settings.sheetOptions[s].removed;
+  for (const s of SHEET_KEYS) {
+    if (state.settings.sheetOptions) delete state.settings.sheetOptions[s];
+    if (state.settings.templates) delete state.settings.templates[s];
+  }
   sheetsChanged();
   renderTemplates();
 });

@@ -380,11 +380,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .templates-dialog .assign-form { width: auto; }
 .template-grid input.tpl-num { width: 100%; min-width: 0; }
 .template-grid select { width: 100%; min-width: 0; }
-.template-grid { display: grid; grid-template-columns: 22px minmax(80px, 1fr) minmax(110px, 150px) repeat(4, minmax(56px, 64px)) minmax(120px, auto) auto; gap: 6px 6px; align-items: center; font-size: 12px; }
-.template-grid .tpl-dir8 { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.template-grid .tpl-dir8 select { width: 100%; }
-.template-grid .tpl-dir8 .lock { white-space: nowrap; display: flex; align-items: center; gap: 5px; }
-.template-grid .tpl-dir8 input[type="checkbox"] { width: auto; }
+.template-grid { display: grid; grid-template-columns: 22px minmax(80px, 1fr) minmax(110px, 150px) repeat(4, minmax(56px, 64px)) minmax(200px, 215px) minmax(100px, 120px) auto; gap: 6px 6px; align-items: center; font-size: 12px; }
 .template-grid .tpl-head { color: var(--muted); font-size: 11px; }
 .template-grid input[type="checkbox"] { margin: 0; justify-self: center; }
 .template-grid .tpl-name { width: 100%; min-width: 0; }
