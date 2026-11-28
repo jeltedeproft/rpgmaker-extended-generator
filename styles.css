@@ -421,6 +421,15 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .depth-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 #depth-canvas { image-rendering: pixelated; cursor: crosshair; border: 1px solid var(--line); border-radius: 6px; background: repeating-conic-gradient(#0000 0 25%, #8882 0 50%) 0 0 / 16px 16px; touch-action: none; }
 .depth-preview { display: grid; gap: 10px; }
+.depth-tools .tpl-num { width: 52px; }
+.depth-list-wrap { max-height: 220px; overflow: auto; }
+.depth-list { border-collapse: collapse; font-size: 12px; }
+.depth-list th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 6px; position: sticky; top: 0; background: var(--panel); }
+.depth-list td { padding: 2px 4px; }
+.depth-list .tpl-num { width: 52px; }
+.depth-list tr { cursor: pointer; }
+.depth-list tr.on td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.depth-list tr.muted td { opacity: 0.5; }
 .depth-preview figure { margin: 0; }
 .depth-preview canvas { image-rendering: pixelated; background: repeating-conic-gradient(#0000 0 25%, #8882 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
 .export-preview-list { display: grid; gap: 14px; overflow: auto; max-height: 75vh; }

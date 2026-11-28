@@ -98,3 +98,33 @@ test('depth points: a solid shape turns without gaps, a point pulled near moves 
   // Down-right: the other way.
   assert.ok(red(plain, 1, 20) > 24, `down-right: ${red(plain, 1, 20)}`);
 });
+
+test('depth points: each diagonal uses the two pictures it lies between; points per picture and per frame', async () => {
+  const { depthDiagonals, depthPointsOf } = await import('../src/dir8.js');
+  const { createImage } = await import('../src/recolor.js');
+  // Each direction a solid block of its own colour, the left picture's wider than the down one's.
+  const walk = createImage(144, 192);
+  const colours = [[200, 0, 0], [0, 200, 0], [0, 0, 200], [200, 200, 0]];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+    const [x0, x1] = r === 1 ? [4, 44] : [16, 32];
+    for (let y = 10; y < 40; y++) for (let x = x0; x < x1; x++) walk.data.set([...colours[r], 255], ((r * 48 + y) * 144 + c * 48 + x) * 4);
+  }
+  const has = (img, row, colour) => { for (let y = 0; y < 48; y++) for (let x = 48; x < 96; x++) { const i = ((row * 48 + y) * 144 + x) * 4; if (img.data[i + 3] && img.data[i] === colour[0] && img.data[i + 1] === colour[1] && img.data[i + 2] === colour[2]) return true; } return false; };
+  const both = depthDiagonals(walk, { angle: 35 });
+  // Down-left: the down picture, filled in from the left one; down-right never uses the left one.
+  assert.ok(has(both, 0, colours[0]) && has(both, 0, colours[1]), 'down-left: down and left');
+  assert.ok(!has(both, 1, colours[1]), 'down-right: no left');
+  const one = depthDiagonals(walk, { angle: 35, sides: false });
+  assert.ok(!has(one, 0, colours[1]), 'one picture only');
+  // Sets made before (front, back) still read as the down and up pictures.
+  assert.deepEqual(depthPointsOf({ front: [1], back: [2] }, 'down'), [1]);
+  assert.deepEqual(depthPointsOf({ front: [1], back: [2] }, 'up'), [2]);
+  assert.deepEqual(depthPointsOf({ views: { left: [3] }, front: [1] }, 'left'), [3]);
+  // A point for frame 2 only changes frame 2.
+  const p = { x: 0.5, y: 0.5, z: 0.3, r: 0.2, frame: 1 };
+  const framed = depthDiagonals(walk, { angle: 35, sides: false, views: { down: [p] } });
+  const plain = depthDiagonals(walk, { angle: 35, sides: false });
+  const same = (a, b, c) => { for (let y = 0; y < 48; y++) for (let x = c * 48; x < c * 48 + 48; x++) for (let k = 0; k < 4; k++) if (a.data[(y * 144 + x) * 4 + k] !== b.data[(y * 144 + x) * 4 + k]) return false; return true; };
+  assert.ok(same(framed, plain, 0) && same(framed, plain, 2), 'frames 1 and 3 as they were');
+  assert.ok(!same(framed, plain, 1), 'frame 2 changed');
+});

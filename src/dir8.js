@@ -55,7 +55,7 @@ export const DIAGONAL_MODES = {
   // into the turn, the face a pixel further, the body 1 to 2, the legs stay (a slight twist). Little
   // is squeezed, so the pixel art stays as drawn; no side picture is used.
   // Depth points: the front (or back) turned around its middle like a 3D shape, how deep each spot
-  // is set by points placed by hand (Edit depth…). See depthDiagonals.
+  // is set by points placed by hand (the close up of the walk: Depth points…). See depthDiagonals.
   depth: { label: 'Depth points', options: { depth: true } },
   subtle: { label: 'Subtle', options: { near: 0.88, far: 1.0, shift: 2, skew: 2, faceShift: 1, body: { near: 0.92, far: 1.0, shift: 1 }, legs: { from: 0.66, shift: 0 } } },
 };
@@ -168,15 +168,26 @@ export function diagonalWarp(walk, { cols, near = 0.8, far = 1.12, shift = 2, in
 }
 
 // ---------- depth points ----------
-// The diagonals made by turning the front (going down) or back (going up) picture around its
-// middle, as if it were a 3D shape: every pixel has a depth (how near it is), the picture is turned
-// by `angle` degrees and nearer pixels cover further ones. The depth: a rounded body (a parabola,
-// `round` of the frame width wide; 0 is flat), plus every point placed by hand: a smooth bump (or
-// dent, with a negative depth) of radius r around it. Points are in fractions of the frame, so one
-// set fits every frame and every frame size.
-export const DEPTH_DEFAULTS = { angle: 35, round: 0.33, front: [], back: [] };
+// The diagonals made by turning the pictures around their middle, as if they were 3D shapes: every
+// pixel has a depth (how near it is), and nearer pixels cover further ones. Each diagonal is made
+// from the two pictures it lies between (down-left: the down and the left picture): the nearer one
+// turned toward it, and the other one, turned the other way, filling in what the first doesn't
+// cover. The depth: a rounded body (a parabola, `round` of the frame width wide; 0 is flat), plus
+// every point placed by hand: a smooth bump (or, with a negative depth, a dent) of radius r around
+// it. Points are kept per picture (down, left, right, up), for every frame or one (frame: 0, 1, 2),
+// in fractions of the frame, so they fit every frame size.
+export const DEPTH_VIEWS = ['down', 'left', 'right', 'up'];
+export const DEPTH_DEFAULTS = { angle: 35, round: 0.33, sides: true };
+// Which way each picture faces, in degrees (0: toward you; -90: to the left).
+const FACING = { down: 0, left: -90, right: 90, up: 180 };
 
-/** How near each pixel of one frame is, in pixels (frame w x h, points of the front or back). */
+/** The points of one picture: depth.views[view], or (sets made before) front and back. */
+export function depthPointsOf(depth, view) {
+  const old = view === 'down' ? depth?.front : view === 'up' ? depth?.back : null;
+  return depth?.views?.[view] || old || [];
+}
+
+/** How near each pixel of one frame is, in pixels (frame w x h; the points that apply to it). */
 export function depthMap(w, h, points = [], round = DEPTH_DEFAULTS.round, height = 1) {
   const map = new Float32Array(w * h);
   const R = round * w;
@@ -199,6 +210,16 @@ export function depthMap(w, h, points = [], round = DEPTH_DEFAULTS.round, height
   return map;
 }
 
+/**
+ * How flat the rounded body has to be, turned by `beta` degrees, for its side going away not to
+ * fold behind itself (all rows at one column: a straight cut). Its slope at the edge is
+ * 2 x height; turned, a pixel there is cos - 2 x height x sin wide.
+ */
+const flatFor = (beta) => {
+  const b = (Math.abs(beta) * Math.PI) / 180;
+  return Math.min(1, (Math.cos(b) - 0.25) / Math.max(1e-6, 2 * Math.sin(b)));
+};
+
 /** The 4 diagonal rows (down-left, down-right, up-left, up-right) of a walk sheet, by depth. */
 export function depthDiagonals(walk, depth = {}, cols = null) {
   if (!walk || walk.height % 4) return walk;
@@ -207,63 +228,75 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   const n = cols || (walk.width % 3 === 0 ? 3 : Math.max(1, Math.round(walk.width / fh)));
   const fw = Math.floor(walk.width / n);
   const out = createImage(walk.width, walk.height);
-  const t = (o.angle * Math.PI) / 180;
-  // The rounded body is the same on every row: turned far, its side going away would fold behind
-  // itself at one column on every row, a straight cut. It is kept just flat enough not to fold (the
-  // far side squeezed, its outline kept); points placed by hand still can.
-  // (Its slope at the edge is 2 x height; turned, a pixel there is cos - 2 x height x sin wide.)
-  const height = Math.min(1, (Math.cos(t) - 0.25) / Math.max(1e-6, 2 * Math.sin(t)));
-  const maps = { front: depthMap(fw, fh, o.front, o.round, height), back: depthMap(fw, fh, o.back, o.round, height) };
+  const cx = fw / 2;
+  const maps = new Map();
+  const mapOf = (view, c, height) => {
+    const key = `${view}|${c}|${height}`;
+    if (!maps.has(key)) maps.set(key, depthMap(fw, fh, depthPointsOf(o, view).filter((p) => p.frame == null || p.frame === c), o.round, height));
+    return maps.get(key);
+  };
   const zBuf = new Float32Array(fw);
   const dBuf = new Float32Array(fw);
-  const cx = fw / 2;
-  // [diagonal row, the row it is made from, which way it turns: -1 left, 1 right]
-  for (const [d, main, dir] of [[0, 0, -1], [1, 0, 1], [2, 3, -1], [3, 3, 1]]) {
-    const back = main === 3;
-    const map = back ? maps.back : maps.front;
-    // Seen from the back, turning left brings the back's right side nearer.
-    const phi = (back ? -dir : dir) * t;
-    const cos = Math.cos(phi);
-    const sin = Math.sin(phi);
+  const taken = new Uint8Array(fw);
+  // One picture turned by beta degrees into row d: with fill, only where nothing is yet.
+  const turn = (d, view, beta, c, fill) => {
+    const row = DEPTH_VIEWS.indexOf(view);
+    const height = flatFor(beta);
+    const map = mapOf(view, c, height);
+    const b = (beta * Math.PI) / 180;
+    const cos = Math.cos(b);
+    const sin = Math.sin(b);
     // Turning moves the rounded body sideways by its average depth: moved back, so it stays in the
     // middle of the frame instead of sticking out of it.
     const back0 = (2 / 3) * height * o.round * fw * sin;
     // The depth between pixel middles, so the edge one pixel ends at is where the next one starts.
-    const zAt = (x, y) => {
-      const f = Math.min(fw - 1, Math.max(0, x - 0.5));
-      const i = Math.floor(f);
-      const j = Math.min(fw - 1, i + 1);
-      return map[y * fw + i] + (map[y * fw + j] - map[y * fw + i]) * (f - i);
-    };
-    for (let c = 0; c < n; c++) {
-      for (let y = 0; y < fh; y++) {
-        zBuf.fill(-Infinity);
-        dBuf.fill(Infinity);
-        const s = (main * fh + y) * walk.width + c * fw;
-        const o2 = (d * fh + y) * out.width + c * fw;
-        for (let x = 0; x < fw; x++) {
-          const si = (s + x) * 4;
-          if (!walk.data[si + 3]) continue;
-          // The pixel spans x..x+1: both edges turned, every pixel whose middle is between is it.
-          const a = cx + (x - cx) * cos + zAt(x, y) * sin - back0;
-          const b = cx + (x + 1 - cx) * cos + zAt(x + 1, y) * sin - back0;
-          const near = -(x + 0.5 - cx) * sin + map[y * fw + x] * cos;
-          const from = Math.round(Math.min(a, b));
-          // At most 3 pixels wide: where a point makes it curve away fast, no long streak.
-          const to = Math.min(from + 3, Math.max(from + 1, Math.round(Math.max(a, b))));
-          const mid = (a + b) / 2;
-          for (let tx = from; tx < to; tx++) {
-            if (tx < 0 || tx >= fw) continue;
-            // Clearly nearer covers; about as near (the same surface, squeezed): the pixel landing
-            // closest to this one's middle, so single-pixel details (a highlight) are kept.
-            const dist = Math.abs(mid - (tx + 0.5));
-            if (near < zBuf[tx] - 1 || (near <= zBuf[tx] + 1 && dist >= dBuf[tx])) continue;
-            zBuf[tx] = near;
-            dBuf[tx] = dist;
-            out.data.set(walk.data.subarray(si, si + 4), (o2 + tx) * 4);
-          }
+    for (let y = 0; y < fh; y++) {
+      const zAt = (x) => {
+        const f = Math.min(fw - 1, Math.max(0, x - 0.5));
+        const i = Math.floor(f);
+        const j = Math.min(fw - 1, i + 1);
+        return map[y * fw + i] + (map[y * fw + j] - map[y * fw + i]) * (f - i);
+      };
+      zBuf.fill(-Infinity);
+      dBuf.fill(Infinity);
+      const s = (row * fh + y) * walk.width + c * fw;
+      const o2 = (d * fh + y) * out.width + c * fw;
+      for (let x = 0; x < fw; x++) taken[x] = fill && out.data[(o2 + x) * 4 + 3] ? 1 : 0;
+      for (let x = 0; x < fw; x++) {
+        const si = (s + x) * 4;
+        if (!walk.data[si + 3]) continue;
+        // The pixel spans x..x+1: both edges turned, every pixel whose middle is between is it.
+        const a = cx + (x - cx) * cos + zAt(x) * sin - back0;
+        const e = cx + (x + 1 - cx) * cos + zAt(x + 1) * sin - back0;
+        const near = -(x + 0.5 - cx) * sin + map[y * fw + x] * cos;
+        const from = Math.round(Math.min(a, e));
+        // At most 3 pixels wide: where a point makes it curve away fast, no long streak.
+        const to = Math.min(from + 3, Math.max(from + 1, Math.round(Math.max(a, e))));
+        const mid = (a + e) / 2;
+        for (let tx = from; tx < to; tx++) {
+          if (tx < 0 || tx >= fw || taken[tx]) continue;
+          // Clearly nearer covers; about as near (the same surface, squeezed): the pixel landing
+          // closest to this one's middle, so single-pixel details (a highlight) are kept.
+          const dist = Math.abs(mid - (tx + 0.5));
+          if (near < zBuf[tx] - 1 || (near <= zBuf[tx] + 1 && dist >= dBuf[tx])) continue;
+          zBuf[tx] = near;
+          dBuf[tx] = dist;
+          out.data.set(walk.data.subarray(si, si + 4), (o2 + tx) * 4);
         }
       }
+    }
+  };
+  const norm = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+  // [diagonal row, which way it faces, the two pictures it lies between]
+  const DIAGONALS = [[0, -o.angle, 'down', 'left'], [1, o.angle, 'down', 'right'], [2, o.angle - 180, 'up', 'left'], [3, 180 - o.angle, 'up', 'right']];
+  for (const [d, facing, a, b] of DIAGONALS) {
+    const ba = norm(facing - FACING[a]);
+    const bb = norm(facing - FACING[b]);
+    // The picture nearer the diagonal first; the other fills in.
+    const [first, second] = Math.abs(ba) <= Math.abs(bb) ? [[a, ba], [b, bb]] : [[b, bb], [a, ba]];
+    for (let c = 0; c < n; c++) {
+      turn(d, first[0], first[1], c, false);
+      if (o.sides) turn(d, second[0], second[1], c, true);
     }
   }
   return out;

@@ -20,3 +20,17 @@ test('shrinking averages the covered pixels, by their alpha; growing repeats the
   assert.deepEqual([...big.data.subarray(0, 4)], [200, 0, 0, 255]);
   assert.deepEqual([...big.data.subarray(4, 8)], [200, 0, 0, 255]);
 });
+
+test('cropping every frame of a sheet to the same box, and 1 direction', async () => {
+  const { cropFrames, firstRows } = await import('../src/crop.js');
+  const { createImage } = await import('../src/recolor.js');
+  // 2 x 2 frames of 10 x 10; a dot at (4, 3) of every frame, with the frame's number in red.
+  const img = createImage(20, 20);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) img.data.set([r * 2 + c + 1, 0, 0, 255], ((r * 10 + 3) * 20 + c * 10 + 4) * 4);
+  const out = cropFrames(img, { w: 10, h: 10, cols: 2, rows: 2 }, { x: 2, y: 1, w: 6 });
+  assert.deepEqual([out.width, out.height], [12, 12]);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) assert.equal(out.data[((r * 6 + 2) * 12 + c * 6 + 2) * 4], r * 2 + c + 1);
+  const one = firstRows(img, 10);
+  assert.deepEqual([one.width, one.height], [20, 10]);
+  assert.equal(one.data[(3 * 20 + 14) * 4], 2);
+});

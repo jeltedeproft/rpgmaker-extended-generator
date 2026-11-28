@@ -1446,7 +1446,7 @@ try {
     const after = await size();
     check('8 directions: Only the diagonals makes 4 rows instead of 8', before.endsWith('x' + (2 * Number(after.split('x')[1]))) && after !== 'none', `${before} -> ${after}`);
     // The standard Walk sheet has the tick box too: its export (and preview) has the 8 rows.
-    await evaluate(`(() => { const s = document.querySelector('.tpl-directions'); s.value = '8'; s.dispatchEvent(new Event('change')); })()`);
+    await evaluate(`(() => { const s = document.querySelectorAll('.tpl-directions')[1]; s.value = '8'; s.dispatchEvent(new Event('change')); })()`);
     await sleep(1800);
     await evaluate(`(() => { document.getElementById('export-images').click(); return 1; })()`);
     await sleep(500);
@@ -1455,7 +1455,7 @@ try {
     const walkRows = await evaluate(`(() => { const c = document.querySelector('#export-preview-list canvas'); return c ? c.width + 'x' + c.height : 'none'; })()`);
     const [ww, wh] = walkRows.split('x').map(Number);
     check('8 directions ticked on Walk: its export has 8 rows', wh * 3 === ww * 8, walkRows);
-    await evaluate(`(() => { document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); const s = document.querySelector('.tpl-directions'); s.value = '4'; s.dispatchEvent(new Event('change')); return 1; })()`);
+    await evaluate(`(() => { document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); const s = document.querySelectorAll('.tpl-directions')[1]; s.value = '4'; s.dispatchEvent(new Event('change')); return 1; })()`);
     await sleep(1200);
     // A sheet saved as "Walk, 8 directions" (before the tick box) becomes a walk sheet with it ticked.
     await evaluate(`(() => { const s = JSON.parse(localStorage.getItem('xgen-settings') || '{}'); s.extraSheets = [{ id: 'old8', base: 'DIR8', name: 'Old 8' }]; localStorage.setItem('xgen-settings', JSON.stringify(s)); })()`);
@@ -1464,22 +1464,47 @@ try {
     const migrated = await evaluate(`(() => { const r = [...document.querySelectorAll('#template-grid .tpl-name')].pop(); const cells = []; for (let c = r; c; c = c.nextElementSibling) cells.push(c); return cells[1].value + '|' + cells[6].value; })()`);
     check('an old "Walk, 8 directions" sheet becomes Walk parts with 8 directions ticked', migrated === 'TV|8', migrated);
   }
-  // Depth points: picked as the diagonals of the Walk, the editor puts a point where it is clicked
-  // and it is saved with the sheet.
+  // Depth points: from the close up of the Walk (set to 8 directions), on the left picture too;
+  // a click puts a point on a pixel, saved with the sheet; its diagonals are then made with them.
   {
-    await evaluate(`(() => { document.getElementById('open-templates').click(); const s = document.querySelector('.tpl-directions'); s.value = '8'; s.dispatchEvent(new Event('change')); return 1; })()`);
-    await sleep(1200);
-    await evaluate(`(() => { const m = document.querySelector('.tpl-diagonals'); m.value = 'depth'; m.dispatchEvent(new Event('change')); return 1; })()`);
-    await sleep(1200);
-    const opened = await evaluate(`(() => { document.querySelector('.tpl-depth')?.click(); return document.getElementById('depth-dialog').open; })()`);
-    check('Depth points: Edit depth opens the editor', opened);
-    await evaluate(`(() => { const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const o = { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, pointerId: 1, bubbles: true }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); return 1; })()`);
-    await sleep(500);
-    const previews = await evaluate(`document.querySelectorAll('#depth-preview canvas').length`);
-    await evaluate(`document.getElementById('depth-dialog').close()`);
+    await evaluate(`(() => { document.getElementById('open-templates').click(); const s = document.querySelectorAll('.tpl-directions')[1]; s.value = '8'; s.dispatchEvent(new Event('change')); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1500);
-    const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV?.depth?.front || [])`);
-    check('Depth points: a click puts a point, saved with the sheet; the diagonals are shown', /"x":0\.5/.test(saved) && previews === 3, `${saved}, ${previews} previews`);
+    await evaluate(`(() => { document.getElementById('walk-canvas').click(); return 1; })()`);
+    await sleep(800);
+    const button = await evaluate(`!document.getElementById('focus-depth').hidden`);
+    await evaluate(`document.getElementById('focus-depth').click()`);
+    await sleep(800);
+    check('Depth points: in the close up of the Walk, opens the editor', button && await evaluate(`document.getElementById('depth-dialog').open`));
+    await evaluate(`(() => { document.querySelector('#depth-view [data-view="left"]').click(); const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const o = { clientX: r.left + r.width / 2 + 1, clientY: r.top + r.height * 0.4, pointerId: 1, bubbles: true }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); return 1; })()`);
+    await sleep(500);
+    const shown = await evaluate(`[document.querySelectorAll('#depth-preview canvas').length, document.querySelectorAll('#depth-list tr').length].join()`);
+    await evaluate(`(() => { document.getElementById('depth-dialog').close(); document.getElementById('focus-dialog').close(); return 1; })()`);
+    await sleep(1500);
+    const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV || {})`);
+    check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"diagonals":"depth"/.test(saved) && /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '3,2', `${saved}, ${shown}`);
+  }
+  // Every sheet: a Directions menu and Crop. The Walk at 1 direction exports only facing down;
+  // a sheet cropped exports every frame cut to the box.
+  {
+    await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
+    await sleep(500);
+    const rows = await evaluate(`[document.querySelectorAll('.tpl-directions').length, document.querySelectorAll('.tpl-crop').length, [...document.querySelectorAll('.tpl-directions')].map((s) => s.value).join(' ')].join('|')`);
+    check('Directions and Crop on every sheet; 1 direction for Portrait, Damage, Battler', /^(\d+)\|\1\|1 8 1 1( |$)/.test(rows), rows);
+    await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')][1]; s.value = '1'; s.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(1500);
+    const one = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent === 'Walk')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
+    await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
+    await sleep(500);
+    await evaluate(`(() => { [...document.querySelectorAll('.tpl-crop')][1].click(); return 1; })()`);
+    await sleep(500);
+    await evaluate(`(() => { const c = document.getElementById('crop-size'); c.value = 30; c.dispatchEvent(new Event('input')); return 1; })()`);
+    await sleep(1500);
+    await evaluate(`document.getElementById('crop-dialog').close()`);
+    const cut = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent === 'Walk')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
+    const [w, h] = one.split('x').map(Number);
+    check('Walk at 1 direction: one row; cropped: every frame cut to the box', w === h * 3 && cut === `${30 * 3}x30`, `${one}, cropped ${cut}`);
+    await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
+    await sleep(500);
     await evaluate(`(() => { document.getElementById('restore-sheets').click(); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1200);
   }

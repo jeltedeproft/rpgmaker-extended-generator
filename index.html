@@ -459,6 +459,7 @@
         <label class="lock small" title="The grid of the frame, one square per pixel, when it is big enough"><input type="checkbox" id="focus-grid"> pixel grid</label>
         <label class="lock small" title="An outline around the picked part"><input type="checkbox" id="focus-outline" checked> outline</label>
         <input type="color" id="focus-outline-colour" value="#ffd640" title="The outline's colour">
+        <button type="button" id="focus-depth" class="small-button" hidden title="Depth points: how deep things are on each picture, for turning them into the diagonals of 8 directions">Depth points…</button>
         <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Extract mode: take a piece out of this picture (e.g. the eyes or the head of a finished character) to use as a part, by colours, pixels and areas">Extract</button>
         <button value="close" class="small-button">Close</button>
       </div>
@@ -742,7 +743,7 @@
         <button value="close" class="small-button">Close</button>
       </div>
       <p class="muted small">Frame size (and grid) of each sheet. Leave empty for automatic: the body's size and the standard grid. Sprite parts with other frame sizes are placed frame by frame, centred and standing on the bottom; other parts are centred.</p>
-      <p class="muted small">Untick a sheet to leave it out of the preview and the export, rename it, or pick which parts it is made of. "Add a sheet" makes another one with a frame size and grid of its own (e.g. a face set of 4 x 2 portraits, or "Walk, RPG Maker XP": the walk sheet as XP's 4 x 4 frames); it is exported as name_sheet.png. A portrait with columns and rows repeats the face in every cell. "Crop…" (sheets of portrait parts) cuts a face or a smaller picture out of a big portrait, e.g. the face of a full-body picture.</p>
+      <p class="muted small">Untick a sheet to leave it out of the preview and the export, rename it, or pick which parts it is made of. "Add a sheet" makes another one with a frame size and grid of its own (e.g. a face set of 4 x 2 portraits, or "Walk, RPG Maker XP": the walk sheet as XP's 4 x 4 frames); it is exported as name_sheet.png. A portrait with columns and rows repeats the face in every cell. "Crop..." cuts a face or a smaller picture out of a big portrait (e.g. the face of a full-body picture), or every frame of another sheet to the same box. Directions: 1 (only facing down), 4, or 8 for walk sheets; the diagonals can be made with depth points (the close up of the walk: Depth points...).</p>
       <div id="template-hints" class="template-hints" hidden title="Parts whose frames are another size than the sheet's"></div>
       <div id="template-grid" class="template-grid"></div>
       <div class="dialog-actions">
@@ -755,34 +756,50 @@
   <dialog id="depth-dialog" class="assign-form-dialog depth-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3>Diagonals: depth points</h3>
+        <h3>Depth points</h3>
         <button value="close" class="small-button">Done</button>
       </div>
-      <p class="muted small">The diagonals turn the front (going down) or the back (going up) like a 3D shape. Tell it how deep things are: <b>click</b> to put a point, <b>drag</b> it to move it, <b>scroll</b> over it (or use Depth) to bring that spot nearer (red) or push it away (blue). The diagonals on the right change as you go.</p>
+      <p class="muted small">Each diagonal is made from the two pictures it lies between (down-left: the down and the left picture), turned like 3D shapes. Tell it how deep things are on each picture: <b>click</b> a pixel to put a point, <b>click</b> a point to pick it and type its values, <b>drag</b> it or use the arrow keys to move it, <b>scroll</b> over it to bring that spot nearer (red) or push it away (blue). The diagonals under it change as you go.</p>
       <div class="depth-tools">
+        <span class="muted small">Picture</span>
         <div class="export export-toggles" id="depth-view">
-          <button type="button" data-view="front" class="on" title="The front picture: makes down-left and down-right">Front (going down)</button>
-          <button type="button" data-view="back" title="The back picture: makes up-left and up-right">Back (going up)</button>
+          <button type="button" data-view="down" class="on" title="Facing down: used for down-left and down-right">Down</button>
+          <button type="button" data-view="left" title="Facing left: used for down-left and up-left">Left</button>
+          <button type="button" data-view="right" title="Facing right: used for down-right and up-right">Right</button>
+          <button type="button" data-view="up" title="Facing up: used for up-left and up-right">Up</button>
         </div>
-        <label class="lock" title="How far the diagonals turn">Turn <input id="depth-angle" type="range" min="10" max="60" step="1"> <span id="depth-angle-value"></span></label>
-        <label class="lock" title="How round the body is before any points: 0 is flat (only squeezed), more is a rounder body">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"></label>
+        <span class="muted small">Frame</span>
+        <div class="export export-toggles" id="depth-frame">
+          <button type="button" data-frame="all" class="on" title="Points for every frame of the animation">All</button>
+          <button type="button" data-frame="0" title="Points for frame 1 only (and the ones for all)">1</button>
+          <button type="button" data-frame="1" title="Points for frame 2 only (and the ones for all)">2</button>
+          <button type="button" data-frame="2" title="Points for frame 3 only (and the ones for all)">3</button>
+        </div>
+      </div>
+      <div class="depth-tools">
+        <label class="lock" title="How far the diagonals turn, in degrees">Turn <input id="depth-angle" type="range" min="10" max="60" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="10" max="60" step="1">°</label>
+        <label class="lock" title="How round the body is before any points, in % of the frame's width: 0 is flat (only squeezed)">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
+        <label class="lock" title="Fill in what the nearer picture doesn't cover from the other picture the diagonal lies between"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
         <label class="lock"><input type="checkbox" id="depth-show" checked> Show depth</label>
       </div>
       <div class="depth-tools" id="depth-point-tools">
-        <span class="muted small" id="depth-point-note">No point picked: click the picture to put one.</span>
-        <label class="lock" title="Nearer (red, comes toward you) or further (blue)">Depth <input id="depth-z" type="range" min="-0.4" max="0.4" step="0.01"></label>
-        <label class="lock" title="How far around the point it reaches">Size <input id="depth-r" type="range" min="0.03" max="0.45" step="0.01"></label>
+        <b class="small" id="depth-point-note">No point picked</b>
+        <label class="lock" title="Nearer (more, red: comes toward you) or further (less than 0, blue), in % of the frame's width">Depth <input id="depth-z" type="range" min="-0.4" max="0.4" step="0.01"> <input id="depth-z-n" type="number" class="tpl-num" min="-40" max="40" step="1"></label>
+        <label class="lock" title="How far around the point it reaches, in % of the frame's width">Size <input id="depth-r" type="range" min="0.03" max="0.45" step="0.01"> <input id="depth-r-n" type="number" class="tpl-num" min="3" max="45" step="1"></label>
         <button type="button" id="depth-delete" class="small-button">Delete point</button>
-        <button type="button" id="depth-clear" class="small-button" title="Take away every point of this picture (front or back)">Clear points</button>
-        <button type="button" id="depth-reset" class="small-button" title="Turn and Roundness back to standard, and no points">Reset all</button>
+        <button type="button" id="depth-clear" class="small-button" title="Take away every point of this picture">Clear points</button>
+        <button type="button" id="depth-reset" class="small-button" title="Turn and Roundness back to standard, and no points on any picture">Reset all</button>
       </div>
       <div class="depth-body">
-        <canvas id="depth-canvas" width="0" height="0"></canvas>
+        <div>
+          <canvas id="depth-canvas" width="0" height="0"></canvas>
+          <p id="depth-list-note" class="muted small"></p>
+          <div class="depth-list-wrap"><table id="depth-list" class="depth-list"></table></div>
+        </div>
         <div class="depth-preview" id="depth-preview"></div>
       </div>
     </form>
   </dialog>
-
   <dialog id="multi-dialog" class="assign-form-dialog multi-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">

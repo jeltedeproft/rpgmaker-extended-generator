@@ -10,8 +10,8 @@ import {
 } from './compose.js';
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
-import { cropBox, cropScale } from './crop.js';
-import { diagonalsOf, join8, DIAGONAL_MODES, depthDiagonals, depthMap, DEPTH_DEFAULTS } from './dir8.js';
+import { cropBox, cropScale, cropFrames, firstRows } from './crop.js';
+import { diagonalsOf, join8, DIAGONAL_MODES, depthDiagonals, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, depthPointsOf } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -2262,11 +2262,22 @@ async function renderPreview() {
     const crop = base === 'FG' && sheetOption(sheet).crop;
     const { image, problems: pr, ...p } = crop ? croppedPortrait(crop, state.settings.templates?.[sheet], byId)
       : composeSheet(base, state.character, state.library, byId, settings);
-    // 8 directions ticked: exported with the diagonals (the preview keeps animating the 4).
-    const dir8Image = image && base === 'TV' && sheetOption(sheet).dir8 ? withDiagonals(image, sheetOption(sheet), byId, settings) : null;
+    // As exported: 8 directions (the diagonals; the preview keeps animating the 4), 1 direction,
+    // cropped. The preview and the close up keep the whole sheet, to move parts on.
+    const o = sheetOption(sheet);
+    let outImage = null;
+    let uncut = null;
+    if (image) {
+      const frame = frameOf(base, image, p.frame);
+      let full = base === 'TV' && o.dir8 ? withDiagonals(image, o, byId, settings) || image : image;
+      if (base === 'TV' && o.one && !o.dir8) full = firstRows(full, frame.h);
+      uncut = { image: full, frame: { ...frame, rows: Math.max(1, Math.round(full.height / frame.h)) } };
+      if (o.crop && base !== 'FG') full = cropFrames(full, uncut.frame, o.crop);
+      outImage = full !== image ? full : null;
+    }
     problems.push(...pr);
     state.composites[sheet] = image ? {
-      image, canvas: toCanvas(image), frame: frameOf(base, image, p.frame), dir8Image,
+      image, canvas: toCanvas(image), frame: frameOf(base, image, p.frame), outImage, uncut,
       // Squash and stretch: the picture before it, where the lines are drawn in the close up.
       plain: p.plainImage ? { image: p.plainImage, canvas: toCanvas(p.plainImage), frame: frameOf(base, p.plainImage, p.plainFrame) } : null,
     } : null;
@@ -2276,20 +2287,21 @@ async function renderPreview() {
     try {
       // 8 directions: the walk sheet, with the diagonals drawn the same way under it (or only the
       // diagonals, as a sheet of their own next to the walk).
-      if (x.base === 'TV' && x.dir8) {
-        const settings = extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 });
-        const walk = composeSheet('TV', state.character, state.library, byId, settings).image;
-        return { sheet: x, image: walk && withDiagonals(walk, x, byId, settings) };
-      }
-      // RPG Maker XP: the walk sheet, as 4 x 4 frames.
-      const other = WALK_LAYOUTS[x.base];
-      if (other) {
-        const { image } = composeSheet('TV', state.character, state.library, byId, extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 }));
-        return { sheet: x, image: image && other.fromWalk(image) };
-      }
-      if (x.base === 'FG' && x.crop) return { sheet: x, image: croppedPortrait(x.crop, x, byId).image };
-      const { image } = composeSheet(x.base, state.character, state.library, byId, extraSettings(x));
-      return { sheet: x, image };
+      return finishExtra(x, (() => {
+        if (x.base === 'TV' && x.dir8) {
+          const settings = extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 });
+          const walk = composeSheet('TV', state.character, state.library, byId, settings).image;
+          return walk && withDiagonals(walk, x, byId, settings);
+        }
+        // RPG Maker XP: the walk sheet, as 4 x 4 frames.
+        const other = WALK_LAYOUTS[x.base];
+        if (other) {
+          const { image } = composeSheet('TV', state.character, state.library, byId, extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 }));
+          return image && other.fromWalk(image);
+        }
+        if (x.base === 'FG' && x.crop) return croppedPortrait(x.crop, x, byId).image;
+        return composeSheet(x.base, state.character, state.library, byId, extraSettings(x)).image;
+      })());
     } catch (err) {
       console.error(err);
       problems.push(`${x.name || 'Sheet'}: could not be drawn (${err.message})`);
@@ -7158,8 +7170,22 @@ function extraFrameOf(x) {
   if (!img) return null;
   const kind = x.sheet.base === 'TV' && x.sheet.dir8 ? [3, x.sheet.onlyDiagonals ? 4 : 8] : { XP: [4, 4], RM2K: [3, 4] }[x.sheet.base] || [SHEETS[x.sheet.base]?.frame?.cols || 1, SHEETS[x.sheet.base]?.frame?.rows || 1];
   const cols = x.sheet.cols > 0 ? x.sheet.cols : kind[0];
-  const rows = x.sheet.rows > 0 ? x.sheet.rows : kind[1];
+  const rows = walkLike(x.sheet.base) && x.sheet.one && !x.sheet.dir8 ? 1 : x.sheet.rows > 0 ? x.sheet.rows : kind[1];
   return { w: Math.floor(img.width / cols), h: Math.floor(img.height / rows), cols, rows };
+}
+
+/** Sheets drawn in 4 directions, a row each (the walk, XP, RPG Maker 2000): they can be 1. */
+const walkLike = (base) => base === 'TV' || !!WALK_LAYOUTS[base];
+
+/** An added sheet as exported: 1 direction (the first row), then every frame cropped. */
+function finishExtra(x, image) {
+  if (!image) return { sheet: x, image };
+  let full = image;
+  const frame = extraFrameOf({ sheet: { ...x, one: undefined }, image });
+  if (walkLike(x.base) && x.one && !x.dir8) full = firstRows(full, frame.h);
+  const uncut = { image: full, frame: { ...frame, rows: Math.max(1, Math.round(full.height / frame.h)) } };
+  if (x.crop && x.base !== 'FG') full = cropFrames(full, uncut.frame, x.crop);
+  return { sheet: x, image: full, uncut };
 }
 
 function openExtraFocus(id) {
@@ -7220,6 +7246,7 @@ function openFocus(sheet, extraId = null) {
     $(place).append(node);
   }
   $('focus-dirs').hidden = sheet !== 'TV' || !!extraId;
+  $('focus-depth').hidden = sheet !== 'TV';
   // An added sheet's parts move on the sheet it is made of.
   const note = $('focus-note');
   note.dataset.parts ||= note.textContent;
@@ -7239,6 +7266,25 @@ function openFocus(sheet, extraId = null) {
   drawFocus();
   $('focus-canvas').focus();
 }
+
+// Depth points, for the walk sheet in the close up (an added 8 directions sheet: its own; the Walk:
+// its own, or when only an added sheet has 8 directions, that one's). Its diagonals are then made
+// with them.
+$('focus-depth').addEventListener('click', () => {
+  const extra = focusExtra()?.sheet;
+  const target = extra ? { sheet: extra, name: extra.name || 'Sheet', changed: sheetsChanged }
+    : sheetOption('TV').dir8 || !extraSheets().some((x) => x.base === 'TV' && x.dir8)
+      ? { sheet: ((state.settings.sheetOptions ||= {}).TV ||= {}), name: sheetLabel('TV'), changed: sheetsChanged }
+      : (() => { const x = extraSheets().find((s) => s.base === 'TV' && s.dir8); return { sheet: x, name: x.name || 'Sheet', changed: sheetsChanged }; })();
+  const t = target.sheet;
+  if (!t.dir8) toast(`${target.name} is 4 directions: set it to 8 directions in Sheet templates to export these diagonals.`);
+  else if (t.diagonals !== 'depth') {
+    t.diagonals = 'depth';
+    target.changed();
+    toast(`${target.name}: the diagonals are now made with depth points.`);
+  }
+  openDepth(target.name, () => t.depth, (depth) => { t.depth = depth; target.changed(); });
+});
 
 $('focus-dialog').addEventListener('close', () => {
   // Opened again before this (late) close event: the panels stay in it.
@@ -7945,6 +7991,7 @@ function renderTemplates() {
   };
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
   const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null }) => {
+    const label = name || placeholder || 'Sheet';
     const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export' });
     tick.addEventListener('change', () => onToggle(tick.checked));
     // The standard sheets show their name as text of their own, so it looks (and is) changeable.
@@ -7954,32 +8001,31 @@ function renderTemplates() {
     remove.addEventListener('click', onRemove);
     const actions = [remove];
 
-    if (base === 'FG' && onCrop) {
-      const crop = el('button', { type: 'button', className: `small-button${cropped ? ' active' : ''}`, textContent: cropped ? 'Cropped' : 'Crop…',
-        title: 'Cut it out of the whole portrait: pick the part (e.g. the face of a full-body picture); Width and Height set the size it is made' });
+    if (onCrop) {
+      const crop = el('button', { type: 'button', className: `small-button tpl-crop${cropped ? ' active' : ''}`, textContent: cropped ? 'Cropped' : 'Crop…',
+        title: base === 'FG' ? 'Cut it out of the whole portrait: pick the part (e.g. the face of a full-body picture); Width and Height set the size it is made'
+          : 'Cut every frame to the same box: pick the part of the frame to keep' });
       crop.addEventListener('click', onCrop);
       actions.unshift(crop);
     }
-    // Directions (walk sheets): 4, or 8 with the diagonals under them, or the diagonals alone; then
-    // how the diagonals are made.
-    let directions = el('span');
+    // Directions: 1 (only facing down), 4, 8 with the diagonals under them, or the diagonals alone;
+    // then how the diagonals are made. Sheets not made of walk parts are drawn in 1 direction.
+    const o = dir8?.get() || {};
+    const choices = base === 'TV' ? [['1', '1 direction'], ['4', '4 directions'], ['8', '8 directions'], ['diagonals', '8 directions (diagonals only)']]
+      : walkLike(base) ? [['1', '1 direction'], ['4', '4 directions']] : [['1', '1 direction']];
+    const value = !walkLike(base) || o.one ? '1' : !o.dir8 || base !== 'TV' ? '4' : o.onlyDiagonals ? 'diagonals' : '8';
+    const directions = el('select', { className: 'tpl-directions', disabled: choices.length < 2,
+      title: choices.length < 2 ? `${SHEET_NAMES[base] || 'These'} parts are drawn facing one way: 1 direction` : '1 direction: only facing down. 8 directions: the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions, 3 x 8 frames. Diagonals only: just the 4 diagonals' },
+      choices.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
+    directions.addEventListener('change', () => {
+      const v = directions.value;
+      dir8.set({ one: v === '1' || undefined, dir8: v === '8' || v === 'diagonals' || undefined, onlyDiagonals: v === 'diagonals' || undefined });
+    });
     let made = el('span');
-    if (dir8 && base === 'TV') {
-      const o = dir8.get();
-      const value = !o.dir8 ? '4' : o.onlyDiagonals ? 'diagonals' : '8';
-      directions = el('select', { className: 'tpl-directions', title: '8 directions: the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions, 3 x 8 frames. Diagonals only: just the 4 diagonals' },
-        [['4', '4 directions'], ['8', '8 directions'], ['diagonals', '8 directions (diagonals only)']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
-      directions.addEventListener('change', () => dir8.set({ dir8: directions.value !== '4' || undefined, onlyDiagonals: directions.value === 'diagonals' || undefined }));
-      if (o.dir8) {
-        made = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels, so the drawing stays as it is' },
-          Object.entries(DIAGONAL_MODES).map(([key, m]) => el('option', { value: key, textContent: m.label, selected: (o.diagonals || 'turned') === key })));
-        made.addEventListener('change', () => dir8.set({ diagonals: made.value === 'turned' ? undefined : made.value }));
-        if (o.diagonals === 'depth') {
-          const edit = el('button', { type: 'button', className: 'small-button tpl-depth', textContent: 'Edit depth…', title: 'Place depth points on the front and back, and see the diagonals change' });
-          edit.addEventListener('click', () => openDepth(name || placeholder || 'Sheet', () => dir8.get().depth, (depth) => dir8.set({ depth }, false)));
-          actions.unshift(edit);
-        }
-      }
+    if (base === 'TV' && o.dir8 && !o.one) {
+      made = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels. Depth points: turned like 3D shapes, by points you place (in the close up of the walk: Depth points…)' },
+        Object.entries(DIAGONAL_MODES).map(([key, m]) => el('option', { value: key, textContent: m.label, selected: (o.diagonals || 'turned') === key })));
+      made.addEventListener('change', () => dir8.set({ diagonals: made.value === 'turned' ? undefined : made.value }));
     }
     return [tick, nameBox, partsSelect(base, onBase, xp),
       ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['width', 'height', 'columns', 'rows'][k], (v) => onSize(f, v))),
@@ -8007,7 +8053,8 @@ function renderTemplates() {
       },
       onRemove: () => { options().removed = true; sheetsChanged(); renderTemplates(); },
       cropped: !!sheetOption(sheet).crop,
-      onCrop: () => openCrop(sheetLabel(sheet), () => sheetOption(sheet).crop, (c) => { options().crop = c || undefined; }, () => state.settings.templates?.[sheet]),
+      onCrop: () => openCrop(sheetLabel(sheet), () => sheetOption(sheet).crop, (c) => { options().crop = c || undefined; }, () => state.settings.templates?.[sheet],
+        sheetBase(sheet) === 'FG' ? null : () => state.composites[sheet]?.uncut),
     });
   });
   const extras = extraSheets().flatMap((x) => row({ xp: true,
@@ -8022,7 +8069,8 @@ function renderTemplates() {
     // By id: the list may have been read again since this row was drawn (a setup, another tab).
     onRemove: () => { state.settings.extraSheets = extraSheets().filter((s) => s.id !== x.id && s !== x); sheetsChanged(); renderTemplates(); },
     cropped: !!x.crop,
-    onCrop: () => openCrop(x.name || 'Sheet', () => x.crop, (c) => { x.crop = c || undefined; }, () => x),
+    onCrop: () => openCrop(x.name || 'Sheet', () => x.crop, (c) => { x.crop = c || undefined; }, () => x,
+      x.base === 'FG' ? null : () => (state.extraComposites || []).find((e) => e.sheet.id === x.id)?.uncut),
     dir8: { get: () => x, set: (v, redraw = true) => { Object.assign(x, v); sheetsChanged(); if (redraw) renderTemplates(); } },
   }));
   $('template-grid').replaceChildren(...head, ...builtIn, ...extras);
@@ -8030,10 +8078,19 @@ function renderTemplates() {
 
 }
 // ---------- depth points: the diagonals turned like a 3D shape ----------
-// One set of points for the front and one for the back; the editor shows the middle frame big,
-// the points on it and the diagonals they make, as they are changed.
-const depthEdit = { depth: null, view: 'front', picked: -1, drag: false, save: null, timer: 0 };
+// Points on each of the 4 pictures (down, left, right, up), for every frame or one; the editor
+// shows one frame big, the points on it (on whole pixels), a list of them, and the diagonals made
+// from that picture, as they are changed. Opened from the close up of a walk sheet.
+const depthEdit = { depth: null, view: 'down', frame: null, picked: -1, grabbed: false, save: null, timer: 0 };
 const DEPTH_ZOOM = 7;
+const DEPTH_VIEW_NAMES = { down: 'Down', left: 'Left', right: 'Right', up: 'Up' };
+// The diagonals each picture is used for: [row of the diagonals, name].
+const DEPTH_USED_IN = {
+  down: [[0, 'Down-left'], [1, 'Down-right']],
+  left: [[0, 'Down-left'], [2, 'Up-left']],
+  right: [[1, 'Down-right'], [3, 'Up-right']],
+  up: [[2, 'Up-left'], [3, 'Up-right']],
+};
 
 /** The 4-direction walk of the character, to show and turn. */
 function depthWalk() {
@@ -8044,12 +8101,15 @@ function openDepth(name, get, save) {
   const walk = depthWalk();
   if (!walk) return toast('Put on some parts first: the depth points are placed on the walk picture.');
   const d = get() || {};
-  depthEdit.depth = { angle: d.angle ?? DEPTH_DEFAULTS.angle, round: d.round ?? DEPTH_DEFAULTS.round, front: (d.front || []).map((p) => ({ ...p })), back: (d.back || []).map((p) => ({ ...p })) };
+  depthEdit.depth = {
+    angle: d.angle ?? DEPTH_DEFAULTS.angle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides,
+    views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, depthPointsOf(d, v).map((p) => ({ ...p }))])),
+  };
   depthEdit.save = save;
   depthEdit.picked = -1;
-  $('depth-dialog').querySelector('h3').textContent = `Diagonals: depth points (${name})`;
+  $('depth-dialog').querySelector('h3').textContent = `Depth points: ${name}`;
   renderDepth();
-  $('depth-dialog').showModal();
+  if (!$('depth-dialog').open) $('depth-dialog').showModal();
 }
 
 /** Saved a moment after the last change, so dragging stays quick. */
@@ -8059,33 +8119,48 @@ function depthChanged() {
   depthEdit.timer = setTimeout(() => depthEdit.save?.(JSON.parse(JSON.stringify(depthEdit.depth))), 350);
 }
 
-function depthPoints() {
-  return depthEdit.depth[depthEdit.view];
+/** All the points of the picture shown (of every frame). */
+const depthPoints = () => depthEdit.depth.views[depthEdit.view];
+/** Whether a point is on the frame shown (all frames: only the ones for every frame). */
+const depthOnFrame = (p) => (depthEdit.frame == null ? p.frame == null : p.frame == null || p.frame === depthEdit.frame);
+function depthSize() {
+  const walk = depthWalk();
+  return walk ? { fw: Math.floor(walk.width / 3), fh: walk.height / 4 } : { fw: 48, fh: 48 };
 }
+/** A point's place, in pixels of the frame. */
+function depthPixel(p) {
+  const { fw, fh } = depthSize();
+  return [Math.floor(p.x * fw), Math.floor(p.y * fh)];
+}
+const pct = (v) => Math.round(v * 100);
 
 function renderDepth() {
   const walk = depthWalk();
   if (!walk) return;
   const dep = depthEdit.depth;
-  const fh = walk.height / 4;
-  const fw = Math.floor(walk.width / 3);
-  const row = depthEdit.view === 'back' ? 3 : 0;
+  const { fw, fh } = depthSize();
+  const row = DEPTH_VIEWS.indexOf(depthEdit.view);
+  const col = depthEdit.frame ?? 1;
   for (const b of $('depth-view').querySelectorAll('[data-view]')) b.classList.toggle('on', b.dataset.view === depthEdit.view);
+  for (const b of $('depth-frame').querySelectorAll('[data-frame]')) b.classList.toggle('on', b.dataset.frame === String(depthEdit.frame ?? 'all'));
   $('depth-angle').value = dep.angle;
-  $('depth-angle-value').textContent = `${dep.angle}°`;
+  $('depth-angle-n').value = dep.angle;
   $('depth-round').value = dep.round;
-  // The middle frame, big; tinted by depth (red near, blue far); the points as rings.
+  $('depth-round-n').value = pct(dep.round);
+  $('depth-sides').checked = dep.sides !== false;
+  // The frame, big; tinted by depth (red near, blue far); the points as rings.
   const canvas = $('depth-canvas');
   canvas.width = fw * DEPTH_ZOOM;
   canvas.height = fh * DEPTH_ZOOM;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const frame = createImage(fw, fh);
-  for (let y = 0; y < fh; y++) frame.data.set(walk.data.subarray(((row * fh + y) * walk.width + fw) * 4, ((row * fh + y) * walk.width + 2 * fw) * 4), y * fw * 4);
+  for (let y = 0; y < fh; y++) frame.data.set(walk.data.subarray(((row * fh + y) * walk.width + col * fw) * 4, ((row * fh + y) * walk.width + (col + 1) * fw) * 4), y * fw * 4);
   ctx.drawImage(toCanvas(frame), 0, 0, canvas.width, canvas.height);
-  const points = depthPoints();
+  const all = depthPoints();
+  const shown = all.map((p, i) => [p, i]).filter(([p]) => depthOnFrame(p));
   if ($('depth-show').checked) {
-    const map = depthMap(fw, fh, points, dep.round);
+    const map = depthMap(fw, fh, shown.map(([p]) => p), dep.round);
     const max = Math.max(1, ...map.map(Math.abs));
     for (let y = 0; y < fh; y++) {
       for (let x = 0; x < fw; x++) {
@@ -8096,73 +8171,140 @@ function renderDepth() {
       }
     }
   }
-  points.forEach((p, i) => {
-    const px = p.x * canvas.width;
-    const py = p.y * canvas.height;
-    ctx.lineWidth = i === depthEdit.picked ? 3 : 1.5;
-    ctx.strokeStyle = i === depthEdit.picked ? '#fff' : 'rgba(255,255,255,0.7)';
+  for (const [p, i] of shown) {
+    const [px, py] = depthPixel(p);
+    const picked = i === depthEdit.picked;
+    ctx.lineWidth = picked ? 3 : 1.5;
+    ctx.strokeStyle = picked ? '#fff' : 'rgba(255,255,255,0.7)';
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.arc(px, py, (p.r || 0.12) * fw * DEPTH_ZOOM, 0, Math.PI * 2);
+    ctx.arc((px + 0.5) * DEPTH_ZOOM, (py + 0.5) * DEPTH_ZOOM, (p.r || 0.12) * fw * DEPTH_ZOOM, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+    // The point is the pixel it is on: a filled square, with its number next to it.
     ctx.fillStyle = p.z >= 0 ? '#ff4040' : '#3b7bff';
-    ctx.beginPath();
-    ctx.arc(px, py, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  });
-  // The point picked: its depth and size.
-  const p = points[depthEdit.picked];
-  for (const id of ['depth-z', 'depth-r', 'depth-delete']) $(id).disabled = !p;
-  $('depth-point-note').textContent = p ? `Point ${depthEdit.picked + 1} of ${points.length}` : points.length ? 'Click a point to change it, or the picture to put another.' : 'No points yet: click the picture to put one.';
+    ctx.fillRect(px * DEPTH_ZOOM, py * DEPTH_ZOOM, DEPTH_ZOOM, DEPTH_ZOOM);
+    ctx.strokeRect(px * DEPTH_ZOOM - 0.5, py * DEPTH_ZOOM - 0.5, DEPTH_ZOOM + 1, DEPTH_ZOOM + 1);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#000';
+    ctx.strokeText(String(i + 1), (px + 1.4) * DEPTH_ZOOM, py * DEPTH_ZOOM);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(String(i + 1), (px + 1.4) * DEPTH_ZOOM, py * DEPTH_ZOOM);
+  }
+  // The point picked: its depth and size, as sliders and numbers.
+  const p = all[depthEdit.picked];
+  for (const id of ['depth-z', 'depth-z-n', 'depth-r', 'depth-r-n', 'depth-delete']) $(id).disabled = !p;
+  $('depth-point-note').textContent = p ? `Point ${depthEdit.picked + 1}` : 'No point picked';
   if (p) {
     $('depth-z').value = p.z;
+    $('depth-z-n').value = pct(p.z);
     $('depth-r').value = p.r;
+    $('depth-r-n').value = pct(p.r);
   }
-  // The diagonals this makes, all 3 frames, next to the picture they come from.
+  renderDepthList(all);
+  // The diagonals this picture is used for, all 3 frames, under the picture.
   const diag = depthDiagonals(walk, dep, 3);
-  const rows = depthEdit.view === 'back' ? [[3, 'Up (the picture)', walk], [2, 'Up-left', diag], [3, 'Up-right', diag]] : [[0, 'Down (the picture)', walk], [0, 'Down-left', diag], [1, 'Down-right', diag]];
-  $('depth-preview').replaceChildren(...rows.map(([r, label, image]) => {
-    const strip = createImage(fw * 3, fh);
-    for (let y = 0; y < fh; y++) strip.data.set(image.data.subarray((r * fh + y) * image.width * 4, ((r * fh + y) * image.width + fw * 3) * 4), y * strip.width * 4);
-    const c = toCanvas(strip);
-    c.style.width = `${strip.width * 3}px`;
-    c.style.height = `${strip.height * 3}px`;
-    return el('figure', {}, [c, el('figcaption', { className: 'muted small', textContent: label })]);
-  }));
+  const strip = (image, r) => {
+    const s = createImage(fw * 3, fh);
+    for (let y = 0; y < fh; y++) s.data.set(image.data.subarray((r * fh + y) * image.width * 4, ((r * fh + y) * image.width + fw * 3) * 4), y * s.width * 4);
+    const c = toCanvas(s);
+    c.style.width = `${s.width * 3}px`;
+    c.style.height = `${s.height * 3}px`;
+    return c;
+  };
+  $('depth-preview').replaceChildren(
+    el('figure', {}, [strip(walk, row), el('figcaption', { className: 'muted small', textContent: `${DEPTH_VIEW_NAMES[depthEdit.view]} (the picture)` })]),
+    ...DEPTH_USED_IN[depthEdit.view].map(([r, label]) => el('figure', {}, [strip(diag, r), el('figcaption', { className: 'muted small', textContent: label })])),
+  );
 }
 
-/** The point under the pointer (within its dot), or -1. */
+/** Every point of the picture: click one to pick it (when points are close together); its values can be typed. */
+function renderDepthList(all) {
+  const { fw, fh } = depthSize();
+  const number = (value, min, max, save, title) => {
+    const i = el('input', { type: 'number', className: 'tpl-num', min, max, step: 1, value, title });
+    i.addEventListener('change', () => save(Math.min(max, Math.max(min, Math.round(Number(i.value) || 0)))));
+    return i;
+  };
+  const rows = all.map((p, i) => {
+    const [px, py] = depthPixel(p);
+    const frame = el('select', { title: 'Which frame it is for: all of them, or one (when a frame of the animation needs its own depth)' },
+      [['all', 'All frames'], ['0', 'Frame 1'], ['1', 'Frame 2'], ['2', 'Frame 3']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === String(p.frame ?? 'all') })));
+    frame.addEventListener('change', () => { p.frame = frame.value === 'all' ? undefined : Number(frame.value); depthChanged(); });
+    const del = el('button', { type: 'button', className: 'small-button', textContent: '✕', title: 'Delete this point' });
+    del.addEventListener('click', () => { all.splice(i, 1); depthEdit.picked = -1; depthChanged(); });
+    const tr = el('tr', { className: `${i === depthEdit.picked ? 'on' : ''}${depthOnFrame(p) ? '' : ' muted'}` }, [
+      el('td', { textContent: String(i + 1) }),
+      el('td', {}, [number(px, 0, fw - 1, (v) => { p.x = (v + 0.5) / fw; depthChanged(); }, 'Across, in pixels')]),
+      el('td', {}, [number(py, 0, fh - 1, (v) => { p.y = (v + 0.5) / fh; depthChanged(); }, 'Down, in pixels')]),
+      el('td', {}, [number(pct(p.z), -40, 40, (v) => { p.z = v / 100; depthChanged(); }, 'Depth: nearer (more) or further (less than 0)')]),
+      el('td', {}, [number(pct(p.r), 3, 45, (v) => { p.r = v / 100; depthChanged(); }, 'Size: how far around it reaches')]),
+      el('td', {}, [frame]),
+      el('td', {}, [del]),
+    ]);
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('input, select, button')) return;
+      depthEdit.picked = i;
+      // A point of one frame: that frame is shown.
+      if (p.frame != null) depthEdit.frame = p.frame;
+      renderDepth();
+    });
+    return tr;
+  });
+  const head = el('tr', {}, ['#', 'X', 'Y', 'Depth', 'Size', 'Frame', ''].map((t) => el('th', { textContent: t })));
+  $('depth-list').replaceChildren(head, ...rows);
+  const view = DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase();
+  $('depth-list-note').textContent = all.length ? `${all.length} point${all.length > 1 ? 's' : ''} on the ${view} picture (greyed: on another frame)` : `No points on the ${view} picture yet: click it to put one.`;
+}
+
+/** The point under the pointer (on its pixel, or next to it), else -1; and the pixel there. */
 function depthPointAt(e) {
   const canvas = $('depth-canvas');
   const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width;
-  const y = (e.clientY - r.top) / r.height;
-  const hit = depthPoints().findIndex((p) => Math.hypot((p.x - x) * r.width, (p.y - y) * r.height) <= 10);
-  return { hit, x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+  const { fw, fh } = depthSize();
+  const x = Math.min(fw - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * fw)));
+  const y = Math.min(fh - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * fh)));
+  // The nearest point shown; the picked one first, so clicking it again keeps it picked.
+  let hit = -1;
+  let best = 1.6;
+  depthPoints().forEach((p, i) => {
+    if (!depthOnFrame(p)) return;
+    const [px, py] = depthPixel(p);
+    const d = Math.hypot(px - x, py - y) - (i === depthEdit.picked ? 0.5 : 0);
+    if (d < best) {
+      best = d;
+      hit = i;
+    }
+  });
+  return { hit, x: (x + 0.5) / fw, y: (y + 0.5) / fh };
 }
 $('depth-canvas').addEventListener('pointerdown', (e) => {
   const { hit, x, y } = depthPointAt(e);
   if (hit >= 0) depthEdit.picked = hit;
   else {
-    depthPoints().push({ x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, z: 0.12, r: 0.12 });
+    depthPoints().push({ x, y, z: 0.12, r: 0.12, ...(depthEdit.frame != null ? { frame: depthEdit.frame } : {}) });
     depthEdit.picked = depthPoints().length - 1;
   }
-  depthEdit.drag = true;
+  depthEdit.grabbed = true;
   $('depth-canvas').setPointerCapture(e.pointerId);
   depthChanged();
 });
 $('depth-canvas').addEventListener('pointermove', (e) => {
-  if (!depthEdit.drag) return;
+  if (!depthEdit.grabbed) return;
   const p = depthPoints()[depthEdit.picked];
   if (!p) return;
   const { x, y } = depthPointAt(e);
-  p.x = Math.round(x * 1000) / 1000;
-  p.y = Math.round(y * 1000) / 1000;
+  if (x === p.x && y === p.y) return;
+  p.x = x;
+  p.y = y;
   depthChanged();
 });
-$('depth-canvas').addEventListener('pointerup', () => { depthEdit.drag = false; });
+$('depth-canvas').addEventListener('pointerup', () => {
+  // Clicked a point: its Depth is ready to type.
+  if (depthEdit.grabbed && depthPoints()[depthEdit.picked]) $('depth-z-n').select();
+  depthEdit.grabbed = false;
+});
 $('depth-canvas').addEventListener('wheel', (e) => {
   const { hit } = depthPointAt(e);
   const i = hit >= 0 ? hit : depthEdit.picked;
@@ -8170,7 +8312,7 @@ $('depth-canvas').addEventListener('wheel', (e) => {
   if (!p) return;
   e.preventDefault();
   depthEdit.picked = i;
-  p.z = Math.round(Math.min(0.4, Math.max(-0.4, p.z + (e.deltaY < 0 ? 0.02 : -0.02))) * 100) / 100;
+  p.z = Math.round(Math.min(0.4, Math.max(-0.4, p.z + (e.deltaY < 0 ? 0.01 : -0.01))) * 100) / 100;
   depthChanged();
 }, { passive: false });
 $('depth-view').addEventListener('click', (e) => {
@@ -8180,11 +8322,31 @@ $('depth-view').addEventListener('click', (e) => {
   depthEdit.picked = -1;
   renderDepth();
 });
-$('depth-angle').addEventListener('input', () => { depthEdit.depth.angle = Number($('depth-angle').value); depthChanged(); });
-$('depth-round').addEventListener('input', () => { depthEdit.depth.round = Number($('depth-round').value); depthChanged(); });
+$('depth-frame').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-frame]')?.dataset.frame;
+  if (f == null) return;
+  depthEdit.frame = f === 'all' ? null : Number(f);
+  depthEdit.picked = -1;
+  renderDepth();
+});
+// Every value is a slider and a number box (in %, or degrees), kept the same.
+function depthValue(slider, box, set, scale = 1) {
+  $(slider).addEventListener('input', () => {
+    set(Number($(slider).value));
+    depthChanged();
+  });
+  $(box).addEventListener('change', () => {
+    const v = Math.min(Number($(slider).max), Math.max(Number($(slider).min), Number($(box).value) / scale));
+    set(Math.round(v * 100) / 100);
+    depthChanged();
+  });
+}
+depthValue('depth-angle', 'depth-angle-n', (v) => { depthEdit.depth.angle = v; });
+depthValue('depth-round', 'depth-round-n', (v) => { depthEdit.depth.round = v; }, 100);
+depthValue('depth-z', 'depth-z-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.z = v; }, 100);
+depthValue('depth-r', 'depth-r-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.r = v; }, 100);
+$('depth-sides').addEventListener('change', () => { depthEdit.depth.sides = $('depth-sides').checked; depthChanged(); });
 $('depth-show').addEventListener('change', renderDepth);
-$('depth-z').addEventListener('input', () => { const p = depthPoints()[depthEdit.picked]; if (p) { p.z = Number($('depth-z').value); depthChanged(); } });
-$('depth-r').addEventListener('input', () => { const p = depthPoints()[depthEdit.picked]; if (p) { p.r = Number($('depth-r').value); depthChanged(); } });
 $('depth-delete').addEventListener('click', () => {
   depthPoints().splice(depthEdit.picked, 1);
   depthEdit.picked = -1;
@@ -8196,14 +8358,26 @@ $('depth-clear').addEventListener('click', () => {
   depthChanged();
 });
 $('depth-reset').addEventListener('click', () => {
-  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, round: DEPTH_DEFAULTS.round, front: [], back: [] };
+  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
   depthEdit.picked = -1;
   depthChanged();
 });
 $('depth-dialog').addEventListener('keydown', (e) => {
-  if ((e.key === 'Delete' || e.key === 'Backspace') && depthEdit.picked >= 0 && e.target.tagName !== 'INPUT') {
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  const p = depthPoints()[depthEdit.picked];
+  if ((e.key === 'Delete' || e.key === 'Backspace') && p) {
     e.preventDefault();
     $('depth-delete').click();
+  }
+  // Arrow keys move the picked point a pixel.
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (move && p) {
+    e.preventDefault();
+    const { fw, fh } = depthSize();
+    const [px, py] = depthPixel(p);
+    p.x = (Math.min(fw - 1, Math.max(0, px + move[0])) + 0.5) / fw;
+    p.y = (Math.min(fh - 1, Math.max(0, py + move[1])) + 0.5) / fh;
+    depthChanged();
   }
 });
 $('depth-dialog').addEventListener('close', () => {
@@ -8219,9 +8393,9 @@ $('depth-dialog').addEventListener('close', () => {
 let cropping = null;
 const CROP_VIEW = 360;
 
-function openCrop(label, get, set, template) {
+function openCrop(label, get, set, template, source = null) {
   if (!state.character) return;
-  cropping = { label, get, set, template };
+  cropping = { label, get, set, template, source };
   $('crop-title').textContent = `Crop: ${label}`;
   drawCrop(true);
   $('crop-dialog').showModal();
@@ -8229,15 +8403,18 @@ function openCrop(label, get, set, template) {
 
 /** Draws the whole portrait with the box on it, and what the sheet becomes. */
 function drawCrop(resetSlider = false) {
-  const full = wholePortrait().image;
+  // A sheet of frames: one frame of it (every frame is cut the same), made the box's size.
+  const src = cropping?.source?.();
+  const full = cropping?.source ? src && cropOneFrame(src) : wholePortrait().image;
   const canvas = $('crop-canvas');
   if (!full || !cropping) {
     canvas.width = canvas.height = 0;
-    $('crop-note').textContent = 'No portrait to crop: wear portrait parts first.';
+    $('crop-note').textContent = cropping?.source ? 'Nothing to crop: wear some parts first (and tick the sheet).' : 'No portrait to crop: wear portrait parts first.';
     return;
   }
-  const out = cropOutput(cropping.get() || { w: 144 }, cropping.template());
-  const box = cropBox(cropping.get(), full.width, full.height, out.w, out.h);
+  const frameBox = cropping.source && cropBox(cropping.get(), full.width, full.height, full.width, full.height);
+  const out = frameBox ? { w: frameBox.w, h: frameBox.h } : cropOutput(cropping.get() || { w: 144 }, cropping.template());
+  const box = frameBox || cropBox(cropping.get(), full.width, full.height, out.w, out.h);
   const scale = Math.min(CROP_VIEW / full.width, CROP_VIEW / full.height, 4);
   canvas.width = Math.round(full.width * scale);
   canvas.height = Math.round(full.height * scale);
@@ -8262,7 +8439,17 @@ function drawCrop(resetSlider = false) {
     $('crop-size').max = most;
     $('crop-size').value = box.w;
   }
-  $('crop-note').textContent = `Whole portrait ${full.width} × ${full.height}; the box is ${box.w} × ${box.h}, made ${out.w} × ${out.h}${cropping.template()?.fw ? '' : ' (set Width and Height in Sheet templates to make it another size)'}.`;
+  $('crop-note').textContent = frameBox
+    ? `One frame, ${full.width} × ${full.height}: every frame is cut to the box, ${box.w} × ${box.h}.`
+    : `Whole portrait ${full.width} × ${full.height}; the box is ${box.w} × ${box.h}, made ${out.w} × ${out.h}${cropping.template()?.fw ? '' : ' (set Width and Height in Sheet templates to make it another size)'}.`;
+}
+
+/** The frame shown to crop a sheet: the standing one (the middle of the first row). */
+function cropOneFrame({ image, frame }) {
+  const c = Math.min(1, frame.cols - 1);
+  const one = createImage(frame.w, frame.h);
+  for (let y = 0; y < frame.h; y++) one.data.set(image.data.subarray((y * image.width + c * frame.w) * 4, (y * image.width + (c + 1) * frame.w) * 4), y * frame.w * 4);
+  return one;
 }
 
 let cropRedraw = 0;
@@ -8545,7 +8732,7 @@ $('export-preview').addEventListener('click', () => {
   } else {
     for (const key of SHEET_KEYS.filter((k) => sheetOn(k) && want(k))) {
       const c = state.composites[key];
-      if (c?.image) pair(sheetLabel(key), (z) => toCanvas(enlarged(c.dir8Image || c.image, z)));
+      if (c?.image) pair(sheetLabel(key), (z) => toCanvas(enlarged(c.outImage || c.image, z)));
     }
     if ($('export-for').value !== 'unite') {
       for (const x of state.extraComposites || []) {
@@ -8568,7 +8755,7 @@ async function exportPngs(want) {
   for (const key of SHEET_KEYS.filter((k) => sheetOn(k) && want(k))) {
     const c = state.composites[key];
     if (!c) continue;
-    await exportImage(enlarged(c.dir8Image || c.image, zoom), big(SHEET_FILE_NAMES[key](name)));
+    await exportImage(enlarged(c.outImage || c.image, zoom), big(SHEET_FILE_NAMES[key](name)));
     count++;
   }
   for (const x of state.extraComposites || []) {

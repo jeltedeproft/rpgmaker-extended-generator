@@ -61,3 +61,29 @@ export function cropScale(image, box, outW, outH) {
   }
   return out;
 }
+
+/**
+ * Every frame of a sheet cut to the same box (`crop`: x, y, w in pixels of a frame; as tall as
+ * the frame's shape), at the same size: a sheet of cols x rows frames of the box's size.
+ * @param {{w:number, h:number, cols:number, rows:number}} frame
+ */
+export function cropFrames(image, frame, crop) {
+  const box = cropBox(crop, frame.w, frame.h, frame.w, frame.h);
+  const out = createImage(box.w * frame.cols, box.h * frame.rows);
+  for (let r = 0; r < frame.rows; r++) {
+    for (let c = 0; c < frame.cols; c++) {
+      for (let y = 0; y < box.h; y++) {
+        const from = ((r * frame.h + box.y + y) * image.width + c * frame.w + box.x) * 4;
+        out.data.set(image.data.subarray(from, from + box.w * 4), ((r * box.h + y) * out.width + c * box.w) * 4);
+      }
+    }
+  }
+  return out;
+}
+
+/** The top `rows` rows of frames of a sheet (1 direction: only the first, facing down). */
+export function firstRows(image, frameH, rows = 1) {
+  const out = createImage(image.width, Math.min(image.height, frameH * rows));
+  out.data.set(image.data.subarray(0, out.data.length));
+  return out;
+}
