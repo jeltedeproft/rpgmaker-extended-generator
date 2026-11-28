@@ -73,3 +73,28 @@ test('turned diagonals: below the neck, the body of the side picture', async () 
   const row = [...Array(20).keys()].filter((x) => d.data[((16) * 20 + x) * 4 + 1] === 255);
   assert.equal(row.length, 1, 'down-left has the leg of the left picture');
 });
+
+test('depth points: a solid shape turns without gaps, a point pulled near moves into the turn', async () => {
+  const { depthDiagonals } = await import('../src/dir8.js');
+  const { createImage } = await import('../src/recolor.js');
+  // 3 x 4 frames of 48: a solid block in every frame, with a red mark in the middle of the front.
+  const walk = createImage(144, 192);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+    for (let y = 10; y < 40; y++) for (let x = 12; x < 36; x++) walk.data.set([200, 200, 200, 255], ((r * 48 + y) * 144 + c * 48 + x) * 4);
+  }
+  // Two pixels wide: squeezed to about 80%, a row loses some single pixels.
+  for (const x of [23, 24]) walk.data.set([255, 0, 0, 255], ((20) * 144 + 48 + x) * 4);
+  const filled = (img, row, y) => { const xs = []; for (let x = 48; x < 96; x++) if (img.data[((row * 48 + y) * 144 + x) * 4 + 3]) xs.push(x); return xs; };
+  const red = (img, row, y) => { for (let x = 48; x < 96; x++) if (img.data[((row * 48 + y) * 144 + x) * 4] === 255 && !img.data[((row * 48 + y) * 144 + x) * 4 + 1]) return x - 48; return -1; };
+  const plain = depthDiagonals(walk, { angle: 35 });
+  for (const row of [0, 1, 2, 3]) {
+    const xs = filled(plain, row, 20);
+    assert.equal(xs.length, xs[xs.length - 1] - xs[0] + 1, `row ${row}: no gaps`);
+  }
+  // Down-left: the dot moves left of the middle; pulled nearer by a point, further still.
+  const pulled = depthDiagonals(walk, { angle: 35, front: [{ x: 0.5, y: 20.5 / 48, z: 0.1, r: 0.2 }] });
+  assert.ok(red(plain, 0, 20) < 24, `down-left: ${red(plain, 0, 20)}`);
+  assert.ok(red(pulled, 0, 20) < red(plain, 0, 20), `pulled: ${red(pulled, 0, 20)} < ${red(plain, 0, 20)}`);
+  // Down-right: the other way.
+  assert.ok(red(plain, 1, 20) > 24, `down-right: ${red(plain, 1, 20)}`);
+});

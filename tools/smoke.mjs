@@ -1464,6 +1464,25 @@ try {
     const migrated = await evaluate(`(() => { const r = [...document.querySelectorAll('#template-grid .tpl-name')].pop(); const cells = []; for (let c = r; c; c = c.nextElementSibling) cells.push(c); return cells[1].value + '|' + cells[6].value; })()`);
     check('an old "Walk, 8 directions" sheet becomes Walk parts with 8 directions ticked', migrated === 'TV|8', migrated);
   }
+  // Depth points: picked as the diagonals of the Walk, the editor puts a point where it is clicked
+  // and it is saved with the sheet.
+  {
+    await evaluate(`(() => { document.getElementById('open-templates').click(); const s = document.querySelector('.tpl-directions'); s.value = '8'; s.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(1200);
+    await evaluate(`(() => { const m = document.querySelector('.tpl-diagonals'); m.value = 'depth'; m.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(1200);
+    const opened = await evaluate(`(() => { document.querySelector('.tpl-depth')?.click(); return document.getElementById('depth-dialog').open; })()`);
+    check('Depth points: Edit depth opens the editor', opened);
+    await evaluate(`(() => { const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const o = { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, pointerId: 1, bubbles: true }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); return 1; })()`);
+    await sleep(500);
+    const previews = await evaluate(`document.querySelectorAll('#depth-preview canvas').length`);
+    await evaluate(`document.getElementById('depth-dialog').close()`);
+    await sleep(1500);
+    const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV?.depth?.front || [])`);
+    check('Depth points: a click puts a point, saved with the sheet; the diagonals are shown', /"x":0\.5/.test(saved) && previews === 3, `${saved}, ${previews} previews`);
+    await evaluate(`(() => { document.getElementById('restore-sheets').click(); document.getElementById('templates-dialog').close(); return 1; })()`);
+    await sleep(1200);
+  }
   // Dropping is Load pack: a zip and a picture dropped together both open (the zip like a folder).
   {
     const { zipFiles } = await import('../src/zip.js');

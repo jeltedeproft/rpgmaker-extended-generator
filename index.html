@@ -752,6 +752,37 @@
     </form>
   </dialog>
 
+  <dialog id="depth-dialog" class="assign-form-dialog depth-dialog">
+    <form method="dialog" class="assign-form">
+      <div class="files-head">
+        <h3>Diagonals: depth points</h3>
+        <button value="close" class="small-button">Done</button>
+      </div>
+      <p class="muted small">The diagonals turn the front (going down) or the back (going up) like a 3D shape. Tell it how deep things are: <b>click</b> to put a point, <b>drag</b> it to move it, <b>scroll</b> over it (or use Depth) to bring that spot nearer (red) or push it away (blue). The diagonals on the right change as you go.</p>
+      <div class="depth-tools">
+        <div class="export export-toggles" id="depth-view">
+          <button type="button" data-view="front" class="on" title="The front picture: makes down-left and down-right">Front (going down)</button>
+          <button type="button" data-view="back" title="The back picture: makes up-left and up-right">Back (going up)</button>
+        </div>
+        <label class="lock" title="How far the diagonals turn">Turn <input id="depth-angle" type="range" min="10" max="60" step="1"> <span id="depth-angle-value"></span></label>
+        <label class="lock" title="How round the body is before any points: 0 is flat (only squeezed), more is a rounder body">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"></label>
+        <label class="lock"><input type="checkbox" id="depth-show" checked> Show depth</label>
+      </div>
+      <div class="depth-tools" id="depth-point-tools">
+        <span class="muted small" id="depth-point-note">No point picked: click the picture to put one.</span>
+        <label class="lock" title="Nearer (red, comes toward you) or further (blue)">Depth <input id="depth-z" type="range" min="-0.4" max="0.4" step="0.01"></label>
+        <label class="lock" title="How far around the point it reaches">Size <input id="depth-r" type="range" min="0.03" max="0.45" step="0.01"></label>
+        <button type="button" id="depth-delete" class="small-button">Delete point</button>
+        <button type="button" id="depth-clear" class="small-button" title="Take away every point of this picture (front or back)">Clear points</button>
+        <button type="button" id="depth-reset" class="small-button" title="Turn and Roundness back to standard, and no points">Reset all</button>
+      </div>
+      <div class="depth-body">
+        <canvas id="depth-canvas" width="0" height="0"></canvas>
+        <div class="depth-preview" id="depth-preview"></div>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="multi-dialog" class="assign-form-dialog multi-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
