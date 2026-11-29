@@ -790,7 +790,7 @@ function renderSidebar() {
     const variant = lib.variants.get(state.character.parts[key]);
     return variant ? variantLabel(lib, variant, state.character.bodyType) : 'none';
   };
-  const rows = [button(ALL_COLOURS, 'All colours', '')];
+  const rows = [button(ALL_COLOURS, 'Colours', '')];
   for (const part of partNames(lib, state.character.bodyType)) {
     // A part's extra items (AccA 2) and pieces (Eyes · 1) are folded under it.
     const inside = [];
@@ -831,9 +831,7 @@ function renderSidebar() {
 const EDITOR_TABS = [
   ['parts', 'Parts', 'Pick the part'],
   ['colours', 'Colours', 'Colours, colour masks and matching colours'],
-  ['position', 'Position', 'Move, turn, resize, mirror; move parts together'],
   ['images', 'Per image', 'Which picture the part uses on the portrait, walk, damage and battler'],
-  ['visibility', 'Visibility', 'Show only inside another part, Clip Content, split into pieces'],
   ['all', 'All', 'Everything on one page'],
 ];
 
@@ -845,7 +843,7 @@ function renderEditorTabs() {
   const available = EDITOR_TABS.filter(([id]) => has(id));
   const wanted = state.settings.editorTab || 'parts';
   // A tab this part doesn't have (a piece has no part list): the first that fits.
-  const active = available.some(([id]) => id === wanted) ? wanted : ['parts', 'position', 'colours'].find(has);
+  const active = available.some(([id]) => id === wanted) ? wanted : ['parts', 'colours'].find(has);
   editor.dataset.tab = active;
   // All colours has only colours: no tabs.
   $('editor-tabs').hidden = available.length <= 2;
@@ -869,7 +867,7 @@ async function renderEditor() {
   const isPiece = !isColours && itemOfKey(key) !== key;
   const isExtra = !isColours && !isPiece && key !== part;
   const worn = !isColours && !!state.character.parts[itemOfKey(key)];
-  $('editor-title').textContent = isColours ? 'All colours' : isPiece ? pieceLabel(key) : key;
+  $('editor-title').textContent = isColours ? 'Colours' : isPiece ? pieceLabel(key) : key;
   $('lock-part').checked = state.locked.has(key);
   $('lock-part').parentElement.hidden = isColours || isPiece;
   $('offsets').hidden = !worn;
@@ -889,6 +887,7 @@ async function renderEditor() {
   $('sheet-parts-box').hidden = !worn || isPiece;
   if (worn && !isPiece) renderSheetParts();
   $('piece-note').hidden = !isPiece;
+  renderSplitBoxes();
 
   $('variants').replaceChildren();
   $('other-variants').replaceChildren();
@@ -1498,12 +1497,17 @@ async function splitSelected(gap) {
 /** Parts kept whole while "Split every part" is on: "key|variant id|gap", joined by you or one piece. */
 const keptWhole = new Set();
 
-/** Splits every worn part that falls apart (transparent gaps). Layers must be decoded. */
-function splitWorn() {
+/** Whether a worn part is split as soon as it is worn: Split every part, or Split all of its kind. */
+const autoSplits = (key) => !!(state.settings.splitEverything || state.settings.splitParts?.[partOfKey(key)]);
+const anyAutoSplit = () => !!state.settings.splitEverything || Object.values(state.settings.splitParts || {}).some(Boolean);
+
+/** Splits every worn part (or those `only` picks) that falls apart (transparent gaps). Layers must be decoded. */
+function splitWorn(only = null) {
   const gap = Math.max(0, Math.min(8, Number($('split-gap').value) || 0));
   let split = 0;
   let whole = 0;
   for (const key of Object.keys(state.character.parts)) {
+    if (only && !only(key)) continue;
     const id = state.character.parts[key];
     if (!id || state.character.split?.[key] || keptWhole.has(`${key}|${id}|${gap}`)) continue;
     // Only parts that fall apart somewhere (two eyes, horns): the others stay whole.
@@ -1519,11 +1523,11 @@ function splitWorn() {
   return { split, whole };
 }
 
-/** Split all: every worn part that falls apart (transparent gaps) is split into pieces. */
-async function splitAll() {
+/** Split all: every worn part (or those `only` picks) that falls apart (transparent gaps) is split into pieces. */
+async function splitAll(only = null) {
   await ensureVariants(variantsToDecode(state.character, state.library));
   keptWhole.clear();
-  const { split, whole } = splitWorn();
+  const { split, whole } = splitWorn(only);
   renderAll();
   toast(split ? `Split ${split} part${split === 1 ? '' : 's'} into pieces${whole ? `; ${whole} ${whole === 1 ? 'is' : 'are'} one piece` : ''}.` : 'Every worn part is one piece already: nothing to split.');
 }
@@ -1537,18 +1541,45 @@ function splitEverythingToggle() {
   box.addEventListener('change', () => {
     state.settings.splitEverything = box.checked;
     saveSettings();
+    renderSplitBoxes();
     if (box.checked) splitAll();
   });
-  return el('label', { className: 'lock', title: 'Every part you wear is split into pieces where transparent gaps separate it, now and whenever you pick, randomize or load one. Joining a part keeps it whole.' },
-    [box, ' Split every part automatically, also the ones you pick later']);
+  return el('label', { className: 'lock', title: 'Every part you wear, of every kind, is split into pieces where transparent gaps separate it, now and whenever you pick, randomize or load one. The same tick box on every part. Joining a part keeps it whole.' },
+    [box, ' Split every part (all kinds)']);
+}
+
+/** Split all of one kind of part (all the Eyes...): now, and the ones worn later. */
+function splitPartToggle(part) {
+  const every = !!state.settings.splitEverything;
+  const box = el('input', { type: 'checkbox', className: 'split-part', checked: every || !!state.settings.splitParts?.[part], disabled: every });
+  box.addEventListener('change', () => {
+    (state.settings.splitParts ||= {})[part] = box.checked || undefined;
+    saveSettings();
+    if (box.checked) splitAll((key) => partOfKey(key) === part);
+  });
+  return el('label', { className: 'lock', title: every ? 'Split every part is ticked: every kind is split' : `Every ${part} you wear is split into pieces where transparent gaps separate it, now and whenever you pick, randomize or load one` },
+    [box, ` Split all ${part} parts`]);
+}
+
+/** On a part's page: split all of its kind, split every part (the same everywhere), and join all. */
+function renderSplitBoxes() {
+  const key = state.selectedPart;
+  const box = $('split-boxes');
+  const show = key !== ALL_COLOURS && itemOfKey(key) === key && !!state.character;
+  box.hidden = !show;
+  if (!show) return box.replaceChildren();
+  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part one piece again (and stop splitting them automatically)' });
+  join.addEventListener('click', joinAll);
+  box.replaceChildren(splitPartToggle(partOfKey(key)), splitEverythingToggle(), join);
 }
 
 /** Join all: every split part becomes one piece again. */
 function joinAll() {
-  if (state.settings.splitEverything) {
+  if (anyAutoSplit()) {
     state.settings.splitEverything = false;
+    delete state.settings.splitParts;
     saveSettings();
-    toast('Joined every part, and turned off "Split every part automatically".');
+    toast('Joined every part, and turned off splitting them automatically.');
   }
   for (const key of Object.keys(state.character.split || {})) {
     for (const piece of pieceKeys(state.character, key)) {
@@ -2037,6 +2068,9 @@ function swatchImage(gradient) {
   return swatchCache.get(gradient);
 }
 
+/** The colour shown on the Colours page: 'all' or a slot's id. */
+let colourTab = 'all';
+
 function renderSlots() {
   const box = $('slots');
   const slots = slotsForEditor();
@@ -2073,16 +2107,24 @@ function renderSlots() {
       renderPreview();
       refreshTiles();
     });
-    const splitButton = el('button', { className: 'small-button', textContent: 'Split all', title: 'Split every worn part into pieces where transparent gaps separate it (e.g. left and right eye)' });
-    splitButton.addEventListener('click', splitAll);
-    const joinButton = el('button', { className: 'small-button', textContent: 'Join all', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part one piece again' });
-    joinButton.addEventListener('click', joinAll);
-    head.push(el('div', { className: 'source-reset' }, [reset, splitButton, joinButton]), splitEverythingToggle(), recolourAllToggle(),
+    head.push(el('div', { className: 'source-reset' }, [reset]), recolourAllToggle(),
       ...(hasBothKinds() ? [syncColoursToggle()] : []));
+    // A tab per colour (Skin, Eyes, Hair...), All first.
+    if (!slots.some((sl) => sl.id === colourTab)) colourTab = 'all';
+    head.push(el('div', { className: 'files-tabs colour-tabs', role: 'tablist' }, [['all', 'All'], ...slots.map((sl) => [sl.id, sl.label])].map(([id, label]) => {
+      const b = el('button', { type: 'button', role: 'tab', className: id === colourTab ? 'active' : '', textContent: label });
+      b.dataset.colourTab = id;
+      b.addEventListener('click', () => {
+        colourTab = id;
+        renderSlots();
+      });
+      return b;
+    })));
   }
   const paint = paintMaskButton();
   if (paint) head.push(paint);
-  box.replaceChildren(...head, ...(auto ? [auto] : []), ...slots.map((slot) => {
+  const shown = state.selectedPart === ALL_COLOURS && colourTab !== 'all' ? slots.filter((sl) => sl.id === colourTab) : slots;
+  box.replaceChildren(...head, ...(auto ? [auto] : []), ...shown.map((slot) => {
     if (slot.painted) {
       return el('div', { className: 'slot' }, [
         el('div', { className: 'slot-head' }, [el('span', { className: 'key', style: `background:#${slot.rgb.toString(16).padStart(6, '0')}` }), el('span', { textContent: `${slot.label} (VX Ace, painted)` })]),
@@ -2244,7 +2286,7 @@ async function renderPreview() {
   const errors = await ensureVariants(variantsToDecode(state.character, state.library));
   if (token !== state.previewToken) return;
   // Split every part: a part just put on is split before it is drawn.
-  if (state.settings.splitEverything && splitWorn().split) {
+  if (anyAutoSplit() && splitWorn(autoSplits).split) {
     renderSidebar();
     if (state.selectedPart !== ALL_COLOURS && !state.selectedPart.includes(' #')) renderPieces();
   }
@@ -3492,7 +3534,6 @@ function autoMaskBox(variant) {
     box.append(
       el('p', { className: 'muted small', textContent: `${variant.part} ${variant.pid} is drawn without a colour mask${some ? ' on some images' : ''}, so it keeps the colours it is drawn in. The generator can make a mask: it splits the drawing into colour groups (light and shade of one colour stay together) and gives each group a colour slot.` }),
       el('div', { className: 'layer-head' }, [make, count]),
-      recolourAllToggle(),
     );
     return box;
   }
@@ -3529,7 +3570,6 @@ function autoMaskBox(variant) {
     el('p', { className: 'muted small', textContent: `${plan.automatic ? `${variant.part} ${variant.pid} is drawn without a colour mask, so the generator made one (Recolour all). ` : 'Colour mask made by the generator: '}each colour group of the drawing uses the slot picked here, in the colours picked below. Black outlines and whites keep their colours at first.` }),
     el('div', { className: 'layer-head' }, [count, remove]),
     rows,
-    recolourAllToggle(),
   );
   return box;
 }
@@ -4047,6 +4087,7 @@ function renderFiles() {
     b.classList.toggle('active', tab === filesTab);
     b.textContent = tab in counts ? `${TAB_LABELS[tab]} (${counts[tab]})` : TAB_LABELS[tab];
   }
+  $('credits').hidden = filesTab !== 'packs';
   if (filesTab === 'packs') {
     $('files-start').hidden = true;
     $('files-more').hidden = true;
@@ -7146,7 +7187,8 @@ $('extract-save').addEventListener('click', async () => {
 // ---------- close up: one image big, the picked part glowing, moved by mouse or arrow keys ----------
 
 /** Panels of the part editor shown in the close up while it is open: [element, its place]. */
-const focusPanels = [['layers', 'focus-layers'], ['slots', 'focus-colours'], ['clip-box', 'focus-visibility']];
+// Position, Visibility and Pieces of the picked part live in the close up only.
+const focusPanels = [['layers', 'focus-layers'], ['slots', 'focus-colours'], ['offsets', 'focus-position'], ['clip-box', 'focus-visibility'], ['pieces', 'focus-pieces']];
 // Taller sprites live in the close up only (its own panel there).
 const focusHomes = new Map();
 let focusZoom = 1;
@@ -7247,6 +7289,11 @@ function openFocus(sheet, extraId = null) {
   }
   $('focus-dirs').hidden = sheet !== 'TV' || !!extraId;
   $('focus-depth').hidden = sheet !== 'TV';
+  // Whole image: the picture in the close up (an added sheet: the one it is made of).
+  if ($('image-sheet').value !== sheet && [...$('image-sheet').options].some((o) => o.value === sheet)) {
+    $('image-sheet').value = sheet;
+    renderImageTransform();
+  }
   // An added sheet's parts move on the sheet it is made of.
   const note = $('focus-note');
   note.dataset.parts ||= note.textContent;
@@ -7300,6 +7347,7 @@ for (const [id, sheet] of [['face-canvas', 'FG'], ['walk-canvas', 'TV'], ['sv-ca
   $(id).title = 'Click: a close up, to move parts with the mouse or the arrow keys';
   $(id).addEventListener('click', () => openFocus(sheet));
 }
+$('open-focus-here').addEventListener('click', () => openFocus($('layer-sheet').value || 'TV'));
 $('focus-dirs').addEventListener('click', (e) => {
   const dir = e.target.dataset?.dir;
   if (dir == null) return;

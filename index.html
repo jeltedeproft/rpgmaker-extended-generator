@@ -112,8 +112,9 @@
           <label class="lock"><input type="checkbox" id="lock-part"> Lock when randomizing</label>
         </div>
       </div>
-      <p id="piece-note" class="muted small" hidden>A piece of a split part. Move, turn or recolour it here; pick the part itself on the left to change it.</p>
+      <p id="piece-note" class="muted small" hidden>A piece of a split part. Recolour it here, move or turn it in the close up; pick the part itself on the left to change it.</p>
       <div id="editor-tabs" class="files-tabs editor-tabs" role="tablist" hidden></div>
+      <p id="focus-hint" class="muted small focus-hint">Position, Visibility (Clip Content), Pieces and Whole image are in the close up: <button type="button" id="open-focus-here" class="small-button" title="The close up of the picture the Layers show">Open the close up</button></p>
       <div class="editor-body">
       <div class="editor-main">
       <div id="variant-tabs" class="files-tabs variant-tabs" data-tab="parts" hidden></div>
@@ -124,6 +125,7 @@
           <button type="button" data-value="parts" role="radio" title="Always the part as drawn, like the preview">Part (Always)</button>
         </span>
       </div>
+      <div id="split-boxes" class="split-boxes" data-tab="parts" hidden></div>
       <div id="variants" class="variants" data-tab="parts"></div>
       <details id="other-bodies" class="other-bodies" data-tab="parts" hidden>
         <summary id="other-bodies-label">Parts from other body types</summary>
@@ -135,7 +137,7 @@
         <label class="lock"><input type="checkbox" id="hide-item"> Hide this part everywhere (it stays chosen; untick to show it again)</label>
         <div id="sheet-parts" class="sheet-parts"></div>
       </div>
-      <div id="offsets" class="offsets" data-tab="position" hidden>
+      <div id="offsets" class="offsets" data-tab="focus" hidden>
         <div id="piece-preview" class="piece-preview" hidden></div>
         <h3>Position</h3>
         <div class="offset-grid">
@@ -191,7 +193,7 @@
         <p id="offsets-note" class="note small"></p>
         <p class="muted small">Moves this part in pixels, turns it (degrees, clockwise), resizes, mirrors or flips it. On sprites every walk, damage and battler frame is changed on its own, around its own centre; mirroring a walk sprite also swaps its left- and right-facing rows.</p>
       </div>
-      <div id="clip-box" class="offsets" data-tab="visibility" hidden>
+      <div id="clip-box" class="offsets" data-tab="focus" hidden>
         <h3>Visibility</h3>
         <div class="layer-head" title="Each picture, and each frame of a sprite sheet, can be clipped its own way. What you set for a picture or frame goes over what is set for all pictures">
           <span class="small">For</span>
@@ -221,7 +223,7 @@
         <p class="muted small">Example: hair under a hood. Set the hair to "only inside the outline of" the cloak, and only the bit in the hood's opening shows.</p>
         <div id="cover-box" class="move-group" title="Clip Content, for a hood, hat, helmet or mask: the ticked parts only show inside its outline. The fringe in a hood's opening stays; hair sticking out at the back or sides is clipped"></div>
       </div>
-      <div id="pieces" class="offsets" data-tab="visibility" hidden>
+      <div id="pieces" class="offsets" data-tab="focus" hidden>
         <h3>Pieces</h3>
         <div class="layer-head">
           <button id="split-item" class="small-button" title="Cut this part where transparent gaps separate it, e.g. into a left and a right eye">Split into pieces</button>
@@ -316,36 +318,6 @@
         </select>
         <div class="sheet-box"><canvas id="sheet-canvas" width="0" height="0"></canvas></div>
       </details>
-      <details id="image-transform" class="settings">
-        <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
-        <p class="muted small">Move, resize, turn, mirror or flip a whole image. Sprites change frame by frame, around each frame's middle. The export uses it too.</p>
-        <div class="layer-head">
-          <select id="image-sheet">
-            <option value="FG">Portrait</option>
-            <option value="TV">Walk</option>
-            <option value="TVD">Damage</option>
-            <option value="SV">Battler</option>
-          </select>
-          <button id="image-reset" class="small-button">Reset this image</button>
-        </div>
-        <div class="offset-grid image-grid">
-          <label>x <input type="number" id="image-x" step="1" value="0"></label>
-          <label>y <input type="number" id="image-y" step="1" value="0"></label>
-          <label>turn <input type="number" id="image-rot" step="5" value="0" title="Degrees, clockwise"></label>
-          <label title="Width and height together: both grow or shrink by the same share">size <input type="number" id="image-size" min="10" max="400" step="5" value="100"> %</label>
-          <label>width <input type="number" id="image-scale" min="10" max="400" step="5" value="100" title="Percent of the original width"> %</label>
-          <label>height <input type="number" id="image-scaley" min="10" max="400" step="5" value="100" title="Percent of the original height"> %</label>
-          <label title="Untick to stretch or squash: width and height then change on their own"><input type="checkbox" id="image-keep" checked> keep proportions</label>
-          <label title="Mirror left to right"><input type="checkbox" id="image-flipx"> mirror</label>
-          <label title="Upside down"><input type="checkbox" id="image-flipy"> flip</label>
-        </div>
-      </details>
-      <details id="credits" class="settings">
-        <summary>Credits</summary>
-        <p class="muted small">Packs this character uses. Readme and credit files found in a pack folder are shown here; add an author or licence line per pack if it has none.</p>
-        <div id="credit-list"></div>
-        <button id="copy-credits" class="small-button">Copy credits</button>
-      </details>
     </section>
   </main>
 
@@ -419,6 +391,12 @@
       <label id="files-masks" class="lock small" hidden><input type="checkbox" id="files-show-masks"><span id="files-masks-label"></span></label>
       <div id="files-list" class="files-list"></div>
       <button type="button" id="files-more" class="small-button" hidden>Show more</button>
+      <div id="credits" class="files-credits" hidden>
+        <h4>Credits</h4>
+        <p class="muted small">The packs this character uses. Readme and credit files found in a pack folder are shown here; add an author or licence line per pack if it has none.</p>
+        <div id="credit-list"></div>
+        <button type="button" id="copy-credits" class="small-button">Copy credits</button>
+      </div>
     </form>
   </dialog>
 
@@ -470,7 +448,33 @@
           <details open id="focus-layers"><summary>Layers</summary></details>
           <div id="focus-taller" class="focus-taller"><button type="button" id="taller-toggle" class="taller-toggle" aria-pressed="false" title="Bigger or smaller: Set frames along stretch lines to make each band wider or narrower, or wider and narrower. Works with layered generator parts and single layered completed images.">Squash/Stretch</button><div id="taller-panel" class="taller-panel"></div></div>
           <details id="focus-colours"><summary>Colours</summary></details>
+          <details id="focus-position"><summary>Position</summary></details>
           <details id="focus-visibility"><summary>Visibility: Clip Content</summary></details>
+          <details id="focus-pieces"><summary>Pieces</summary></details>
+          <details id="image-transform">
+            <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
+            <p class="muted small">Move, resize, turn, mirror or flip a whole image. Sprites change frame by frame, around each frame's middle. The export uses it too.</p>
+            <div class="layer-head">
+              <select id="image-sheet">
+                <option value="FG">Portrait</option>
+                <option value="TV">Walk</option>
+                <option value="TVD">Damage</option>
+                <option value="SV">Battler</option>
+              </select>
+              <button id="image-reset" class="small-button">Reset this image</button>
+            </div>
+            <div class="offset-grid image-grid">
+              <label>x <input type="number" id="image-x" step="1" value="0"></label>
+              <label>y <input type="number" id="image-y" step="1" value="0"></label>
+              <label>turn <input type="number" id="image-rot" step="5" value="0" title="Degrees, clockwise"></label>
+              <label title="Width and height together: both grow or shrink by the same share">size <input type="number" id="image-size" min="10" max="400" step="5" value="100"> %</label>
+              <label>width <input type="number" id="image-scale" min="10" max="400" step="5" value="100" title="Percent of the original width"> %</label>
+              <label>height <input type="number" id="image-scaley" min="10" max="400" step="5" value="100" title="Percent of the original height"> %</label>
+              <label title="Untick to stretch or squash: width and height then change on their own"><input type="checkbox" id="image-keep" checked> keep proportions</label>
+              <label title="Mirror left to right"><input type="checkbox" id="image-flipx"> mirror</label>
+              <label title="Upside down"><input type="checkbox" id="image-flipy"> flip</label>
+            </div>
+          </details>
           <div id="focus-extract-panel" class="extract-panel" hidden>
             <div class="extract-title">Extract a part</div>
             <label class="extract-row">From <select id="extract-source"></select></label>

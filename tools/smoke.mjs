@@ -455,9 +455,10 @@ try {
     await sleep(300);
   }
 
-  // Credits: the pack in use, with its credits file.
-  await evaluate(`document.getElementById('credits').open = true`);
-  check('credits list the pack and its credits file', await evaluate(`(() => { const t = document.getElementById('credit-list').textContent; return t.includes('Sample kit') && t.includes('credits.txt'); })()`));
+  // Credits: in Files, under Packs: the pack in use, with its credits file.
+  await evaluate(`document.querySelector('.packs-head').click()`);
+  await sleep(300);
+  check('credits (Files, Packs) list the pack and its credits file', await evaluate(`(() => { const t = document.getElementById('credit-list').textContent; const shown = !document.getElementById('credits').hidden; document.getElementById('files-dialog').close(); return shown && t.includes('Sample kit') && t.includes('credits.txt'); })()`));
 
   // Sheet template: 64px walk frames.
   await evaluate(`(() => { const i = document.querySelectorAll('#template-grid input.tpl-num')[4]; i.value = 64; i.dispatchEvent(new Event('change')); const j = document.querySelectorAll('#template-grid input.tpl-num')[5]; j.value = 64; j.dispatchEvent(new Event('change')); })()`);
@@ -965,24 +966,30 @@ try {
       await sleep(300);
       await evaluate(`[...document.querySelectorAll('#layer-list input:checked:not(:disabled)')].forEach(i => i.click())`);
     }
-  // Split all / Join all, in All colours (the eyes worn here fall apart in two).
+  // Split all Eyes parts (on the Eyes page), Join all; Split every part (all kinds), also the
+  // parts put on later. The eyes worn here fall apart in two.
   {
-    await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('All colours')).click()`);
+    const eyesPage = "[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Eyes')).click()";
+    await evaluate(eyesPage);
     await sleep(500);
-    await evaluate(`[...document.querySelectorAll('#slots button')].find(b => b.textContent === 'Split all').click()`);
+    check('a part\'s page has Split all of its kind and Split every part', await evaluate(`(() => { const t = document.getElementById('split-boxes').textContent; return t.includes('Split all Eyes parts') && t.includes('Split every part'); })()`));
+    await evaluate(`(() => { const b = document.querySelector('#split-boxes .split-part'); b.checked = true; b.dispatchEvent(new Event('change')); })()`);
     await sleep(2500);
     const pieces = await evaluate(`document.querySelectorAll('#part-list button.piece').length`);
-    check('split all splits the worn parts', pieces > 0, `${pieces} pieces`);
-    await evaluate(`[...document.querySelectorAll('#slots button')].find(b => b.textContent === 'Join all').click()`);
+    check('split all Eyes parts splits the eyes', pieces > 0, `${pieces} pieces`);
+    await evaluate(eyesPage);
+    await sleep(500);
+    await evaluate(`[...document.querySelectorAll('#split-boxes button')].find(b => b.textContent === 'Join all').click()`);
     await sleep(1200);
     check('join all joins them again', (await evaluate(`document.querySelectorAll('#part-list button.piece').length`)) === 0);
     // Split every part: also the parts put on later.
-    await evaluate(`(() => { const b = document.querySelector('#slots .split-everything'); b.checked = true; b.dispatchEvent(new Event('change')); })()`);
+    await evaluate(`(() => { const b = document.querySelector('#split-boxes .split-everything'); b.checked = true; b.dispatchEvent(new Event('change')); })()`);
     await sleep(2500);
     const before = await evaluate(`document.querySelectorAll('#part-list button.piece').length`);
     // The eyes taken off and put on again: split as soon as they are worn.
-    await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Eyes')).click()`);
+    await evaluate(eyesPage);
     await sleep(800);
+    const synced = await evaluate(`(() => { const b = document.querySelector('#split-boxes .split-part'); return b.checked && b.disabled; })()`);
     const worn = await evaluate(`document.querySelector('#variants .variant.selected').title`).then((t) => t.split('\n').slice(0, 2).join('\n'));
     // Taken off: the worn part clicked again (there is no "None" tile).
     await evaluate(`document.querySelector('#variants .variant.selected').click()`);
@@ -990,12 +997,23 @@ try {
     await evaluate(`[...document.querySelectorAll('#variants .variant')].find(b => b.title.startsWith(${JSON.stringify(worn)})).click()`);
     await sleep(2500);
     const eyesPieces = await evaluate(`(() => { const list = [...document.querySelectorAll('#part-list button')]; const i = list.findIndex(b => b.textContent.startsWith('Eyes')); return list.slice(i + 1).filter(b => !b.classList.contains('piece-group')).findIndex(b => !b.classList.contains('piece')); })()`);
-    check('split every part also splits parts worn later', before > 0 && eyesPieces > 1, `${before} pieces, then ${eyesPieces} for the new eyes`);
-    await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('All colours')).click()`);
+    check('split every part also splits parts worn later', before > 0 && eyesPieces > 1 && synced, `${before} pieces, then ${eyesPieces} for the new eyes, synced ${synced}`);
+    await evaluate(eyesPage);
     await sleep(500);
-    await evaluate(`[...document.querySelectorAll('#slots button')].find(b => b.textContent === 'Join all').click()`);
+    await evaluate(`[...document.querySelectorAll('#split-boxes button')].find(b => b.textContent === 'Join all').click()`);
     await sleep(1200);
-    check('join all turns automatic splitting off', (await evaluate(`document.querySelectorAll('#part-list button.piece').length`)) === 0 && !(await evaluate(`document.querySelector('#slots .split-everything').checked`)));
+    check('join all turns automatic splitting off', (await evaluate(`document.querySelectorAll('#part-list button.piece').length`)) === 0 && !(await evaluate(`document.querySelector('#split-boxes .split-everything').checked`)));
+    // Colours: a tab per colour, All first; Recolour all only here.
+    await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Colours')).click()`);
+    await sleep(500);
+    const tabs = await evaluate(`[...document.querySelectorAll('#slots .colour-tabs button')].map(b => b.textContent).join('|')`);
+    const allSlots = await evaluate(`document.querySelectorAll('#slots .slot').length`);
+    await evaluate(`document.querySelectorAll('#slots .colour-tabs button')[1].click()`);
+    await sleep(300);
+    const oneSlot = await evaluate(`document.querySelectorAll('#slots .slot').length`);
+    const recolour = await evaluate(`!!document.querySelector('#slots .recolour-all') && !document.querySelector('#slots .split-everything')`);
+    check('Colours: tabs (All, then each colour), one colour per tab, Recolour all and no split', tabs.startsWith('All|') && allSlots > 1 && oneSlot === 1 && recolour, `${tabs}: ${allSlots} -> ${oneSlot}, ${recolour}`);
+    await evaluate(`document.querySelectorAll('#slots .colour-tabs button')[0].click()`);
     await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Eyes')).click()`);
     await sleep(500);
   }
@@ -1149,7 +1167,7 @@ try {
       await sleep(600);
       await evaluate(`[...document.querySelectorAll('#variants .variant, #other-variants .variant')].find(b => b.title.endsWith('/Clothing/pXX')).click()`);
       await sleep(1500);
-      check('a part without a colour mask is recolourable straight away', await evaluate(`(() => { const s = document.querySelector('#slots .automask select'); return !!s && s.value === 'auto' && !!document.querySelector('#slots .automask .recolour-all:checked'); })()`));
+      check('a part without a colour mask is recolourable straight away', await evaluate(`(() => { const s = document.querySelector('#slots .automask select'); return !!s && s.value === 'auto'; })()`));
       // Removing the made mask; then making one by hand, with 2 groups.
       await evaluate(`[...document.querySelectorAll('#slots .automask button')].find(b => b.textContent.startsWith('Remove')).click()`);
       await sleep(1500);
@@ -1253,9 +1271,9 @@ try {
       check('the damage section lists only parts with a damage picture', damage.length < all && damage.some((t) => t.endsWith('/Clothing/pMAGE')) && damage.some((t) => t.endsWith('/Clothing/pMAGE (2)')), `${all} -> ${damage.length}`);
       check('damage tiles are drawn as the damage picture', await evaluate(`(() => { const c = [...document.querySelectorAll('#variants .variant')].find(b => b.title.endsWith('/Clothing/pMAGE'))?.querySelector('canvas'); return !!c && c.width === 48 && c.height === 48; })()`));
       await shot('5d-damage-section.png');
-      await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('All colours')).click()`);
+      await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Colours')).click()`);
       await sleep(600);
-      check('All colours shows no image sections', await evaluate(`document.getElementById('variant-tabs').hidden`));
+      check('Colours shows no image sections', await evaluate(`document.getElementById('variant-tabs').hidden`));
       await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Clothing')).click()`);
       await sleep(600);
       await evaluate(`[...document.querySelectorAll('#variant-tabs button')].find(b => b.textContent.startsWith('All')).click()`);
