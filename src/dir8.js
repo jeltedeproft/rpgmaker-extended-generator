@@ -185,7 +185,9 @@ export const DIAGONAL_NAMES = ['Down-left', 'Down-right', 'Up-left', 'Up-right']
 // What is head and what is body: above and below the neck line (`neck`, a share of the frame's
 // height), whatever part it is drawn in (the head is often drawn in the body's picture), blended
 // over a few rows.
-export const DEPTH_DEFAULTS = { angle: 40, bodyAngle: 22, round: 0.33, sides: true, neck: 0.6 };
+// lift: on a diagonal the arm and leg on the far side are drawn higher (they are further away on
+// the ground), by this many pixels: what sells the 45 degrees in hand-drawn 8-direction sprites.
+export const DEPTH_DEFAULTS = { angle: 40, bodyAngle: 22, round: 0.33, sides: true, neck: 0.6, lift: 1 };
 // Which way each picture faces, in degrees (0: toward you; -90: to the left).
 const FACING = { down: 0, left: -90, right: 90, up: 180 };
 
@@ -349,6 +351,29 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
         if (o.sides) {
           both(hs, c, true, 'head');
           both(bs, c, true, 'body');
+        }
+      }
+    }
+  }
+  // The far side up: below the neck, the half of the frame turned away (down-right: the right,
+  // up-right: the left) moves up by lift pixels. The middle column stays, so the body keeps its
+  // place; what moves into the head's rows goes under what is there.
+  const lift = Math.max(0, Math.round(o.lift || 0));
+  if (lift) {
+    const FAR = [-1, 1, 1, -1];
+    const neckRow = Math.round(o.neck * fh);
+    for (let d = 0; d < 4; d++) {
+      for (let c = 0; c < n; c++) {
+        for (let x = 0; x < fw; x++) {
+          if ((x + 0.5 - cx) * FAR[d] < 1) continue;
+          const col = c * fw + x;
+          for (let y = neckRow; y < fh; y++) {
+            const from = ((d * fh + y) * out.width + col) * 4;
+            const to = ((d * fh + y - lift) * out.width + col) * 4;
+            // Above the neck, the head's own pixels stay.
+            if (!(y - lift < neckRow && out.data[to + 3])) out.data.copyWithin(to, from, from + 4);
+            out.data.fill(0, from, from + 4);
+          }
         }
       }
     }

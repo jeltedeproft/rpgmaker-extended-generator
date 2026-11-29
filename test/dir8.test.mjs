@@ -142,6 +142,15 @@ test('one way to make the diagonals: turned by depth, above the neck further tha
   // The neck line lower: row 36 is head too, and moves as far.
   const low = depthDiagonals(walk, { neck: 0.9 });
   assert.equal(red(low, 0, 36), red(low, 0, 20));
+  // The far side up: down-right lifts the right half below the neck by 1 pixel, down-left doesn't.
+  const solid = createImage(144, 192);
+  for (let y = 30; y < 40; y++) for (let x = 10; x < 38; x++) solid.data.set([255, 255, 255, 255], (y * 144 + x) * 4);
+  const top = (img, row, x) => { for (let y = 0; y < 48; y++) if (img.data[((row * 48 + y) * 144 + x) * 4 + 3]) return y; return -1; };
+  const flat = depthDiagonals(solid, { lift: 0, round: 0 });
+  const lifted = depthDiagonals(solid, { lift: 1, round: 0 });
+  const xr = 30;
+  assert.equal(top(lifted, 1, xr), top(flat, 1, xr) - 1);
+  assert.equal(top(lifted, 0, xr), top(flat, 0, xr));
   // Down-right on its own: turned further, down-left as it was.
   const own = depthDiagonals(walk, { turn: { 1: { angle: 55 } } });
   const same = depthDiagonals(walk, {});

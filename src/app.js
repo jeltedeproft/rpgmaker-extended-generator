@@ -8230,7 +8230,7 @@ function openDepth(name, get, save) {
   if (!walk) return toast('Put on some parts first: the depth points are placed on the walk picture.');
   const d = get() || {};
   depthEdit.depth = {
-    angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides, neck: d.neck ?? DEPTH_DEFAULTS.neck,
+    angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides, neck: d.neck ?? DEPTH_DEFAULTS.neck, lift: d.lift ?? DEPTH_DEFAULTS.lift,
     turn: JSON.parse(JSON.stringify(d.turn || {})),
     views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, depthPointsOf(d, v).map((p) => ({ ...p }))])),
   };
@@ -8302,6 +8302,7 @@ function renderDepth() {
   $('depth-round-n').value = pct(dep.round);
   $('depth-sides').checked = dep.sides !== false;
   $('depth-neck-n').value = Math.round(dep.neck * 100);
+  $('depth-lift-n').value = dep.lift ?? DEPTH_DEFAULTS.lift;
   // The frame, big; tinted by depth (red near, blue far); the points as rings.
   const canvas = $('depth-canvas');
   canvas.width = fw * DEPTH_ZOOM;
@@ -8562,6 +8563,10 @@ $('depth-neck-n').addEventListener('change', () => {
   depthEdit.depth.neck = Math.min(95, Math.max(10, Math.round(Number($('depth-neck-n').value) || 56))) / 100;
   depthChanged();
 });
+$('depth-lift-n').addEventListener('change', () => {
+  depthEdit.depth.lift = Math.min(4, Math.max(0, Math.round(Number($('depth-lift-n').value) || 0)));
+  depthChanged();
+});
 $('depth-sides').addEventListener('change', () => { depthEdit.depth.sides = $('depth-sides').checked; depthChanged(); });
 $('depth-show').addEventListener('change', renderDepth);
 $('depth-delete').addEventListener('click', () => {
@@ -8575,7 +8580,7 @@ $('depth-clear').addEventListener('click', () => {
   depthChanged();
 });
 $('depth-reset').addEventListener('click', () => {
-  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, neck: DEPTH_DEFAULTS.neck, turn: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
+  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, neck: DEPTH_DEFAULTS.neck, lift: DEPTH_DEFAULTS.lift, turn: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
   depthEdit.picked = -1;
   depthChanged();
 });
