@@ -7878,7 +7878,7 @@ function renderExtraPreviews() {
     const figure = el('figure', { className: 'wide' }, [
       x.image ? big
         : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
-      el('figcaption', { textContent: x.image ? `${x.sheet.name || 'Sheet'} (${x.image.width} x ${x.image.height}, ${from})` : `${x.sheet.name || 'Sheet'} (${from})` }),
+      el('figcaption', { textContent: x.sheet.name || 'Sheet', title: x.image ? `${x.image.width} x ${x.image.height}, ${from}` : from }),
     ]);
     if (x.sheet.id === newSheetId) {
       newSheetId = null;
