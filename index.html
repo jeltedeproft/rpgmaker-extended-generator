@@ -114,7 +114,7 @@
       </div>
       <p id="piece-note" class="muted small" hidden>A piece of a split part. Recolour it here, move or turn it in the close up; pick the part itself on the left to change it.</p>
       <div id="editor-tabs" class="files-tabs editor-tabs" role="tablist" hidden></div>
-      <p id="focus-hint" class="muted small focus-hint">Position, Visibility (Clip Content), Pieces and Whole image are in the close up: <button type="button" id="open-focus-here" class="small-button" title="The close up of the picture the Layers show">Open the close up</button></p>
+      <p id="focus-hint" class="muted small focus-hint">Position, Visibility, Pieces and Whole image: in the close up (click a picture).</p>
       <div class="editor-body">
       <div class="editor-main">
       <div id="variant-tabs" class="files-tabs variant-tabs" data-tab="parts" hidden></div>
@@ -158,6 +158,7 @@
           <label title="Mirror left to right"><input type="checkbox" id="off-sprite-flipx"> mirror</label>
           <label title="Upside down"><input type="checkbox" id="off-sprite-flipy"> flip</label>
         </div>
+        <label class="opacity-row" title="How see-through the part is: 100 is solid, 0 invisible">opacity <input type="number" id="off-opacity" min="0" max="100" step="5" value="100"> %</label>
         <p id="move-group-note" class="muted small" hidden></p>
         <div id="link-box" class="link-box" hidden>
           <div class="layer-head">
@@ -234,7 +235,7 @@
         <p class="muted small">Each picture gets its own pieces: Beard - Portrait, Beard - Walk 1, Beard - Walk 2... To cut a piece out by hand, open the close up, Extract, From: the part's picture, and pick it: Split off as a piece.</p>
         <p id="pieces-status" class="note small"></p>
       </div>
-      <div class="colour-options" data-tab="colours">
+      <div class="colour-options" id="colour-options" data-tab="colours" hidden>
         <label class="lock" title="Only for packs whose gradients run dark to light. The generator's own run light to dark."><input type="checkbox" id="flip-gradient"> Flip gradient direction (for packs whose gradients run dark → light)</label>
       </div>
       <div id="slots" class="slots" data-tab="colours"></div>
@@ -471,6 +472,7 @@
               <label title="Untick to stretch or squash: width and height then change on their own"><input type="checkbox" id="image-keep" checked> keep proportions</label>
               <label title="Mirror left to right"><input type="checkbox" id="image-flipx"> mirror</label>
               <label title="Upside down"><input type="checkbox" id="image-flipy"> flip</label>
+              <label title="How see-through the whole image is: 100 is solid">opacity <input type="number" id="image-opacity" min="0" max="100" step="5" value="100"> %</label>
             </div>
             <div class="focus-sub" title="The part picked under Layers: also drag it in the picture, or move it with the arrow keys (Shift: 10 pixels)">The picked part</div>
             <div id="focus-position"></div>
@@ -792,7 +794,8 @@
         <label class="lock" title="How far the head (face, hair, eyes...) turns, in degrees">Head turn <input id="depth-angle" type="range" min="0" max="70" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How far the body (and clothes) turns, in degrees">Body turn <input id="depth-body" type="range" min="0" max="70" step="1"> <input id="depth-body-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How round the body is before any points, in % of the frame's width: 0 is flat (only squeezed)">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
-        <label class="lock" title="Fill in what the nearer picture doesn't cover from the other picture the diagonal lies between"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
+        <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Drag the dashed line on the picture, or type where it is in % of the frame's height">Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
+        <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
         <label class="lock"><input type="checkbox" id="depth-show" checked> Show depth</label>
       </div>
       <div class="depth-tools" id="depth-point-tools">

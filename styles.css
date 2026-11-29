@@ -571,6 +571,10 @@ button.gallery-name { border: 0; background: transparent; padding: 0; text-align
 #editor[data-tab="visibility"] [data-tab]:not([data-tab="visibility"]),
 #editor [data-tab="focus"] { display: none; }
 .focus-hint { margin: 4px 0 8px; }
+.opacity-row { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin: 6px 0; }
+.opacity-row input { width: 64px; }
+.colour-tools { display: grid; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.layer-piece .layer-name { font-weight: 600; }
 .split-boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 8px; }
 .colour-tabs { margin: 6px 0 10px; }
 #editor:not([data-tab="all"]) .offsets > h3:first-of-type { margin-top: 4px; }

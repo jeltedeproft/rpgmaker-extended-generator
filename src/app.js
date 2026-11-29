@@ -1618,6 +1618,7 @@ function renderOffsets() {
     : !hasFace
       ? 'This part only appears on the sprites, so it has no portrait position.'
       : '';
+  $('off-opacity').value = state.character.opacity?.[state.selectedPart] ?? 100;
   $('off-face-x').value = o.face?.x || 0;
   $('off-face-y').value = o.face?.y || 0;
   $('off-sprite-x').value = o.sprite?.x || 0;
@@ -1779,6 +1780,7 @@ function renderImageTransform() {
   $('image-size').value = sizeOf(t.scale || 100, t.scaleY || t.scale || 100);
   $('image-flipx').checked = !!t.flipX;
   $('image-flipy').checked = !!t.flipY;
+  $('image-opacity').value = t.opacity ?? 100;
   markImageTransform();
 }
 
@@ -1815,13 +1817,24 @@ function updateImageTransform(e) {
   if (changed !== 'image-size') $('image-size').value = sizeOf(w, h);
   const t = readShape('image', 400);
   if (h !== t.scale) t.scaleY = h;
+  const opacity = Math.max(0, Math.min(100, Math.round(Number($('image-opacity').value) || 0)));
+  if (opacity !== 100) t.opacity = opacity;
   const all = (state.character.sheetTransform ||= {});
-  if (t.x || t.y || t.rot || t.scale !== 100 || t.scaleY || t.flipX || t.flipY) all[sheet] = t;
+  if (t.x || t.y || t.rot || t.scale !== 100 || t.scaleY || t.flipX || t.flipY || t.opacity != null) all[sheet] = t;
   else delete all[sheet];
   markImageTransform();
   renderPreview();
 }
-for (const f of [...SHAPE_FIELDS, 'scaley', 'keep', 'size']) $(`image-${f}`).addEventListener('input', updateImageTransform);
+for (const f of [...SHAPE_FIELDS, 'scaley', 'keep', 'size', 'opacity']) $(`image-${f}`).addEventListener('input', updateImageTransform);
+// A part's opacity (a piece: its own, else its part's).
+$('off-opacity').addEventListener('input', () => {
+  const v = Math.max(0, Math.min(100, Math.round(Number($('off-opacity').value))));
+  if (Number.isNaN(v)) return;
+  const all = (state.character.opacity ||= {});
+  if (v === 100) delete all[state.selectedPart];
+  else all[state.selectedPart] = v;
+  renderPreview();
+});
 $('image-sheet').addEventListener('change', renderImageTransform);
 $('image-reset').addEventListener('click', () => {
   delete state.character.sheetTransform?.[$('image-sheet').value];
@@ -2072,9 +2085,14 @@ function swatchImage(gradient) {
 /** The colour shown on the Colours page: 'all' or a slot's id. */
 let colourTab = 'all';
 
+// Flip gradient, Paint the colour mask and Own colours: under the colours, only when there are any.
+const colourOptions = $('colour-options');
+
 function renderSlots() {
   const box = $('slots');
   const slots = slotsForEditor();
+  colourOptions.hidden = !slots.length;
+  const tools = [];
   const auto = state.selectedPart === ALL_COLOURS ? null
     : autoMaskBox(state.library.variants.get(state.character.parts[itemOfKey(state.selectedPart)]));
   if (!slots.length) {
@@ -2096,7 +2114,7 @@ function renderSlots() {
       renderSlots();
       renderPreview();
     });
-    head.push(el('label', { className: 'lock own-colours' }, [own, ' Own colours for this item (other parts keep the shared colours)']));
+    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts keep the shared colours' }, [own, ' Own colours for this item']));
   } else {
     const coloured = Object.keys(state.character.colors).length || Object.keys(state.character.itemColors || {}).length;
     const reset = el('button', { className: 'small-button', textContent: 'Back to source colours', disabled: !coloured,
@@ -2123,7 +2141,7 @@ function renderSlots() {
     })));
   }
   const paint = paintMaskButton();
-  if (paint) head.push(paint);
+  if (paint) tools.push(paint);
   const shown = state.selectedPart === ALL_COLOURS && colourTab !== 'all' ? slots.filter((sl) => sl.id === colourTab) : slots;
   box.replaceChildren(...head, ...(auto ? [auto] : []), ...shown.map((slot) => {
     if (slot.painted) {
@@ -2185,7 +2203,7 @@ function renderSlots() {
     adjust.addEventListener('click', () => openAdjustDialog(slot, current || null));
     wrap.append(el('div', { className: 'swatches', style: 'margin-top:5px' }, [add, adjust, ...matchPicker(slot, current), ...gradientTools(slot, current)]));
     return wrap;
-  }));
+  }), el('div', { className: 'colour-tools' }, [...tools, colourOptions]));
 }
 
 /** Duplicate or delete the chosen colour; "Reset colours to default" brings deleted ones back. */
@@ -2490,7 +2508,7 @@ function renderLayers() {
   // Hidden on this image only ("hidden" under Per image) counts too.
   const shownSheetParts = Object.fromEntries(Object.entries(state.character.sheetParts || {})
     .map(([k, s]) => [k, Object.fromEntries(Object.entries(s).filter(([, v]) => v !== HIDDEN))]));
-  const topFirst = layersForSheet(sheet, { ...state.character, hidden: {}, sheetParts: shownSheetParts }, state.library).reverse();
+  const topFirst = layersForSheet(sheet, { ...state.character, hidden: {}, hiddenLayers: {}, sheetParts: shownSheetParts }, state.library).reverse();
   const isHidden = (item) => !!state.character.hidden?.[item] || state.character.sheetParts?.[item]?.[sheet] === HIDDEN;
   $('layer-show-all').hidden = !hiddenOrCut().length;
   const custom = !!state.character.drawOrder?.[sheet];
@@ -2627,18 +2645,51 @@ function renderLayers() {
     dragRow(row, block, block[0], block[block.length - 1]);
     rows.push(row);
     if (!open) continue;
-    draws.forEach((draw, n) => {
+    // One layer hidden on this image (its eye), e.g. one layer of the eyes.
+    const layerHidden = (id) => !!state.character.hiddenLayers?.[sheet]?.[id];
+    const layerEye = (id, label) => {
+      const off = layerHidden(id);
+      const eye = el('button', { type: 'button', className: 'layer-eye' + (off ? ' off' : ''), textContent: off ? '◌' : '👁',
+        title: off ? `Show ${label} again` : `Hide ${label} on this image` });
+      eye.addEventListener('click', () => {
+        const h = ((state.character.hiddenLayers ||= {})[sheet] ||= {});
+        if (off) delete h[id];
+        else h[id] = true;
+        if (!Object.keys(h).length) delete state.character.hiddenLayers[sheet];
+        renderAll();
+      });
+      return eye;
+    };
+    // A split part: each piece (a left and a right eye) a row of its own, its layers under it.
+    const pieceOrder = [...new Set(draws.map((d) => d.item))];
+    const split = pieceOrder.some((p) => p !== item);
+    const ordered = split ? pieceOrder.flatMap((p) => draws.filter((d) => d.item === p)) : draws;
+    let lastPiece = null;
+    let k = 0;
+    ordered.forEach((draw, n) => {
       const id = drawId(draw);
+      if (split && draw.item !== lastPiece) {
+        lastPiece = draw.item;
+        k = 0;
+        const pname = el('button', { type: 'button', className: 'layer-name', textContent: pieceLabel(draw.item), title: `Pick ${pieceLabel(draw.item)}` });
+        pname.addEventListener('click', () => pickItem(draw.item));
+        rows.push(el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) ? ' is-hidden' : '') }, [
+          el('span', { className: 'grip' }), tickFor(draw.item), el('span', { className: 'layer-thumb' }), pname, eyeFor(draw.item, isHidden(draw.item)),
+        ]));
+      }
+      k++;
       const sub = el('span', { className: 'layer-thumb' });
       const pic = layerPicture(draw.layer, sheet);
       if (pic) sub.replaceChildren(toCanvas(pic));
       const piece = draw.item !== item;
-      const name = el('button', { type: 'button', className: 'layer-name', textContent: `${item} ${n + 1}`,
+      const label = split ? `Layer ${k}` : `${item} ${n + 1}`;
+      const name = el('button', { type: 'button', className: 'layer-name', textContent: label,
         title: `${draw.layer.base?.path || draw.layer.key}${piece ? ` (piece ${draw.item.split('#').pop()})` : ''}` });
       name.addEventListener('click', () => pickItem(draw.item));
       const apart = !block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body)' }) : '';
-      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected ? ' selected' : ''), title: 'Drag up or down to change the draw order of this layer only' }, [
-        el('span', { className: 'grip', textContent: '⋮⋮' }), piece ? tickFor(draw.item) : el('span', { className: 'layer-tick-space' }), sub, name, apart, stepButtons([id]),
+      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up or down to change the draw order of this layer only' }, [
+        el('span', { className: 'grip', textContent: '⋮⋮' }), piece && !split ? tickFor(draw.item) : el('span', { className: 'layer-tick-space' }), sub, name, apart,
+        layerEye(id, split ? `${pieceLabel(draw.item)}, layer ${k}` : label), stepButtons([id]),
       ]);
       dragRow(subRow, [id], id, id);
       rows.push(subRow);
@@ -2652,6 +2703,7 @@ function hiddenOrCut() {
   const c = state.character;
   return [...new Set([
     ...Object.keys(c.hidden || {}).filter((k) => c.hidden[k]),
+    ...Object.values(c.hiddenLayers || {}).flatMap((h) => Object.keys(h).map((id) => id.split('|')[0])),
     ...Object.keys(c.clip || {}),
     ...Object.keys(c.sheetParts || {}).filter((k) => Object.values(c.sheetParts[k]).includes(HIDDEN)),
   ])];
@@ -2661,6 +2713,7 @@ $('layer-show-all').addEventListener('click', () => {
   const c = state.character;
   const items = hiddenOrCut();
   c.hidden = {};
+  c.hiddenLayers = {};
   c.clip = {};
   for (const s of Object.values(c.sheetParts || {})) for (const [sheet, v] of Object.entries(s)) if (v === HIDDEN) delete s[sheet];
   renderAll();
@@ -7355,7 +7408,6 @@ for (const [id, sheet] of [['face-canvas', 'FG'], ['walk-canvas', 'TV'], ['sv-ca
   $(id).title = 'Click: a close up, to move parts with the mouse or the arrow keys';
   $(id).addEventListener('click', () => openFocus(sheet));
 }
-$('open-focus-here').addEventListener('click', () => openFocus($('layer-sheet').value || 'TV'));
 $('focus-dirs').addEventListener('click', (e) => {
   const dir = e.target.dataset?.dir;
   if (dir == null) return;
@@ -8178,7 +8230,7 @@ function openDepth(name, get, save) {
   if (!walk) return toast('Put on some parts first: the depth points are placed on the walk picture.');
   const d = get() || {};
   depthEdit.depth = {
-    angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides,
+    angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides, neck: d.neck ?? DEPTH_DEFAULTS.neck,
     turn: JSON.parse(JSON.stringify(d.turn || {})),
     views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, depthPointsOf(d, v).map((p) => ({ ...p }))])),
   };
@@ -8249,6 +8301,7 @@ function renderDepth() {
   $('depth-round').value = dep.round;
   $('depth-round-n').value = pct(dep.round);
   $('depth-sides').checked = dep.sides !== false;
+  $('depth-neck-n').value = Math.round(dep.neck * 100);
   // The frame, big; tinted by depth (red near, blue far); the points as rings.
   const canvas = $('depth-canvas');
   canvas.width = fw * DEPTH_ZOOM;
@@ -8272,6 +8325,19 @@ function renderDepth() {
       }
     }
   }
+  // The neck line: the head above it turns by Head turn, the body below by Body turn.
+  const neckY = Math.round(dep.neck * fh) * DEPTH_ZOOM;
+  ctx.setLineDash([8, 5]);
+  ctx.lineWidth = depthEdit.neckDrag ? 3 : 2;
+  ctx.strokeStyle = '#ffd640';
+  ctx.beginPath();
+  ctx.moveTo(0, neckY);
+  ctx.lineTo(canvas.width, neckY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillStyle = '#ffd640';
+  ctx.fillText('head ↑  neck  ↓ body', 6, neckY - 5);
   for (const [p, i] of shown) {
     const [px, py] = depthPixel(p);
     const picked = i === depthEdit.picked;
@@ -8395,6 +8461,16 @@ function depthPointAt(e) {
 }
 $('depth-canvas').addEventListener('pointerdown', (e) => {
   const { hit, x, y } = depthPointAt(e);
+  // On the neck line (and no point there): drag the line.
+  const { fh } = depthSize();
+  const r = $('depth-canvas').getBoundingClientRect();
+  const at = ((e.clientY - r.top) / r.height) * fh;
+  if (hit < 0 && Math.abs(at - Math.round(depthEdit.depth.neck * fh)) <= 0.8) {
+    depthEdit.neckDrag = true;
+    $('depth-canvas').setPointerCapture(e.pointerId);
+    renderDepth();
+    return;
+  }
   if (hit >= 0) depthEdit.picked = hit;
   else {
     depthPoints().push({ x, y, z: 0.12, r: 0.12, ...(depthEdit.frame != null ? { frame: depthEdit.frame } : {}), ...(depthEdit.diag != null ? { diag: depthEdit.diag } : {}) });
@@ -8405,6 +8481,16 @@ $('depth-canvas').addEventListener('pointerdown', (e) => {
   depthChanged();
 });
 $('depth-canvas').addEventListener('pointermove', (e) => {
+  if (depthEdit.neckDrag) {
+    const { fh } = depthSize();
+    const r = $('depth-canvas').getBoundingClientRect();
+    const neck = Math.min(0.95, Math.max(0.1, Math.round(((e.clientY - r.top) / r.height) * fh) / fh));
+    if (neck !== depthEdit.depth.neck) {
+      depthEdit.depth.neck = Math.round(neck * 1000) / 1000;
+      depthChanged();
+    }
+    return;
+  }
   if (!depthEdit.grabbed) return;
   const p = depthPoints()[depthEdit.picked];
   if (!p) return;
@@ -8415,6 +8501,11 @@ $('depth-canvas').addEventListener('pointermove', (e) => {
   depthChanged();
 });
 $('depth-canvas').addEventListener('pointerup', () => {
+  if (depthEdit.neckDrag) {
+    depthEdit.neckDrag = false;
+    renderDepth();
+    return;
+  }
   // Clicked a point: its Depth is ready to type.
   if (depthEdit.grabbed && depthPoints()[depthEdit.picked]) $('depth-z-n').select();
   depthEdit.grabbed = false;
@@ -8467,6 +8558,10 @@ depthValue('depth-body', 'depth-body-n', (v) => setDepthTurn('bodyAngle', v));
 depthValue('depth-round', 'depth-round-n', (v) => { depthEdit.depth.round = v; }, 100);
 depthValue('depth-z', 'depth-z-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.z = v; }, 100);
 depthValue('depth-r', 'depth-r-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.r = v; }, 100);
+$('depth-neck-n').addEventListener('change', () => {
+  depthEdit.depth.neck = Math.min(95, Math.max(10, Math.round(Number($('depth-neck-n').value) || 56))) / 100;
+  depthChanged();
+});
 $('depth-sides').addEventListener('change', () => { depthEdit.depth.sides = $('depth-sides').checked; depthChanged(); });
 $('depth-show').addEventListener('change', renderDepth);
 $('depth-delete').addEventListener('click', () => {
@@ -8480,7 +8575,7 @@ $('depth-clear').addEventListener('click', () => {
   depthChanged();
 });
 $('depth-reset').addEventListener('click', () => {
-  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, turn: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
+  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, neck: DEPTH_DEFAULTS.neck, turn: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
   depthEdit.picked = -1;
   depthChanged();
 });

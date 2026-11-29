@@ -131,7 +131,7 @@ function mirrorRows(sheet, image, frame) {
 export function sheetTransformOf(character, sheet) {
   const t = character.sheetTransform?.[sheet];
   const scale = t?.scale || 100;
-  return { x: t?.x || 0, y: t?.y || 0, rot: t?.rot || 0, scale, scaleY: t?.scaleY || scale, flipX: !!t?.flipX, flipY: !!t?.flipY };
+  return { x: t?.x || 0, y: t?.y || 0, rot: t?.rot || 0, scale, scaleY: t?.scaleY || scale, flipX: !!t?.flipX, flipY: !!t?.flipY, opacity: t?.opacity ?? 100 };
 }
 
 /**
@@ -218,6 +218,23 @@ export function itemColor(character, key, slotId) {
   return character.colors[slotId] || null;
 }
 
+/** The part a drawn layer belongs to (a piece's part). */
+const key0 = (draw) => draw.piece?.of || draw.item;
+
+/** How opaque an item is drawn: character.opacity[item] (or its part's) in %, else 100. */
+export function opacityOf(character, item) {
+  const v = character.opacity?.[item] ?? character.opacity?.[itemOfKey(item)];
+  return v == null ? 1 : Math.max(0, Math.min(1, v / 100));
+}
+
+/** A picture with every pixel's alpha times `opacity` (0..1). */
+export function fade(image, opacity) {
+  if (opacity >= 1) return image;
+  const out = { width: image.width, height: image.height, data: new Uint8ClampedArray(image.data) };
+  for (let i = 3; i < out.data.length; i += 4) out.data[i] = Math.round(out.data[i] * opacity);
+  return out;
+}
+
 /** Identifies one drawn layer in a custom draw order. */
 export function drawId(draw) {
   return `${draw.item}|${draw.layer.key}`;
@@ -268,8 +285,10 @@ export function layersForSheet(sheet, character, library) {
       });
     }
   }
-  // character.only: just this item or piece (a piece on its own, to see which one it is).
-  const sorted = draws.filter((d) => !character.only || d.item === character.only)
+  // character.only: just this item or piece (a piece on its own, to see which one it is). A piece
+  // can be hidden (character.hidden), and so can one layer of a part on one image (hiddenLayers).
+  const sorted = draws.filter((d) => (!character.only || d.item === character.only)
+    && !(d.item !== key0(d) && character.hidden?.[d.item]) && !character.hiddenLayers?.[sheet]?.[drawId(d)])
     .map((draw, i) => ({ draw, i, order: orderIndex(sheet, draw.layer.key, draw.layer.part) }))
     // Same position: the recoloured layer goes above a fixed one (see FG_Beard_p07_c1 vs _c1_m003).
     .sort((a, b) => b.order - a.order || !!a.draw.layer.slotId - !!b.draw.layer.slotId || a.i - b.i)
@@ -685,6 +704,8 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
       : { ...p.offset, smooth };
     p.image = transformFrames(p.image, transform, p.frame, centres.get(key));
   }
+  // See-through parts (opacity under 100%).
+  for (const p of placed) p.image = fade(p.image, opacityOf(character, p.item));
   const draw = (target, p) => {
     if (!p.cells.size) return blendOver(target, p.image, p.offset.x, p.offset.y, p.frame);
     return blendFrames(target, p.image, p.frame, (col, row) => {
@@ -737,7 +758,7 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
     blendOver(out, moved);
   }
   const whole = { ...sheetTransformOf(character, sheet), smooth: !!settings?.smoothPixels };
-  const image = transformSheet(out, sheet, frame, whole);
+  const image = fade(transformSheet(out, sheet, frame, whole), whole.opacity == null ? 1 : Math.max(0, Math.min(1, whole.opacity / 100)));
   if (layout.room) {
     const fitted = fitRoom(image, frame, layout.room, layout.inner);
     if (layout.fit) {

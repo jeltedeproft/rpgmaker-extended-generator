@@ -163,7 +163,18 @@ try {
     check('reset colours to default brings it back', (await own()) === before);
   }
   // Flip gradient direction is under Colours; the sheet templates and setup are at the top.
-  check('flip gradient direction is in the Colours tab', await evaluate(`!!document.querySelector('#editor .colour-options #flip-gradient')`));
+  check('flip gradient direction is in the Colours tab, under the colours', await evaluate(`!!document.querySelector('#slots .colour-tools .colour-options #flip-gradient')`));
+  // Opacity: the whole image drawn see-through.
+  {
+    const alpha = () => evaluate(`(() => { const c = document.getElementById('walk-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m; })()`);
+    await evaluate(`(() => { document.getElementById('image-sheet').value = 'TV'; const i = document.getElementById('image-opacity'); i.value = 50; i.dispatchEvent(new Event('input')); return 1; })()`);
+    await sleep(1200);
+    const half = await alpha();
+    await evaluate(`(() => { const i = document.getElementById('image-opacity'); i.value = 100; i.dispatchEvent(new Event('input')); return 1; })()`);
+    await sleep(1200);
+    const full = await alpha();
+    check('Whole image opacity 50% draws the image half see-through', half > 100 && half < 150 && full === 255, `${half}, ${full}`);
+  }
   await click('#open-templates');
   await sleep(300);
   check('the sheet templates open from the top', await evaluate(`document.getElementById('templates-dialog').open && document.querySelectorAll('#template-grid input').length > 0`));
@@ -1502,10 +1513,14 @@ try {
     await evaluate(`(() => { document.querySelector('#depth-view [data-view="left"]').click(); const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const o = { clientX: r.left + r.width / 2 + 1, clientY: r.top + r.height * 0.4, pointerId: 1, bubbles: true }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); return 1; })()`);
     await sleep(500);
     const shown = await evaluate(`[document.querySelectorAll('#depth-preview canvas').length, document.querySelectorAll('#depth-list tr').length].join()`);
+    // The neck line: typed in, kept.
+    await evaluate(`(() => { const i = document.getElementById('depth-neck-n'); i.value = 70; i.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(300);
     await evaluate(`(() => { document.getElementById('depth-dialog').close(); document.getElementById('focus-dialog').close(); return 1; })()`);
     await sleep(1500);
     const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV || {})`);
     check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '3,2', `${saved}, ${shown}`);
+    check('Depth points: the neck line (head above, body below) is set and saved', /"neck":0\.7/.test(saved), saved);
   }
   // Every sheet: a Directions menu and Crop. The Walk at 1 direction exports only facing down;
   // a sheet cropped exports every frame cut to the box.

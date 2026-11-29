@@ -127,18 +127,21 @@ test('depth points: each diagonal uses the two pictures it lies between; points 
   assert.ok(!same(framed, plain, 1), 'frame 2 changed');
 });
 
-test('one way to make the diagonals: turned by depth, the head further than the body; one diagonal on its own', async () => {
+test('one way to make the diagonals: turned by depth, above the neck further than below; one diagonal on its own', async () => {
   const { diagonalsOf, depthDiagonals, DIAGONAL_MODES } = await import('../src/dir8.js');
   const { createImage } = await import('../src/recolor.js');
   assert.deepEqual(Object.keys(DIAGONAL_MODES), ['turned']);
   const walk = createImage(144, 192);
   for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) for (let y = 10; y < 40; y++) for (let x = 12; x < 36; x++) walk.data.set([200, 200, 200, 255], ((r * 48 + y) * 144 + c * 48 + x) * 4);
-  for (const x of [30, 31]) walk.data.set([255, 0, 0, 255], (20 * 144 + 48 + x) * 4);
-  const red = (img, row) => { for (let x = 48; x < 96; x++) { const i = ((row * 48 + 20) * 144 + x) * 4; if (img.data[i] === 255 && !img.data[i + 1]) return x - 48; } return -1; };
-  const head = diagonalsOf(walk, 'turned', 'head');
-  const body = diagonalsOf(walk, 'turned', null);
-  // Down-left: the mark (right of the middle) comes toward the middle, more on the head.
-  assert.ok(red(head, 0) < red(body, 0) && red(body, 0) < 30, `head ${red(head, 0)}, body ${red(body, 0)}`);
+  // A mark in the head (row 20) and one in the body (row 36), in the same column.
+  for (const y of [20, 36]) for (const x of [30, 31]) walk.data.set([255, 0, 0, 255], (y * 144 + 48 + x) * 4);
+  const red = (img, row, y) => { for (let x = 48; x < 96; x++) { const i = ((row * 48 + y) * 144 + x) * 4; if (img.data[i] === 255 && !img.data[i + 1]) return x - 48; } return -1; };
+  const d = diagonalsOf(walk, 'turned', null);
+  // Down-left: the marks (right of the middle) come toward the middle, the head's further.
+  assert.ok(red(d, 0, 20) < red(d, 0, 36) && red(d, 0, 36) < 30, `head ${red(d, 0, 20)}, body ${red(d, 0, 36)}`);
+  // The neck line lower: row 36 is head too, and moves as far.
+  const low = depthDiagonals(walk, { neck: 0.9 });
+  assert.equal(red(low, 0, 36), red(low, 0, 20));
   // Down-right on its own: turned further, down-left as it was.
   const own = depthDiagonals(walk, { turn: { 1: { angle: 55 } } });
   const same = depthDiagonals(walk, {});
