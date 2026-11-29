@@ -624,6 +624,16 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .focus-side .layer-panel { border: 0; padding: 0; margin: 0; position: static; max-height: none; }
 .focus-side [data-tab] { display: block; }
 .focus-side [data-tab][hidden] { display: none; }
+/* In the close up the section names say it all: no headings, the explanations are tooltips. */
+.focus-side .offsets > h3, .focus-side .offsets > p.muted, .focus-side .offsets .link-box > p.muted, .focus-side .offsets .cell-box > p.muted { display: none; }
+.focus-sub { font-weight: 600; font-size: 12px; margin: 10px 0 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+/* Only the row of the picture in the close up: the portrait's, or the sprites'. */
+.focus-side #offsets[data-only="sprite"] > .offset-grid:first-of-type > :nth-child(-n+8),
+.focus-side #offsets[data-only="face"] > .offset-grid:first-of-type > :nth-child(n+9),
+.focus-side #offsets[data-only="face"] > .cell-box { display: none; }
+#cover-box > span:first-child { flex-basis: 100%; }
+.focus-side .layer-panel h3, .focus-side .layer-panel > p.muted { display: none; }
+#focus-note { display: none; }
 @media (max-width: 800px) { .focus-body { grid-template-columns: 1fr; } }
 #focus-note.warn { color: var(--accent); }
 #extra-previews canvas.zoomable { cursor: zoom-in; }

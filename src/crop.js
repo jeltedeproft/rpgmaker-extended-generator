@@ -81,6 +81,21 @@ export function cropFrames(image, frame, crop) {
   return out;
 }
 
+/** A sheet with a mirrored copy under it (2 directions): every frame flipped left to right in place. */
+export function withMirrored(image, frame) {
+  const out = createImage(image.width, image.height * 2);
+  out.data.set(image.data);
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const c = Math.floor(x / frame.w);
+      const mx = c * frame.w + (frame.w - 1 - (x - c * frame.w));
+      const i = (y * image.width + x) * 4;
+      out.data.set(image.data.subarray(i, i + 4), ((image.height + y) * image.width + mx) * 4);
+    }
+  }
+  return out;
+}
+
 /** The top `rows` rows of frames of a sheet (1 direction: only the first, facing down). */
 export function firstRows(image, frameH, rows = 1) {
   const out = createImage(image.width, Math.min(image.height, frameH * rows));

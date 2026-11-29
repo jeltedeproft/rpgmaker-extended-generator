@@ -1529,6 +1529,19 @@ try {
     check('Walk at 1 direction: one row; cropped: every frame cut to the box', w === h * 3 && cut === `${30 * 3}x30`, `${one}, cropped ${cut}`);
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
     await sleep(500);
+    // Auto shows the size it is; Portrait, Damage, Battler: 1 or 2 directions (a mirrored copy).
+    const autoSizes = await evaluate(`[...document.querySelectorAll('#template-grid input.tpl-num')].slice(0, 4).map((i) => i.placeholder).join(' ')`);
+    check('empty sizes show the automatic size', /^\d+ \d+ 1 1$/.test(autoSizes), autoSizes);
+    await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')][0]; s.value = '2'; s.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(1500);
+    const faces = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent === 'Portrait')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
+    const [fw2, fh2] = faces.split('x').map(Number);
+    check('Portrait at 2 directions: a mirrored copy under it', fh2 === fw2 * 2, faces);
+    await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
+    await sleep(500);
+    await evaluate(`document.querySelector('#add-sheet-menu [data-base="XP"]').click()`);
+    await sleep(1200);
+    check('Add a sheet: Walk, RPG Maker XP', await evaluate(`[...document.querySelectorAll('#template-grid .tpl-name')].some((n) => n.value === 'Walk, RPG Maker XP')`));
     await evaluate(`(() => { document.getElementById('restore-sheets').click(); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1200);
   }

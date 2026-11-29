@@ -448,12 +448,10 @@
           <details open id="focus-layers"><summary>Layers</summary></details>
           <div id="focus-taller" class="focus-taller"><button type="button" id="taller-toggle" class="taller-toggle" aria-pressed="false" title="Bigger or smaller: Set frames along stretch lines to make each band wider or narrower, or wider and narrower. Works with layered generator parts and single layered completed images.">Squash/Stretch</button><div id="taller-panel" class="taller-panel"></div></div>
           <details id="focus-colours"><summary>Colours</summary></details>
-          <details id="focus-position"><summary>Position</summary></details>
-          <details id="focus-visibility"><summary>Visibility: Clip Content</summary></details>
-          <details id="focus-pieces"><summary>Pieces</summary></details>
+          <details id="focus-visibility"><summary title="Show the picked part only inside (or outside) another part, e.g. hair under a hood; Clip Content: parts that only show inside this one">Visibility</summary></details>
+          <details id="focus-pieces"><summary title="Split the picked part where transparent gaps separate it (a left and a right eye). To cut a piece by hand: Extract, pick it, Split off as a piece">Pieces</summary></details>
           <details id="image-transform">
-            <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
-            <p class="muted small">Move, resize, turn, mirror or flip a whole image. Sprites change frame by frame, around each frame's middle. The export uses it too.</p>
+            <summary title="Move, resize, turn, mirror or flip the whole image (sprites frame by frame, around each frame's middle; the export too), or the picked part">Whole image <span id="image-transform-mark" class="muted small"></span></summary>
             <div class="layer-head">
               <select id="image-sheet">
                 <option value="FG">Portrait</option>
@@ -474,6 +472,8 @@
               <label title="Mirror left to right"><input type="checkbox" id="image-flipx"> mirror</label>
               <label title="Upside down"><input type="checkbox" id="image-flipy"> flip</label>
             </div>
+            <div class="focus-sub" title="The part picked under Layers: also drag it in the picture, or move it with the arrow keys (Shift: 10 pixels)">The picked part</div>
+            <div id="focus-position"></div>
           </details>
           <div id="focus-extract-panel" class="extract-panel" hidden>
             <div class="extract-title">Extract a part</div>
@@ -746,13 +746,19 @@
         <h3>Sheet templates</h3>
         <button value="close" class="small-button">Close</button>
       </div>
-      <p class="muted small">Frame size (and grid) of each sheet. Leave empty for automatic: the body's size and the standard grid. Sprite parts with other frame sizes are placed frame by frame, centred and standing on the bottom; other parts are centred.</p>
-      <p class="muted small">Untick a sheet to leave it out of the preview and the export, rename it, or pick which parts it is made of. "Add a sheet" makes another one with a frame size and grid of its own (e.g. a face set of 4 x 2 portraits, or "Walk, RPG Maker XP": the walk sheet as XP's 4 x 4 frames); it is exported as name_sheet.png. A portrait with columns and rows repeats the face in every cell. "Crop..." cuts a face or a smaller picture out of a big portrait (e.g. the face of a full-body picture), or every frame of another sheet to the same box. Directions: 1 (only facing down), 4, or 8 for walk sheets; the diagonals can be made with depth points (the close up of the walk: Depth points...).</p>
       <div id="template-hints" class="template-hints" hidden title="Parts whose frames are another size than the sheet's"></div>
+      <div id="template-suggest" class="template-hints" hidden></div>
       <div id="template-grid" class="template-grid"></div>
       <div class="dialog-actions">
         <button type="button" id="restore-sheets" class="small-button" title="Portrait, Walk, Damage and Battler back to standard: their own names, parts, automatic size, 4 directions, and back in the list if removed. Added sheets stay">Reset standard sheets</button>
-        <button type="button" id="add-sheet" class="small-button">+ Add a sheet</button>
+        <div class="menu" id="add-sheet-menu">
+          <button type="button" class="small-button menu-button" id="add-sheet-menu-button" aria-haspopup="menu" aria-expanded="false" title="Another sheet with a frame size and grid of its own (exported as name_sheet.png)">+ Add a sheet ▾</button>
+          <div class="menu-list" role="menu" hidden>
+            <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="A sheet of your own: pick what it is made of, its size, grid and directions">New sheet</button>
+            <button type="button" class="menu-item" data-base="XP" title="The walk sheet as RPG Maker XP's 4 x 4 frames">Walk, RPG Maker XP</button>
+            <button type="button" class="menu-item" data-base="RM2K" title="The walk sheet in RPG Maker 2000/2003's row order (up, right, down, left)">Walk, RPG Maker 2000/2003</button>
+          </div>
+        </div>
       </div>
     </form>
   </dialog>

@@ -10,7 +10,7 @@ import {
 } from './compose.js';
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
-import { cropBox, cropScale, cropFrames, firstRows } from './crop.js';
+import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
 import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
@@ -607,6 +607,7 @@ function showApp() {
   for (const id of APP_BUTTONS) $(id).disabled = false;
 }
 $('open-templates').addEventListener('click', () => {
+  renderTemplates();
   $('templates-dialog').showModal();
   renderFrameHints();
 });
@@ -1401,7 +1402,7 @@ function renderCovers(worn) {
   const own = partOfKey(itemOfKey(key));
   const others = [...worn, ...partNames(state.library, state.character.bodyType).filter((p) => p !== own && !worn.includes(p))];
   $('cover-box').hidden = !others.length;
-  $('cover-box').replaceChildren(el('span', { className: 'small', textContent: 'Clip Content (these only show inside it):' }), ...others.map((other) => {
+  $('cover-box').replaceChildren(el('span', { className: 'small', textContent: 'Clip Content (these only show inside it):', title: 'For a hood, hat, helmet or mask: the ticked parts only show inside its outline' }), ...others.map((other) => {
     const scope = clipScope();
     const now = clipIn(clips[other], scope);
     const box = el('input', { type: 'checkbox', checked: now?.mode === 'inside' && now?.by === key });
@@ -2313,6 +2314,7 @@ async function renderPreview() {
       const frame = frameOf(base, image, p.frame);
       let full = base === 'TV' && o.dir8 ? withDiagonals(image, o, byId, settings) || image : image;
       if (base === 'TV' && o.one && !o.dir8) full = firstRows(full, frame.h);
+      if (!walkLike(base) && o.mirror2) full = withMirrored(full, frame);
       uncut = { image: full, frame: { ...frame, rows: Math.max(1, Math.round(full.height / frame.h)) } };
       if (o.crop && base !== 'FG') full = cropFrames(full, uncut.frame, o.crop);
       outImage = full !== image ? full : null;
@@ -2352,6 +2354,7 @@ async function renderPreview() {
   });
   renderExtraPreviews();
   state.renderProblems = problems;
+  for (const i of $('template-grid').querySelectorAll('input.tpl-num')) i.autoSize?.();
 
   const face = state.composites.FG;
   const faceCanvas = $('face-canvas');
@@ -7212,7 +7215,7 @@ function extraFrameOf(x) {
   if (!img) return null;
   const kind = x.sheet.base === 'TV' && x.sheet.dir8 ? [3, x.sheet.onlyDiagonals ? 4 : 8] : { XP: [4, 4], RM2K: [3, 4] }[x.sheet.base] || [SHEETS[x.sheet.base]?.frame?.cols || 1, SHEETS[x.sheet.base]?.frame?.rows || 1];
   const cols = x.sheet.cols > 0 ? x.sheet.cols : kind[0];
-  const rows = walkLike(x.sheet.base) && x.sheet.one && !x.sheet.dir8 ? 1 : x.sheet.rows > 0 ? x.sheet.rows : kind[1];
+  const rows = (walkLike(x.sheet.base) && x.sheet.one && !x.sheet.dir8 ? 1 : x.sheet.rows > 0 ? x.sheet.rows : kind[1]) * (!walkLike(x.sheet.base) && x.sheet.mirror2 ? 2 : 1);
   return { w: Math.floor(img.width / cols), h: Math.floor(img.height / rows), cols, rows };
 }
 
@@ -7223,8 +7226,9 @@ const walkLike = (base) => base === 'TV' || !!WALK_LAYOUTS[base];
 function finishExtra(x, image) {
   if (!image) return { sheet: x, image };
   let full = image;
-  const frame = extraFrameOf({ sheet: { ...x, one: undefined }, image });
+  const frame = extraFrameOf({ sheet: { ...x, one: undefined, mirror2: undefined }, image });
   if (walkLike(x.base) && x.one && !x.dir8) full = firstRows(full, frame.h);
+  if (!walkLike(x.base) && x.mirror2) full = withMirrored(full, frame);
   const uncut = { image: full, frame: { ...frame, rows: Math.max(1, Math.round(full.height / frame.h)) } };
   if (x.crop && x.base !== 'FG') full = cropFrames(full, uncut.frame, x.crop);
   return { sheet: x, image: full, uncut };
@@ -7289,6 +7293,7 @@ function openFocus(sheet, extraId = null) {
   }
   $('focus-dirs').hidden = sheet !== 'TV' || !!extraId;
   $('focus-depth').hidden = sheet !== 'TV';
+  $('offsets').dataset.only = sheet === 'FG' ? 'face' : 'sprite';
   const depthFor = depthTarget();
   $('focus-depth').disabled = !depthFor.sheet.dir8 || !!depthFor.sheet.one;
   $('focus-depth').title = $('focus-depth').disabled
@@ -7306,6 +7311,8 @@ function openFocus(sheet, extraId = null) {
     ? `${focusExtra()?.sheet.name || 'This sheet'} is made of the ${sheetLabel(sheet)} parts: pick and recolour them here (Layers, Colours); they move in the ${sheetLabel(sheet)} close up, and this sheet follows. Extract works here too. Mouse wheel: scroll; Ctrl + wheel: zoom; hold the middle button and drag: pan.`
     : '';
   note.textContent = note.dataset.extra || note.dataset.parts;
+  // The how-to is the title's tooltip.
+  $('focus-title').title = note.textContent;
   focusUserZoom = null;
   stretchPick = null;
   renderTaller();
@@ -7340,6 +7347,7 @@ $('focus-dialog').addEventListener('close', () => {
     const home = focusHomes.get(id);
     if (home) home.parent.insertBefore($(id), home.next);
   }
+  delete $('offsets').dataset.only;
   focusHomes.clear();
 });
 
@@ -8024,22 +8032,29 @@ async function renderFrameHints() {
 
 function renderTemplates() {
   const t = state.settings.templates || {};
-  const number = (value, placeholder, save) => {
-    const i = el('input', { type: 'number', min: 1, max: 1024, value: value || '', placeholder: 'auto', title: `${placeholder}; empty: automatic`, className: 'tpl-num' });
+  const number = (value, placeholder, save, auto = null) => {
+    const i = el('input', { type: 'number', min: 1, max: 1024, value: value || '', className: 'tpl-num' });
+    // Empty: the size it is drawn at now, greyed (kept up to date while the window is open).
+    i.autoSize = () => {
+      const v = auto?.();
+      i.placeholder = v ? String(v) : 'auto';
+      i.title = `${placeholder}; empty: automatic${v ? ` (${v}, as greyed)` : ''}`;
+    };
+    i.autoSize();
     i.addEventListener('change', () => save(Math.max(0, Math.min(1024, Math.round(Number(i.value) || 0))) || undefined));
     return i;
   };
   const partsSelect = (value, onChange, xp = false) => {
     const select = el('select', { title: 'Which parts it is made of. XP: the walk sheet as 4 x 4 frames (stand, step, stand, other step)' }, [
       ...SHEET_KEYS.map((s) => el('option', { value: s, textContent: `${SHEET_NAMES[s]} parts`, selected: s === value })),
-      // 8 directions is a tick box of its own (any walk sheet can have it).
-      ...(xp ? Object.entries(WALK_LAYOUTS).filter(([key]) => key !== 'DIR8').map(([key, w]) => el('option', { value: key, textContent: w.label, selected: value === key })) : []),
+      // RPG Maker XP and 2000/2003: added with Add a sheet (suggested when your files are in them).
+      ...(xp && WALK_LAYOUTS[value] && value !== 'DIR8' ? [el('option', { value, textContent: WALK_LAYOUTS[value].label, selected: true })] : []),
     ]);
     select.addEventListener('change', () => onChange(select.value));
     return select;
   };
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
-  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null }) => {
+  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null }) => {
     const label = name || placeholder || 'Sheet';
     const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export' });
     tick.addEventListener('change', () => onToggle(tick.checked));
@@ -8057,24 +8072,38 @@ function renderTemplates() {
       crop.addEventListener('click', onCrop);
       actions.unshift(crop);
     }
-    // Directions: 1 (only facing down), 4, 8 with the diagonals under them, or the diagonals alone;
-    // then how the diagonals are made. Sheets not made of walk parts are drawn in 1 direction.
+    // Directions: 1 (only facing down), 4, 8 with the diagonals under them, or the diagonals alone.
+    // Sheets not made of walk parts face one way: 1, or 2 with a mirrored copy under it.
     const o = dir8?.get() || {};
+    const walky = walkLike(base);
     const choices = base === 'TV' ? [['1', '1 direction'], ['4', '4 directions'], ['8', '8 directions'], ['diagonals', '8 directions (diagonals only)']]
-      : walkLike(base) ? [['1', '1 direction'], ['4', '4 directions']] : [['1', '1 direction']];
-    const value = !walkLike(base) || o.one ? '1' : !o.dir8 || base !== 'TV' ? '4' : o.onlyDiagonals ? 'diagonals' : '8';
-    const directions = el('select', { className: 'tpl-directions', disabled: choices.length < 2,
-      title: choices.length < 2 ? `${SHEET_NAMES[base] || 'These'} parts are drawn facing one way: 1 direction` : '1 direction: only facing down. 8 directions: the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions, 3 x 8 frames. Diagonals only: just the 4 diagonals' },
+      : walky ? [['1', '1 direction'], ['4', '4 directions']] : [['1', '1 direction'], ['2', '2 directions (mirrored)']];
+    const value = walky ? (o.one ? '1' : !o.dir8 || base !== 'TV' ? '4' : o.onlyDiagonals ? 'diagonals' : '8') : o.mirror2 ? '2' : '1';
+    const directions = el('select', { className: 'tpl-directions',
+      title: walky ? '1: only facing down. 8: the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions. Diagonals only: just the 4 diagonals'
+        : `${SHEET_NAMES[base] || 'These'} parts face one way. 2 directions: a mirrored copy under it, facing the other way` },
       choices.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
     directions.addEventListener('change', () => {
       const v = directions.value;
+      if (!walky) return dir8.set({ mirror2: v === '2' || undefined });
       dir8.set({ one: v === '1' || undefined, dir8: v === '8' || v === 'diagonals' || undefined, onlyDiagonals: v === 'diagonals' || undefined });
     });
     return [tick, nameBox, partsSelect(base, onBase, xp),
-      ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['width', 'height', 'columns', 'rows'][k], (v) => onSize(f, v))),
+      ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f]))),
       directions, el('div', { className: 'tpl-actions' }, actions)];
   };
-  const head = ['', 'Name', 'Made of', 'Width', 'Height', 'Columns', 'Rows', 'Directions', ''].map((text) => el('span', { className: 'tpl-head', textContent: text }));
+  // The explanations are the headers' tooltips.
+  const head = [
+    ['', ''], ['Name', 'Its name in the preview and on the export button. Untick a sheet to leave it out of the preview and the export'],
+    ['Made of', 'Which parts it is made of (a sheet can be made of another sheet\'s parts)'],
+    ['Width', 'Frame width. Empty: automatic, the body\'s size (greyed). Parts with other frame sizes are placed frame by frame, centred and standing on the bottom'],
+    ['Height', 'Frame height. Empty: automatic (greyed)'], ['Columns', 'Frames across. Empty: the standard grid (greyed). A portrait with columns and rows repeats the face in every cell'],
+    ['Rows', 'Frames down. Empty: the standard grid (greyed)'],
+    ['Directions', 'Walk sheets: 1 (facing down), 4, or 8 with the diagonals (fine-tuned with Depth points in the close up of the walk). Portraits, damage and battlers: 1, or 2 with a mirrored copy'],
+    ['', 'Crop: cut a face out of a big portrait, or every frame of a sheet to the same box'],
+  ].map(([text, title]) => el('span', { className: 'tpl-head', textContent: text, title }));
+  /** The automatic size of a sheet as drawn now: frame width, height, columns, rows. */
+  const autoOf = (frame) => frame && { fw: frame.w, fh: frame.h, cols: frame.cols, rows: frame.rows };
   const builtIn = SHEET_KEYS.filter((sheet) => !sheetOption(sheet).removed).flatMap((sheet) => {
     const options = () => ((state.settings.sheetOptions ||= {})[sheet] ||= {});
     return row({
@@ -8096,11 +8125,13 @@ function renderTemplates() {
       },
       onRemove: () => { options().removed = true; sheetsChanged(); renderTemplates(); },
       cropped: !!sheetOption(sheet).crop,
+      auto: () => autoOf(state.composites[sheet]?.frame),
       onCrop: () => openCrop(sheetLabel(sheet), () => sheetOption(sheet).crop, (c) => { options().crop = c || undefined; }, () => state.settings.templates?.[sheet],
         sheetBase(sheet) === 'FG' ? null : () => state.composites[sheet]?.uncut),
     });
   });
   const extras = extraSheets().flatMap((x) => row({ xp: true,
+    auto: () => autoOf((() => { const e = (state.extraComposites || []).find((c) => c.sheet.id === x.id); return e?.image ? extraFrameOf(e) : null; })()),
     on: !x.off,
     onToggle: (on) => { x.off = !on || undefined; sheetsChanged(); },
     name: x.name, placeholder: 'name',
@@ -8117,6 +8148,7 @@ function renderTemplates() {
     dir8: { get: () => x, set: (v, redraw = true) => { Object.assign(x, v); sheetsChanged(); if (redraw) renderTemplates(); } },
   }));
   $('template-grid').replaceChildren(...head, ...builtIn, ...extras);
+  renderTemplateSuggest();
   const removed = SHEET_KEYS.filter((s) => sheetOption(s).removed);
 
 }
@@ -8599,16 +8631,46 @@ $('restore-sheets').addEventListener('click', () => {
   sheetsChanged();
   renderTemplates();
 });
-$('add-sheet').addEventListener('click', () => {
+function addSheet(base = 'TV') {
   tidyExtraSheets();
-  const name = newSheetName();
   const list = (state.settings.extraSheets ||= []);
   const id = newSheetKey();
-  list.push({ id, base: 'TV', name });
+  list.push({ id, base, name: base === 'TV' ? newSheetName() : WALK_LAYOUTS[base].label });
   newSheetId = id;
   sheetsChanged();
   renderTemplates();
-});
+}
+for (const b of $('add-sheet-menu').querySelectorAll('[data-base]')) b.addEventListener('click', () => addSheet(b.dataset.base));
+
+/** RPG Maker XP or 2000/2003 parts among the files you opened: those layouts (xp, rm2k). */
+function foundLayouts() {
+  const found = new Set();
+  for (const v of state.library?.variants?.values?.() || []) {
+    for (const l of v.layers || []) if (l.base?.layout === 'xp' || l.base?.layout === 'rm2k') found.add(l.base.layout);
+    if (found.size === 2) break;
+  }
+  return found;
+}
+
+/** Your files are RPG Maker XP or 2000/2003 parts: that sheet is suggested (and first in Add a sheet). */
+function renderTemplateSuggest() {
+  const found = foundLayouts();
+  const kinds = Object.entries(WALK_LAYOUTS).filter(([, w]) => found.has(w.layout));
+  for (const [key] of Object.entries(WALK_LAYOUTS)) {
+    const item = $('add-sheet-menu').querySelector(`[data-base="${key}"]`);
+    if (!item) continue;
+    const hit = kinds.some(([k]) => k === key);
+    item.textContent = `${WALK_LAYOUTS[key].label}${hit ? ' · found in your files' : ''}`;
+    if (hit) item.parentElement.insertBefore(item, item.parentElement.firstChild);
+  }
+  const missing = kinds.filter(([key]) => !extraSheets().some((x) => x.base === key));
+  $('template-suggest').hidden = !missing.length;
+  $('template-suggest').replaceChildren(...missing.map(([key, w]) => {
+    const add = el('button', { type: 'button', className: 'small-button', textContent: `Add a ${w.label} sheet` });
+    add.addEventListener('click', () => addSheet(key));
+    return el('div', { className: 'layer-head' }, [el('span', { className: 'small', textContent: `Your files include ${w.label.replace('Walk, ', '')} characters.` }), add]);
+  }));
+}
 tidyExtraSheets();
 renderTemplates();
 showSheetOptions();

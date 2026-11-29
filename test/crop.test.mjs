@@ -34,3 +34,16 @@ test('cropping every frame of a sheet to the same box, and 1 direction', async (
   assert.deepEqual([one.width, one.height], [20, 10]);
   assert.equal(one.data[(3 * 20 + 14) * 4], 2);
 });
+
+test('2 directions: a mirrored copy under the sheet, every frame flipped in place', async () => {
+  const { withMirrored } = await import('../src/crop.js');
+  const { createImage } = await import('../src/recolor.js');
+  const img = createImage(20, 10);
+  img.data.set([9, 0, 0, 255], (2 * 20 + 1) * 4);
+  img.data.set([7, 0, 0, 255], (2 * 20 + 11) * 4);
+  const out = withMirrored(img, { w: 10, h: 10, cols: 2, rows: 1 });
+  assert.deepEqual([out.width, out.height], [20, 20]);
+  assert.equal(out.data[(2 * 20 + 1) * 4], 9, 'the original stays on top');
+  assert.equal(out.data[(12 * 20 + 8) * 4], 9, 'frame 1 flipped in place');
+  assert.equal(out.data[(12 * 20 + 18) * 4], 7, 'frame 2 flipped in place');
+});
