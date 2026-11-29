@@ -18,8 +18,8 @@ test('an 8-direction sheet: walk rows, then diagonals; 4-direction parts face th
   assert.equal(guessSheet(144, 384).sheet, 'DIR8');
 });
 
-test('turned diagonals: the front turned toward the side, one outline, never a second head', async () => {
-  const { diagonalsOf } = await import('../src/dir8.js');
+test('the earlier warped diagonals: the front turned toward the side, one outline, never a second head', async () => {
+  const { warpedDiagonals: diagonalsOf } = await import('../src/dir8.js');
   const { createImage } = await import('../src/recolor.js');
   // 1 column, 4 rows of 20 x 20: down is a red dot in the middle; left is a blue block far right,
   // where the front has nothing.
@@ -33,12 +33,10 @@ test('turned diagonals: the front turned toward the side, one outline, never a s
   const blue = [...Array(20).keys()].filter((x) => at(0, x)[2] === 255);
   assert.ok(red.length && red.every((x) => x < 10), `the face moves left: ${red}`);
   assert.deepEqual(blue, [], 'the side picture adds nothing outside the outline');
-  // Side view is gone: a sheet saved with it is drawn Turned.
-  assert.deepEqual([...diagonalsOf(walk, 'side').data], [...d.data]);
 });
 
-test('turned diagonals: face parts (eyes, mouth...) move further toward the turn than the head', async () => {
-  const { diagonalsOf } = await import('../src/dir8.js');
+test('the earlier warped diagonals: face parts (eyes, mouth...) move further toward the turn than the head', async () => {
+  const { warpedDiagonals: diagonalsOf } = await import('../src/dir8.js');
   const { createImage } = await import('../src/recolor.js');
   const walk = createImage(20, 80);
   walk.data.set([255, 0, 0, 255], ((10) * 20 + 10) * 4);
@@ -48,8 +46,8 @@ test('turned diagonals: face parts (eyes, mouth...) move further toward the turn
   }
 });
 
-test('turned diagonals: going up, only head parts show their side; the body does not', async () => {
-  const { diagonalsOf } = await import('../src/dir8.js');
+test('the earlier warped diagonals: going up, only head parts show their side; the body does not', async () => {
+  const { warpedDiagonals: diagonalsOf } = await import('../src/dir8.js');
   const { createImage } = await import('../src/recolor.js');
   // Back row: a grey block; left row: a blue block in the same place.
   const walk = createImage(20, 80);
@@ -63,8 +61,8 @@ test('turned diagonals: going up, only head parts show their side; the body does
   assert.ok(blue(diagonalsOf(walk, 'turned', 'head')) > 0, 'head: its side peeks out');
 });
 
-test('turned diagonals: below the neck, the body of the side picture', async () => {
-  const { diagonalsOf } = await import('../src/dir8.js');
+test('the earlier warped diagonals: below the neck, the body of the side picture', async () => {
+  const { warpedDiagonals: diagonalsOf } = await import('../src/dir8.js');
   const { createImage } = await import('../src/recolor.js');
   const walk = createImage(20, 80);
   // The left picture: a green leg at row 16, x 6.
@@ -127,4 +125,26 @@ test('depth points: each diagonal uses the two pictures it lies between; points 
   const same = (a, b, c) => { for (let y = 0; y < 48; y++) for (let x = c * 48; x < c * 48 + 48; x++) for (let k = 0; k < 4; k++) if (a.data[(y * 144 + x) * 4 + k] !== b.data[(y * 144 + x) * 4 + k]) return false; return true; };
   assert.ok(same(framed, plain, 0) && same(framed, plain, 2), 'frames 1 and 3 as they were');
   assert.ok(!same(framed, plain, 1), 'frame 2 changed');
+});
+
+test('one way to make the diagonals: turned by depth, the head further than the body; one diagonal on its own', async () => {
+  const { diagonalsOf, depthDiagonals, DIAGONAL_MODES } = await import('../src/dir8.js');
+  const { createImage } = await import('../src/recolor.js');
+  assert.deepEqual(Object.keys(DIAGONAL_MODES), ['turned']);
+  const walk = createImage(144, 192);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) for (let y = 10; y < 40; y++) for (let x = 12; x < 36; x++) walk.data.set([200, 200, 200, 255], ((r * 48 + y) * 144 + c * 48 + x) * 4);
+  for (const x of [30, 31]) walk.data.set([255, 0, 0, 255], (20 * 144 + 48 + x) * 4);
+  const red = (img, row) => { for (let x = 48; x < 96; x++) { const i = ((row * 48 + 20) * 144 + x) * 4; if (img.data[i] === 255 && !img.data[i + 1]) return x - 48; } return -1; };
+  const head = diagonalsOf(walk, 'turned', 'head');
+  const body = diagonalsOf(walk, 'turned', null);
+  // Down-left: the mark (right of the middle) comes toward the middle, more on the head.
+  assert.ok(red(head, 0) < red(body, 0) && red(body, 0) < 30, `head ${red(head, 0)}, body ${red(body, 0)}`);
+  // Down-right on its own: turned further, down-left as it was.
+  const own = depthDiagonals(walk, { turn: { 1: { angle: 55 } } });
+  const same = depthDiagonals(walk, {});
+  assert.deepEqual([...own.data.subarray(0, 48 * 144 * 4)], [...same.data.subarray(0, 48 * 144 * 4)], 'down-left unchanged');
+  assert.notDeepEqual([...own.data.subarray(48 * 144 * 4, 96 * 144 * 4)], [...same.data.subarray(48 * 144 * 4, 96 * 144 * 4)], 'down-right turned');
+  // A point only for down-right leaves down-left alone.
+  const pointed = depthDiagonals(walk, { views: { down: [{ x: 0.6, y: 0.4, z: 0.3, r: 0.2, diag: 1 }] } });
+  assert.deepEqual([...pointed.data.subarray(0, 48 * 144 * 4)], [...same.data.subarray(0, 48 * 144 * 4)], 'down-left unchanged by a down-right point');
 });

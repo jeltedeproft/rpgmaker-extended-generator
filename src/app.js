@@ -11,7 +11,7 @@ import {
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows } from './crop.js';
-import { diagonalsOf, join8, DIAGONAL_MODES, depthDiagonals, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, depthPointsOf } from './dir8.js';
+import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -7289,6 +7289,11 @@ function openFocus(sheet, extraId = null) {
   }
   $('focus-dirs').hidden = sheet !== 'TV' || !!extraId;
   $('focus-depth').hidden = sheet !== 'TV';
+  const depthFor = depthTarget();
+  $('focus-depth').disabled = !depthFor.sheet.dir8 || !!depthFor.sheet.one;
+  $('focus-depth').title = $('focus-depth').disabled
+    ? `Depth points fine-tune the diagonals: set ${depthFor.name} to 8 directions in Sheet templates first`
+    : `Depth points: how deep things are on each picture, to fine-tune how the diagonals of ${depthFor.name} are turned`;
   // Whole image: the picture in the close up (an added sheet: the one it is made of).
   if ($('image-sheet').value !== sheet && [...$('image-sheet').options].some((o) => o.value === sheet)) {
     $('image-sheet').value = sheet;
@@ -7317,20 +7322,15 @@ function openFocus(sheet, extraId = null) {
 // Depth points, for the walk sheet in the close up (an added 8 directions sheet: its own; the Walk:
 // its own, or when only an added sheet has 8 directions, that one's). Its diagonals are then made
 // with them.
-$('focus-depth').addEventListener('click', () => {
+function depthTarget() {
   const extra = focusExtra()?.sheet;
-  const target = extra ? { sheet: extra, name: extra.name || 'Sheet', changed: sheetsChanged }
-    : sheetOption('TV').dir8 || !extraSheets().some((x) => x.base === 'TV' && x.dir8)
-      ? { sheet: ((state.settings.sheetOptions ||= {}).TV ||= {}), name: sheetLabel('TV'), changed: sheetsChanged }
-      : (() => { const x = extraSheets().find((s) => s.base === 'TV' && s.dir8); return { sheet: x, name: x.name || 'Sheet', changed: sheetsChanged }; })();
-  const t = target.sheet;
-  if (!t.dir8) toast(`${target.name} is 4 directions: set it to 8 directions in Sheet templates to export these diagonals.`);
-  else if (t.diagonals !== 'depth') {
-    t.diagonals = 'depth';
-    target.changed();
-    toast(`${target.name}: the diagonals are now made with depth points.`);
-  }
-  openDepth(target.name, () => t.depth, (depth) => { t.depth = depth; target.changed(); });
+  if (extra) return { sheet: extra, name: extra.name || 'Sheet' };
+  return { sheet: ((state.settings.sheetOptions ||= {}).TV ||= {}), name: sheetLabel('TV') };
+}
+$('focus-depth').addEventListener('click', () => {
+  const { sheet, name } = depthTarget();
+  if (!sheet.dir8 || sheet.one) return;
+  openDepth(name, () => sheet.depth, (depth) => { sheet.depth = depth; sheetsChanged(); });
 });
 
 $('focus-dialog').addEventListener('close', () => {
@@ -7837,19 +7837,21 @@ function croppedPortrait(crop, t, byId, character = state.character) {
 }
 
 // 8 directions: the diagonals are drawn like the walk sheet, from each picture's diagonal rows: its
-// own (a part made with 8 rows) or, for a part with 4 directions, made from its 4 directions: turned
-// (the front or back picture turned toward the side, see dir8.js), or the side each diagonal faces.
-// Parts on the front of the face turn further than the head they are on (see diagonalsOf).
+// own (a part made with 8 rows) or, for a part with 4 directions, made from its 4 directions:
+// turned like a 3D shape (see dir8.js), the head's parts (and the hair) further than the body.
 const FACE_PARTS = new Set(['Eyes', 'Eyebrows', 'Nose', 'Mouth', 'FacialMark', 'Glasses']);
-// The rest of the head: going up, its side peeks out (an ear, a cheek); the body's doesn't.
-const HEAD_PARTS = new Set(['Face', 'Ears', 'BeastEars', 'Beard']);
+const HEAD_PARTS = new Set(['Face', 'Ears', 'BeastEars', 'Beard', 'FrontHair', 'RearHair', 'Hair']);
 const diagonalKind = (part) => (FACE_PARTS.has(part) ? 'face' : HEAD_PARTS.has(part) ? 'head' : null);
 const diagonalPictures = new Map();
 function diagonalOf(ref, mode, kind = null, depth = null) {
   if (!ref?.pixels) return null;
   if (ref.diagonal) return ref.diagonal;
-  const key = `${DIAGONAL_MODES[mode] ? mode : 'turned'}:${kind || 'body'}${mode === 'depth' ? `:${JSON.stringify(depth || {})}` : ''}`;
-  if (!diagonalPictures.has(key)) diagonalPictures.set(key, new WeakMap());
+  const key = `${kind || 'body'}:${JSON.stringify(depth || {})}`;
+  if (!diagonalPictures.has(key)) {
+    // Only the last few sets of depth points are kept (each change in the editor makes another).
+    if (diagonalPictures.size > 16) diagonalPictures.delete(diagonalPictures.keys().next().value);
+    diagonalPictures.set(key, new WeakMap());
+  }
   const cache = diagonalPictures.get(key);
   let d = cache.get(ref.pixels);
   if (!d) cache.set(ref.pixels, (d = diagonalsOf(ref.pixels, mode, kind, depth)));
@@ -7858,8 +7860,7 @@ function diagonalOf(ref, mode, kind = null, depth = null) {
 function diagonalRef(ref, mode, kind = null, depth = null) {
   if (!ref) return ref;
   // A different path: pictures cut into pieces are cached by path (depth points: one per set).
-  const tag = mode === 'depth' ? `-${depthTag(depth)}` : '';
-  const d = Object.defineProperty({ ...ref, path: `${ref.path}#diagonal-${mode || 'turned'}-${kind || 'body'}${tag}` }, 'pixels', { get: () => diagonalOf(ref, mode, kind, depth), enumerable: true });
+  const d = Object.defineProperty({ ...ref, path: `${ref.path}#diagonal-${kind || 'body'}-${depthTag(depth)}` }, 'pixels', { get: () => diagonalOf(ref, mode, kind, depth), enumerable: true });
   // A piece of the part is cut out of the picture first, then turned (compose.js: turnedPiece).
   if (!ref.diagonal) Object.defineProperties(d, { source: { value: ref }, warp: { value: (image) => diagonalsOf(image, mode, kind, depth) } });
   return d;
@@ -8069,17 +8070,11 @@ function renderTemplates() {
       const v = directions.value;
       dir8.set({ one: v === '1' || undefined, dir8: v === '8' || v === 'diagonals' || undefined, onlyDiagonals: v === 'diagonals' || undefined });
     });
-    let made = el('span');
-    if (base === 'TV' && o.dir8 && !o.one) {
-      made = el('select', { className: 'tpl-diagonals', title: 'How the diagonals are made from parts drawn in 4 directions. Turned: the front (or back) turned toward the side; going up, the side of the face peeks out. Turned more: further. Subtle: barely turned, a few pixels. Depth points: turned like 3D shapes, by points you place (in the close up of the walk: Depth points…)' },
-        Object.entries(DIAGONAL_MODES).map(([key, m]) => el('option', { value: key, textContent: m.label, selected: (o.diagonals || 'turned') === key })));
-      made.addEventListener('change', () => dir8.set({ diagonals: made.value === 'turned' ? undefined : made.value }));
-    }
     return [tick, nameBox, partsSelect(base, onBase, xp),
       ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['width', 'height', 'columns', 'rows'][k], (v) => onSize(f, v))),
-      directions, made, el('div', { className: 'tpl-actions' }, actions)];
+      directions, el('div', { className: 'tpl-actions' }, actions)];
   };
-  const head = ['', 'Name', 'Made of', 'Width', 'Height', 'Columns', 'Rows', 'Directions', 'Diagonals', ''].map((text) => el('span', { className: 'tpl-head', textContent: text }));
+  const head = ['', 'Name', 'Made of', 'Width', 'Height', 'Columns', 'Rows', 'Directions', ''].map((text) => el('span', { className: 'tpl-head', textContent: text }));
   const builtIn = SHEET_KEYS.filter((sheet) => !sheetOption(sheet).removed).flatMap((sheet) => {
     const options = () => ((state.settings.sheetOptions ||= {})[sheet] ||= {});
     return row({
@@ -8129,7 +8124,8 @@ function renderTemplates() {
 // Points on each of the 4 pictures (down, left, right, up), for every frame or one; the editor
 // shows one frame big, the points on it (on whole pixels), a list of them, and the diagonals made
 // from that picture, as they are changed. Opened from the close up of a walk sheet.
-const depthEdit = { depth: null, view: 'down', frame: null, picked: -1, grabbed: false, save: null, timer: 0 };
+// diag: the diagonal set on its own (0 down-left, 1 down-right, 2 up-left, 3 up-right), else null: both.
+const depthEdit = { depth: null, view: 'down', frame: null, diag: null, picked: -1, grabbed: false, save: null, timer: 0, previewTimer: 0 };
 const DEPTH_ZOOM = 7;
 const DEPTH_VIEW_NAMES = { down: 'Down', left: 'Left', right: 'Right', up: 'Up' };
 // The diagonals each picture is used for: [row of the diagonals, name].
@@ -8150,7 +8146,8 @@ function openDepth(name, get, save) {
   if (!walk) return toast('Put on some parts first: the depth points are placed on the walk picture.');
   const d = get() || {};
   depthEdit.depth = {
-    angle: d.angle ?? DEPTH_DEFAULTS.angle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides,
+    angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides,
+    turn: JSON.parse(JSON.stringify(d.turn || {})),
     views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, depthPointsOf(d, v).map((p) => ({ ...p }))])),
   };
   depthEdit.save = save;
@@ -8170,7 +8167,19 @@ function depthChanged() {
 /** All the points of the picture shown (of every frame). */
 const depthPoints = () => depthEdit.depth.views[depthEdit.view];
 /** Whether a point is on the frame shown (all frames: only the ones for every frame). */
-const depthOnFrame = (p) => (depthEdit.frame == null ? p.frame == null : p.frame == null || p.frame === depthEdit.frame);
+const depthOnFrame = (p) => (depthEdit.frame == null ? p.frame == null : p.frame == null || p.frame === depthEdit.frame)
+  && (depthEdit.diag == null ? p.diag == null : p.diag == null || p.diag === depthEdit.diag);
+/** The turns shown: the diagonal's own, when one is picked, else the shared ones. */
+function depthTurn() {
+  const dep = depthEdit.depth;
+  const own = depthEdit.diag == null ? {} : dep.turn?.[depthEdit.diag] || {};
+  return { angle: own.angle ?? dep.angle, bodyAngle: own.bodyAngle ?? dep.bodyAngle };
+}
+function setDepthTurn(field, v) {
+  const dep = depthEdit.depth;
+  if (depthEdit.diag == null) dep[field] = v;
+  else ((dep.turn ||= {})[depthEdit.diag] ||= {})[field] = v;
+}
 function depthSize() {
   const walk = depthWalk();
   return walk ? { fw: Math.floor(walk.width / 3), fh: walk.height / 4 } : { fw: 48, fh: 48 };
@@ -8191,8 +8200,20 @@ function renderDepth() {
   const col = depthEdit.frame ?? 1;
   for (const b of $('depth-view').querySelectorAll('[data-view]')) b.classList.toggle('on', b.dataset.view === depthEdit.view);
   for (const b of $('depth-frame').querySelectorAll('[data-frame]')) b.classList.toggle('on', b.dataset.frame === String(depthEdit.frame ?? 'all'));
-  $('depth-angle').value = dep.angle;
-  $('depth-angle-n').value = dep.angle;
+  // Both diagonals this picture is used for, or one of them on its own.
+  const used = DEPTH_USED_IN[depthEdit.view];
+  if (depthEdit.diag != null && !used.some(([r]) => r === depthEdit.diag)) depthEdit.diag = null;
+  $('depth-diag').replaceChildren(...[[null, 'Both'], ...used].map(([r, label]) => {
+    const b = el('button', { type: 'button', className: depthEdit.diag === r ? 'on' : '', textContent: label,
+      title: r == null ? 'Turns and points for both diagonals' : `${label} on its own: its own turns, and points only for it` });
+    b.dataset.diag = r ?? 'both';
+    return b;
+  }));
+  const turn = depthTurn();
+  $('depth-angle').value = turn.angle;
+  $('depth-angle-n').value = turn.angle;
+  $('depth-body').value = turn.bodyAngle;
+  $('depth-body-n').value = turn.bodyAngle;
   $('depth-round').value = dep.round;
   $('depth-round-n').value = pct(dep.round);
   $('depth-sides').checked = dep.sides !== false;
@@ -8251,8 +8272,16 @@ function renderDepth() {
     $('depth-r-n').value = pct(p.r);
   }
   renderDepthList(all);
-  // The diagonals this picture is used for, all 3 frames, under the picture.
-  const diag = depthDiagonals(walk, dep, 3);
+  // The diagonals this picture is used for, all 3 frames: made part by part, as the export makes
+  // them, a moment after the last change.
+  clearTimeout(depthEdit.previewTimer);
+  depthEdit.previewTimer = setTimeout(() => renderDepthPreview(walk, row, fw, fh), $('depth-preview').children.length ? 120 : 0);
+}
+
+function renderDepthPreview(walk, row, fw, fh) {
+  if (!$('depth-dialog').open && $('depth-preview').children.length) return;
+  const dep = depthEdit.depth;
+  const diag = withDiagonals(walk, { onlyDiagonals: true, depth: JSON.parse(JSON.stringify(dep)) }, gradientsById(), state.settings) || walk;
   const strip = (image, r) => {
     const s = createImage(fw * 3, fh);
     for (let y = 0; y < fh; y++) s.data.set(image.data.subarray((r * fh + y) * image.width * 4, ((r * fh + y) * image.width + fw * 3) * 4), y * s.width * 4);
@@ -8263,7 +8292,7 @@ function renderDepth() {
   };
   $('depth-preview').replaceChildren(
     el('figure', {}, [strip(walk, row), el('figcaption', { className: 'muted small', textContent: `${DEPTH_VIEW_NAMES[depthEdit.view]} (the picture)` })]),
-    ...DEPTH_USED_IN[depthEdit.view].map(([r, label]) => el('figure', {}, [strip(diag, r), el('figcaption', { className: 'muted small', textContent: label })])),
+    ...DEPTH_USED_IN[depthEdit.view].map(([r, label]) => el('figure', { className: depthEdit.diag != null && depthEdit.diag !== r ? 'dim' : '' }, [strip(diag, r), el('figcaption', { className: 'muted small', textContent: label })])),
   );
 }
 
@@ -8280,6 +8309,9 @@ function renderDepthList(all) {
     const frame = el('select', { title: 'Which frame it is for: all of them, or one (when a frame of the animation needs its own depth)' },
       [['all', 'All frames'], ['0', 'Frame 1'], ['1', 'Frame 2'], ['2', 'Frame 3']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === String(p.frame ?? 'all') })));
     frame.addEventListener('change', () => { p.frame = frame.value === 'all' ? undefined : Number(frame.value); depthChanged(); });
+    const forDiag = el('select', { title: 'Which diagonal it is for: both, or one of them' },
+      [['both', 'Both'], ...DEPTH_USED_IN[depthEdit.view].map(([r, label]) => [String(r), label])].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === String(p.diag ?? 'both') })));
+    forDiag.addEventListener('change', () => { p.diag = forDiag.value === 'both' ? undefined : Number(forDiag.value); depthChanged(); });
     const del = el('button', { type: 'button', className: 'small-button', textContent: '✕', title: 'Delete this point' });
     del.addEventListener('click', () => { all.splice(i, 1); depthEdit.picked = -1; depthChanged(); });
     const tr = el('tr', { className: `${i === depthEdit.picked ? 'on' : ''}${depthOnFrame(p) ? '' : ' muted'}` }, [
@@ -8289,21 +8321,23 @@ function renderDepthList(all) {
       el('td', {}, [number(pct(p.z), -40, 40, (v) => { p.z = v / 100; depthChanged(); }, 'Depth: nearer (more) or further (less than 0)')]),
       el('td', {}, [number(pct(p.r), 3, 45, (v) => { p.r = v / 100; depthChanged(); }, 'Size: how far around it reaches')]),
       el('td', {}, [frame]),
+      el('td', {}, [forDiag]),
       el('td', {}, [del]),
     ]);
     tr.addEventListener('click', (e) => {
       if (e.target.closest('input, select, button')) return;
       depthEdit.picked = i;
-      // A point of one frame: that frame is shown.
+      // A point of one frame (or one diagonal): that one is shown.
       if (p.frame != null) depthEdit.frame = p.frame;
+      if (p.diag != null) depthEdit.diag = p.diag;
       renderDepth();
     });
     return tr;
   });
-  const head = el('tr', {}, ['#', 'X', 'Y', 'Depth', 'Size', 'Frame', ''].map((t) => el('th', { textContent: t })));
+  const head = el('tr', {}, ['#', 'X', 'Y', 'Depth', 'Size', 'Frame', 'Diagonal', ''].map((t) => el('th', { textContent: t })));
   $('depth-list').replaceChildren(head, ...rows);
   const view = DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase();
-  $('depth-list-note').textContent = all.length ? `${all.length} point${all.length > 1 ? 's' : ''} on the ${view} picture (greyed: on another frame)` : `No points on the ${view} picture yet: click it to put one.`;
+  $('depth-list-note').textContent = all.length ? `${all.length} point${all.length > 1 ? 's' : ''} on the ${view} picture (greyed: on another frame or diagonal)` : `No points on the ${view} picture yet: click it to put one.`;
 }
 
 /** The point under the pointer (on its pixel, or next to it), else -1; and the pixel there. */
@@ -8331,7 +8365,7 @@ $('depth-canvas').addEventListener('pointerdown', (e) => {
   const { hit, x, y } = depthPointAt(e);
   if (hit >= 0) depthEdit.picked = hit;
   else {
-    depthPoints().push({ x, y, z: 0.12, r: 0.12, ...(depthEdit.frame != null ? { frame: depthEdit.frame } : {}) });
+    depthPoints().push({ x, y, z: 0.12, r: 0.12, ...(depthEdit.frame != null ? { frame: depthEdit.frame } : {}), ...(depthEdit.diag != null ? { diag: depthEdit.diag } : {}) });
     depthEdit.picked = depthPoints().length - 1;
   }
   depthEdit.grabbed = true;
@@ -8370,6 +8404,13 @@ $('depth-view').addEventListener('click', (e) => {
   depthEdit.picked = -1;
   renderDepth();
 });
+$('depth-diag').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-diag]')?.dataset.diag;
+  if (d == null) return;
+  depthEdit.diag = d === 'both' ? null : Number(d);
+  depthEdit.picked = -1;
+  renderDepth();
+});
 $('depth-frame').addEventListener('click', (e) => {
   const f = e.target.closest('[data-frame]')?.dataset.frame;
   if (f == null) return;
@@ -8389,7 +8430,8 @@ function depthValue(slider, box, set, scale = 1) {
     depthChanged();
   });
 }
-depthValue('depth-angle', 'depth-angle-n', (v) => { depthEdit.depth.angle = v; });
+depthValue('depth-angle', 'depth-angle-n', (v) => setDepthTurn('angle', v));
+depthValue('depth-body', 'depth-body-n', (v) => setDepthTurn('bodyAngle', v));
 depthValue('depth-round', 'depth-round-n', (v) => { depthEdit.depth.round = v; }, 100);
 depthValue('depth-z', 'depth-z-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.z = v; }, 100);
 depthValue('depth-r', 'depth-r-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.r = v; }, 100);
@@ -8406,7 +8448,7 @@ $('depth-clear').addEventListener('click', () => {
   depthChanged();
 });
 $('depth-reset').addEventListener('click', () => {
-  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
+  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, turn: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
   depthEdit.picked = -1;
   depthChanged();
 });

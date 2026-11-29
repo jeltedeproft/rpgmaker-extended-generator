@@ -380,7 +380,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .templates-dialog .assign-form { width: auto; }
 .template-grid input.tpl-num { width: 100%; min-width: 0; }
 .template-grid select { width: 100%; min-width: 0; }
-.template-grid { display: grid; grid-template-columns: 22px minmax(80px, 1fr) minmax(110px, 150px) repeat(4, minmax(56px, 64px)) minmax(200px, 215px) minmax(100px, 120px) auto; gap: 6px 6px; align-items: center; font-size: 12px; }
+.template-grid { display: grid; grid-template-columns: 22px minmax(80px, 1fr) minmax(110px, 150px) repeat(4, minmax(56px, 64px)) minmax(200px, 215px) auto; gap: 6px 6px; align-items: center; font-size: 12px; }
 .template-grid .tpl-head { color: var(--muted); font-size: 11px; }
 .template-grid input[type="checkbox"] { margin: 0; justify-self: center; }
 .template-grid .tpl-name { width: 100%; min-width: 0; }
@@ -432,6 +432,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .depth-list tr { cursor: pointer; }
 .depth-list tr.on td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .depth-list tr.muted td { opacity: 0.5; }
+.depth-preview figure.dim { opacity: 0.45; }
 .depth-preview figure { margin: 0; }
 .depth-preview canvas { image-rendering: pixelated; background: repeating-conic-gradient(#0000 0 25%, #8882 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
 .export-preview-list { display: grid; gap: 14px; overflow: auto; max-height: 75vh; }

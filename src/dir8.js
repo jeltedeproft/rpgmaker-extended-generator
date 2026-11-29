@@ -44,32 +44,34 @@ export function join8(walk, diagonal) {
 
 // ---------- diagonals made from the 4 directions ----------
 
-/** How the diagonals of a part drawn in 4 directions are made: turned (a little or more), or the side view. */
+/**
+ * How the diagonals of a part drawn in 4 directions are made. One way: turned, like a 3D shape (see
+ * depthDiagonals), the head further than the body; depth points fine-tune it. The other ways
+ * (turned more, subtle, side view, depth points on their own) are gone: sheets set to one of them
+ * get this one.
+ */
 export const DIAGONAL_MODES = {
-  // The head turned and skewed toward the side. Below the neck both: the front (or back) body turned
-  // a little, with the side picture's body (its stance, legs and near arm) drawn over it, so the
-  // chest or back and the far arm still show.
-  turned: { label: 'Turned', options: { near: 0.65, far: 1.25, shift: 4, skew: 2, inside: 'up', faceShift: 2, body: { near: 0.75, far: 1.0, shift: 3 }, sideBody: { from: 0.6, shift: 1, over: true } } },
-  more: { label: 'Turned more', options: { near: 0.55, far: 1.35, shift: 5, skew: 3, inside: 'up', faceShift: 3, body: { near: 0.65, far: 1.0, shift: 4 }, sideBody: { from: 0.6, shift: 1, over: true } } },
-  // Subtle: the front (or back) picture barely turned, in whole pixels: the head leans 2 to 3 pixels
-  // into the turn, the face a pixel further, the body 1 to 2, the legs stay (a slight twist). Little
-  // is squeezed, so the pixel art stays as drawn; no side picture is used.
-  // Depth points: the front (or back) turned around its middle like a 3D shape, how deep each spot
-  // is set by points placed by hand (the close up of the walk: Depth points…). See depthDiagonals.
-  depth: { label: 'Depth points', options: { depth: true } },
-  subtle: { label: 'Subtle', options: { near: 0.88, far: 1.0, shift: 2, skew: 2, faceShift: 1, body: { near: 0.92, far: 1.0, shift: 1 }, legs: { from: 0.66, shift: 0 } } },
+  turned: { label: 'Turned', options: { depth: true } },
+};
+// The warps the earlier ways were made with, kept for the tests and for comparing.
+export const WARP_PRESETS = {
+  turned: { near: 0.65, far: 1.25, shift: 4, skew: 2, inside: 'up', faceShift: 2, body: { near: 0.75, far: 1.0, shift: 3 }, sideBody: { from: 0.6, shift: 1, over: true } },
+  more: { near: 0.55, far: 1.35, shift: 5, skew: 3, inside: 'up', faceShift: 3, body: { near: 0.65, far: 1.0, shift: 4 }, sideBody: { from: 0.6, shift: 1, over: true } },
+  subtle: { near: 0.88, far: 1.0, shift: 2, skew: 2, faceShift: 1, body: { near: 0.92, far: 1.0, shift: 1 }, legs: { from: 0.66, shift: 0 } },
 };
 
 /**
- * The diagonal rows of a 4-direction walk picture, made the given way (default: turned).
- * kind: 'face' for a part on the front of the face (eyes, mouth, nose...): it moves further toward
- * the turn than the head's outline, which makes a face read as turned rather than squeezed; 'head'
- * for the rest of the head (face, ears); else the body, clothes, hair...
+ * The diagonal rows of a 4-direction walk picture, turned by depth. kind: 'face' (eyes, mouth...),
+ * 'head' (the rest of the head, the hair) or null (the body, clothes...): the head turns by the
+ * head's turn, the body by the body's.
  */
 export function diagonalsOf(walk, mode = 'turned', kind = null, depth = null) {
-  const options = (DIAGONAL_MODES[mode] || DIAGONAL_MODES.turned).options;
-  if (!options) return diagonalFallback(walk);
-  if (options.depth) return depthDiagonals(walk, depth || {});
+  return depthDiagonals(walk, depth || {}, null, kind);
+}
+
+/** The diagonals warped the way one of the earlier presets did (turned, more, subtle). */
+export function warpedDiagonals(walk, preset = 'turned', kind = null) {
+  const options = WARP_PRESETS[preset] || WARP_PRESETS.turned;
   const o = { ...options };
   // Only the head shows its side going up (an ear, a cheek): a body or clothes doing that showed a
   // second arm and leg on the back.
@@ -175,9 +177,13 @@ export function diagonalWarp(walk, { cols, near = 0.8, far = 1.12, shift = 2, in
 // cover. The depth: a rounded body (a parabola, `round` of the frame width wide; 0 is flat), plus
 // every point placed by hand: a smooth bump (or, with a negative depth, a dent) of radius r around
 // it. Points are kept per picture (down, left, right, up), for every frame or one (frame: 0, 1, 2),
-// in fractions of the frame, so they fit every frame size.
+// in fractions of the frame, so they fit every frame size. Each diagonal can also be set on its
+// own: a point with `diag` (0 down-left, 1 down-right, 2 up-left, 3 up-right) is only for that
+// one, and turn[d] = {angle, bodyAngle} turns that one its own way.
 export const DEPTH_VIEWS = ['down', 'left', 'right', 'up'];
-export const DEPTH_DEFAULTS = { angle: 35, round: 0.33, sides: true };
+export const DIAGONAL_NAMES = ['Down-left', 'Down-right', 'Up-left', 'Up-right'];
+// The head turns further than the body (the body barely: it reads as the head looking that way).
+export const DEPTH_DEFAULTS = { angle: 40, bodyAngle: 22, round: 0.33, sides: true };
 // Which way each picture faces, in degrees (0: toward you; -90: to the left).
 const FACING = { down: 0, left: -90, right: 90, up: 180 };
 
@@ -221,18 +227,23 @@ const flatFor = (beta) => {
 };
 
 /** The 4 diagonal rows (down-left, down-right, up-left, up-right) of a walk sheet, by depth. */
-export function depthDiagonals(walk, depth = {}, cols = null) {
+export function depthDiagonals(walk, depth = {}, cols = null, kind = 'head') {
   if (!walk || walk.height % 4) return walk;
   const o = { ...DEPTH_DEFAULTS, ...depth };
+  const head = kind === 'head' || kind === 'face' || kind === true;
+  const angleOf = (d) => {
+    const own = o.turn?.[d] || {};
+    return head ? own.angle ?? o.angle : own.bodyAngle ?? o.bodyAngle;
+  };
   const fh = walk.height / 4;
   const n = cols || (walk.width % 3 === 0 ? 3 : Math.max(1, Math.round(walk.width / fh)));
   const fw = Math.floor(walk.width / n);
   const out = createImage(walk.width, walk.height);
   const cx = fw / 2;
   const maps = new Map();
-  const mapOf = (view, c, height) => {
-    const key = `${view}|${c}|${height}`;
-    if (!maps.has(key)) maps.set(key, depthMap(fw, fh, depthPointsOf(o, view).filter((p) => p.frame == null || p.frame === c), o.round, height));
+  const mapOf = (view, c, height, d) => {
+    const key = `${view}|${c}|${height}|${d}`;
+    if (!maps.has(key)) maps.set(key, depthMap(fw, fh, depthPointsOf(o, view).filter((p) => (p.frame == null || p.frame === c) && (p.diag == null || p.diag === d)), o.round, height));
     return maps.get(key);
   };
   const zBuf = new Float32Array(fw);
@@ -242,7 +253,7 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   const turn = (d, view, beta, c, fill) => {
     const row = DEPTH_VIEWS.indexOf(view);
     const height = flatFor(beta);
-    const map = mapOf(view, c, height);
+    const map = mapOf(view, c, height, d);
     const b = (beta * Math.PI) / 180;
     const cos = Math.cos(b);
     const sin = Math.sin(b);
@@ -288,7 +299,7 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   };
   const norm = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
   // [diagonal row, which way it faces, the two pictures it lies between]
-  const DIAGONALS = [[0, -o.angle, 'down', 'left'], [1, o.angle, 'down', 'right'], [2, o.angle - 180, 'up', 'left'], [3, 180 - o.angle, 'up', 'right']];
+  const DIAGONALS = [[0, -angleOf(0), 'down', 'left'], [1, angleOf(1), 'down', 'right'], [2, angleOf(2) - 180, 'up', 'left'], [3, 180 - angleOf(3), 'up', 'right']];
   for (const [d, facing, a, b] of DIAGONALS) {
     const ba = norm(facing - FACING[a]);
     const bb = norm(facing - FACING[b]);

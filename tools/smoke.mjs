@@ -1485,6 +1485,12 @@ try {
   // Depth points: from the close up of the Walk (set to 8 directions), on the left picture too;
   // a click puts a point on a pixel, saved with the sheet; its diagonals are then made with them.
   {
+    // At 4 directions the button is greyed out.
+    await evaluate(`(() => { document.getElementById('walk-canvas').click(); return 1; })()`);
+    await sleep(800);
+    const greyed = await evaluate(`(() => { const b = document.getElementById('focus-depth'); const v = !b.hidden && b.disabled; document.getElementById('focus-dialog').close(); return v; })()`);
+    check('Depth points: greyed out while the Walk is 4 directions', greyed);
+    await sleep(500);
     await evaluate(`(() => { document.getElementById('open-templates').click(); const s = document.querySelectorAll('.tpl-directions')[1]; s.value = '8'; s.dispatchEvent(new Event('change')); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1500);
     await evaluate(`(() => { document.getElementById('walk-canvas').click(); return 1; })()`);
@@ -1499,7 +1505,7 @@ try {
     await evaluate(`(() => { document.getElementById('depth-dialog').close(); document.getElementById('focus-dialog').close(); return 1; })()`);
     await sleep(1500);
     const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV || {})`);
-    check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"diagonals":"depth"/.test(saved) && /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '3,2', `${saved}, ${shown}`);
+    check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '3,2', `${saved}, ${shown}`);
   }
   // Every sheet: a Directions menu and Crop. The Walk at 1 direction exports only facing down;
   // a sheet cropped exports every frame cut to the box.
