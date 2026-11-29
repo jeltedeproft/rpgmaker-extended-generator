@@ -191,6 +191,46 @@ export const DEPTH_DEFAULTS = { angle: 40, bodyAngle: 22, round: 0.33, sides: tr
 // Which way each picture faces, in degrees (0: toward you; -90: to the left).
 const FACING = { down: 0, left: -90, right: 90, up: 180 };
 
+// ---------- regions ----------
+// Painted on a picture (like the colour-coded sprites of pixel-art tutorials): what is head, body,
+// and the arm and leg on each side (as seen in the picture). Where painted, they win over the neck
+// line (hair hanging down still turns with the head); on a diagonal the far arm and leg go behind
+// the body and up by `lift`, the near ones in front. Kept per picture as {w, h, rle} (the frame
+// size painted at; "label*count,..." row by row), for every frame.
+export const REGION = { none: 0, head: 1, body: 2, left: 3, right: 4 };
+
+/** Labels (Uint8Array, w x h) from a stored region set; null when there is none. */
+export function regionLabels(region, w, h) {
+  if (!region?.rle || !region.w || !region.h) return null;
+  const src = new Uint8Array(region.w * region.h);
+  let i = 0;
+  for (const run of region.rle.split(',')) {
+    const [l, n] = run.split('*').map(Number);
+    src.fill(l, i, Math.min(src.length, i + n));
+    i += n;
+  }
+  if (region.w === w && region.h === h) return src;
+  // Painted at another frame size: scaled (nearest).
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) out[y * w + x] = src[Math.floor((y * region.h) / h) * region.w + Math.floor((x * region.w) / w)];
+  }
+  return out;
+}
+
+/** The stored form of labels (w x h): null when nothing is painted. */
+export function regionStore(labels, w, h) {
+  if (!labels.some((l) => l)) return null;
+  const runs = [];
+  for (let i = 0; i < labels.length;) {
+    let j = i;
+    while (j < labels.length && labels[j] === labels[i]) j++;
+    runs.push(`${labels[i]}*${j - i}`);
+    i = j;
+  }
+  return { w, h, rle: runs.join(',') };
+}
+
 /** The points of one picture: depth.views[view], or (sets made before) front and back. */
 export function depthPointsOf(depth, view) {
   const old = view === 'down' ? depth?.front : view === 'up' ? depth?.back : null;
@@ -236,6 +276,10 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   const o = { ...DEPTH_DEFAULTS, ...depth };
   const angleOf = (d) => o.turn?.[d]?.angle ?? o.angle;
   const bodyOf = (d) => o.turn?.[d]?.bodyAngle ?? o.bodyAngle;
+  // Every picture its own neck line (necks[view]), else the shared one.
+  const neckOf = (view) => o.necks?.[view] ?? o.neck;
+  // Which side is far on each diagonal: down-left and up-right the left, the others the right.
+  const FAR = [-1, 1, 1, -1];
   const fh = walk.height / 4;
   const n = cols || (walk.width % 3 === 0 ? 3 : Math.max(1, Math.round(walk.width / fh)));
   const fw = Math.floor(walk.width / n);
@@ -247,6 +291,15 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
     if (!maps.has(key)) maps.set(key, depthMap(fw, fh, depthPointsOf(o, view).filter((p) => (p.frame == null || p.frame === c) && (p.diag == null || p.diag === d)), o.round, height));
     return maps.get(key);
   };
+  const labels = new Map();
+  const labelsOf = (view) => {
+    if (!labels.has(view)) labels.set(view, regionLabels(o.regions?.[view], fw, fh));
+    return labels.get(view);
+  };
+  // The region every pixel drawn came from (down and up pictures: its side; left and right: body).
+  const outLab = new Uint8Array(out.width * out.height);
+  // How far the far arm and leg go behind the body (and the near ones in front), in pixels.
+  const LIMB = 0.15 * fw;
   const zBuf = new Float32Array(fw);
   const dBuf = new Float32Array(fw);
   const taken = new Uint8Array(fw);
@@ -262,20 +315,17 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
     const hb = flatFor(body);
     const mapH = mapOf(view, c, hh, d);
     const mapB = mapOf(view, c, hb, d);
-    // The depth between pixel middles, so the edge one pixel ends at is where the next one starts.
-    for (let y = 0; y < fh; y++) {
-      // Head above the neck, body below, blended over about 3 rows.
-      const t = Math.min(1, Math.max(0, ((y + 0.5) / fh - o.neck) * (fh / 3) + 0.5));
-      // part: only the head's rows ('head') or the body's ('body').
-      if ((part === 'head' && t >= 0.5) || (part === 'body' && t < 0.5)) continue;
+    const lab = labelsOf(view);
+    const sided = view === 'down' || view === 'up';
+    const neck = neckOf(view);
+    // The turn of a pixel t of the way from the head (0) to the body (1).
+    const paramsOf = (t, y) => {
       const beta = head + (body - head) * t;
       const height = hh + (hb - hh) * t;
       const b = (beta * Math.PI) / 180;
-      const cos = Math.cos(b);
       const sin = Math.sin(b);
       // Turning moves the rounded body sideways by its average depth: moved back, so it stays in
       // the middle of the frame instead of sticking out of it.
-      const back0 = (2 / 3) * height * o.round * fw * sin;
       const mz = (i) => mapH[y * fw + i] + (mapB[y * fw + i] - mapH[y * fw + i]) * t;
       const zAt = (x) => {
         const f = Math.min(fw - 1, Math.max(0, x - 0.5));
@@ -283,6 +333,15 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
         const j = Math.min(fw - 1, i + 1);
         return mz(i) + (mz(j) - mz(i)) * (f - i);
       };
+      return { t, cos: Math.cos(b), sin, back0: (2 / 3) * height * o.round * fw * sin, mz, zAt };
+    };
+    // The depth between pixel middles, so the edge one pixel ends at is where the next one starts.
+    for (let y = 0; y < fh; y++) {
+      // Head above the neck, body below, blended over about 3 rows; painted regions win.
+      const rowT = Math.min(1, Math.max(0, ((y + 0.5) / fh - neck) * (fh / 3) + 0.5));
+      const pRow = paramsOf(rowT, y);
+      const pHead = lab ? paramsOf(0, y) : pRow;
+      const pBody = lab ? paramsOf(1, y) : pRow;
       zBuf.fill(-Infinity);
       dBuf.fill(Infinity);
       const s = (row * fh + y) * walk.width + c * fw;
@@ -306,10 +365,17 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
       for (let x = 0; x < fw; x++) {
         const si = (s + x) * 4;
         if (!walk.data[si + 3]) continue;
+        const L = lab ? lab[y * fw + x] : 0;
+        const P = L === REGION.head ? pHead : L ? pBody : pRow;
+        // part: only the head ('head') or the body ('body').
+        if ((part === 'head' && P.t >= 0.5) || (part === 'body' && P.t < 0.5)) continue;
+        const { cos, sin, back0, zAt, mz } = P;
         // The pixel spans x..x+1: both edges turned, every pixel whose middle is between is it.
         const a = cx + (x - cx) * cos + zAt(x) * sin - back0;
         const e = cx + (x + 1 - cx) * cos + zAt(x + 1) * sin - back0;
-        const near = -(x + 0.5 - cx) * sin + mz(x) * cos;
+        // A painted arm or leg: behind the body on the far side, in front of it on the near side.
+        const side = sided && L >= REGION.left ? (L === REGION.left ? -1 : 1) : 0;
+        const near = -(x + 0.5 - cx) * sin + mz(x) * cos + (side ? (side === FAR[d] ? -LIMB : LIMB) : 0);
         const from = Math.round(Math.min(a, e));
         // At most 3 pixels wide: where a point makes it curve away fast, no long streak.
         const to = Math.min(from + 3, Math.max(from + 1, Math.round(Math.max(a, e))));
@@ -323,6 +389,7 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
           zBuf[tx] = near;
           dBuf[tx] = dist;
           out.data.set(walk.data.subarray(si, si + 4), (o2 + tx) * 4);
+          outLab[o2 + tx] = sided ? L : L ? REGION.body : 0;
         }
       }
     }
@@ -360,9 +427,29 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   // place; what moves into the head's rows goes under what is there.
   const lift = Math.max(0, Math.round(o.lift || 0));
   if (lift) {
-    const FAR = [-1, 1, 1, -1];
-    const neckRow = Math.round(o.neck * fh);
     for (let d = 0; d < 4; d++) {
+      const view = d < 2 ? 'down' : 'up';
+      // Arms and legs painted on the picture: only the far ones move up, behind what is there.
+      const lab = labelsOf(view);
+      if (lab && lab.some((l) => l >= REGION.left)) {
+        const farL = FAR[d] < 0 ? REGION.left : REGION.right;
+        for (let y = 0; y < fh; y++) {
+          for (let x = 0; x < n * fw; x++) {
+            const i = (d * fh + y) * out.width + x;
+            if (outLab[i] !== farL) continue;
+            const j = i - lift * out.width;
+            const keep = y - lift < 0 || (out.data[j * 4 + 3] && outLab[j] !== farL);
+            if (!keep) {
+              out.data.copyWithin(j * 4, i * 4, i * 4 + 4);
+              outLab[j] = farL;
+            }
+            out.data.fill(0, i * 4, i * 4 + 4);
+            outLab[i] = 0;
+          }
+        }
+        continue;
+      }
+      const neckRow = Math.round(neckOf(view) * fh);
       for (let c = 0; c < n; c++) {
         for (let x = 0; x < fw; x++) {
           if ((x + 0.5 - cx) * FAR[d] < 1) continue;

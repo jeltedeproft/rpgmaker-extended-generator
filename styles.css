@@ -433,6 +433,8 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .depth-list tr.on td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .depth-list tr.muted td { opacity: 0.5; }
 .depth-preview figure.dim { opacity: 0.45; }
+.region-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 5px; vertical-align: -1px; }
+#depth-canvas.painting { cursor: crosshair; }
 .depth-preview figure { margin: 0; }
 .depth-preview canvas { image-rendering: pixelated; background: repeating-conic-gradient(#0000 0 25%, #8882 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
 .export-preview-list { display: grid; gap: 14px; overflow: auto; max-height: 75vh; }

@@ -794,10 +794,23 @@
         <label class="lock" title="How far the head (face, hair, eyes...) turns, in degrees">Head turn <input id="depth-angle" type="range" min="0" max="70" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How far the body (and clothes) turns, in degrees">Body turn <input id="depth-body" type="range" min="0" max="70" step="1"> <input id="depth-body-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How round the body is before any points, in % of the frame's width: 0 is flat (only squeezed)">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
-        <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Drag the dashed line on the picture, or type where it is in % of the frame's height">Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
-        <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels, below the neck. 0: off">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
+        <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Every picture has its own: drag the dashed line on the picture, or type where it is in % of the frame's height. Painted regions win over it">Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
+        <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels; the painted far arm and leg, else everything on the far side below the neck. 0: off">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
         <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
         <label class="lock"><input type="checkbox" id="depth-show" checked> Show depth</label>
+      </div>
+      <div class="depth-tools" id="depth-region-tools">
+        <span class="muted small" title="Paint what is head, body, and the arm and leg on each side, as seen in this picture (like colour-coded sprites). The head turns by Head turn wherever it is painted (hair hanging down too); on a diagonal the far arm and leg go behind the body and up, the near ones in front. Painted for every frame: paint over where the arms and legs swing">Paint</span>
+        <div class="export export-toggles" id="depth-brush">
+          <button type="button" data-brush="" class="on" title="Click the picture to put depth points (no painting)">Points</button>
+          <button type="button" data-brush="1" title="Paint the head (it turns by Head turn)"><i class="region-dot" style="--c:#e8414c"></i>Head</button>
+          <button type="button" data-brush="2" title="Paint the body (it turns by Body turn)"><i class="region-dot" style="--c:#f39a2b"></i>Body</button>
+          <button type="button" data-brush="3" title="Paint the arm and leg on the left, as you see them in this picture"><i class="region-dot" style="--c:#3d7bff"></i>Left arm &amp; leg</button>
+          <button type="button" data-brush="4" title="Paint the arm and leg on the right, as you see them in this picture"><i class="region-dot" style="--c:#2fc26b"></i>Right arm &amp; leg</button>
+          <button type="button" data-brush="0" title="Rub out painted regions">Rub out</button>
+        </div>
+        <label class="lock" title="Brush size, in pixels">Brush <input id="depth-brush-size" type="number" class="tpl-num" min="1" max="8" step="1" value="2"></label>
+        <button type="button" id="depth-regions-clear" class="small-button" title="Take away the painted regions of this picture">Clear paint</button>
       </div>
       <div class="depth-tools" id="depth-point-tools">
         <b class="small" id="depth-point-note">No point picked</b>
@@ -805,7 +818,7 @@
         <label class="lock" title="How far around the point it reaches, in % of the frame's width">Size <input id="depth-r" type="range" min="0.03" max="0.45" step="0.01"> <input id="depth-r-n" type="number" class="tpl-num" min="3" max="45" step="1"></label>
         <button type="button" id="depth-delete" class="small-button">Delete point</button>
         <button type="button" id="depth-clear" class="small-button" title="Take away every point of this picture">Clear points</button>
-        <button type="button" id="depth-reset" class="small-button" title="Head turn, Body turn and Roundness back to standard (for both diagonals and each one), and no points on any picture">Reset all</button>
+        <button type="button" id="depth-reset" class="small-button" title="Head turn, Body turn, Roundness, the neck lines and Far side up back to standard (for both diagonals and each one), and no points or paint on any picture">Reset all</button>
       </div>
       <div class="depth-body">
         <div>

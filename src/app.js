@@ -11,7 +11,7 @@ import {
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
-import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf } from './dir8.js';
+import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -8209,7 +8209,9 @@ function renderTemplates() {
 // shows one frame big, the points on it (on whole pixels), a list of them, and the diagonals made
 // from that picture, as they are changed. Opened from the close up of a walk sheet.
 // diag: the diagonal set on its own (0 down-left, 1 down-right, 2 up-left, 3 up-right), else null: both.
-const depthEdit = { depth: null, view: 'down', frame: null, diag: null, picked: -1, grabbed: false, save: null, timer: 0, previewTimer: 0 };
+// brush: null puts points; 0..4 paints that region (REGION; 0 rubs out).
+const depthEdit = { depth: null, view: 'down', frame: null, diag: null, picked: -1, grabbed: false, save: null, timer: 0, previewTimer: 0, brush: null, painting: false };
+const REGION_COLOURS = { 1: '232,65,76', 2: '243,154,43', 3: '61,123,255', 4: '47,194,107' };
 const DEPTH_ZOOM = 7;
 const DEPTH_VIEW_NAMES = { down: 'Down', left: 'Left', right: 'Right', up: 'Up' };
 // The diagonals each picture is used for: [row of the diagonals, name].
@@ -8232,6 +8234,8 @@ function openDepth(name, get, save) {
   depthEdit.depth = {
     angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides, neck: d.neck ?? DEPTH_DEFAULTS.neck, lift: d.lift ?? DEPTH_DEFAULTS.lift,
     turn: JSON.parse(JSON.stringify(d.turn || {})),
+    necks: { ...(d.necks || {}) },
+    regions: JSON.parse(JSON.stringify(d.regions || {})),
     views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, depthPointsOf(d, v).map((p) => ({ ...p }))])),
   };
   depthEdit.save = save;
@@ -8264,6 +8268,39 @@ function setDepthTurn(field, v) {
   if (depthEdit.diag == null) dep[field] = v;
   else ((dep.turn ||= {})[depthEdit.diag] ||= {})[field] = v;
 }
+/** The neck line of the picture shown (its own, else the shared one). */
+const depthNeck = () => depthEdit.depth.necks?.[depthEdit.view] ?? depthEdit.depth.neck;
+function setDepthNeck(v) {
+  (depthEdit.depth.necks ||= {})[depthEdit.view] = v;
+}
+/** The painted regions of the picture shown, as labels of the frame (a new set when none). */
+function depthLabels() {
+  const { fw, fh } = depthSize();
+  return regionLabels(depthEdit.depth.regions?.[depthEdit.view], fw, fh) || new Uint8Array(fw * fh);
+}
+function paintRegion(e) {
+  const { fw, fh } = depthSize();
+  const r = $('depth-canvas').getBoundingClientRect();
+  const px = Math.floor(((e.clientX - r.left) / r.width) * fw);
+  const py = Math.floor(((e.clientY - r.top) / r.height) * fh);
+  const size = Math.max(1, Math.min(8, Math.round(Number($('depth-brush-size').value) || 1)));
+  const labels = depthEdit.labels || (depthEdit.labels = depthLabels());
+  const h = Math.floor((size - 1) / 2);
+  let changed = false;
+  for (let y = py - h; y < py - h + size; y++) {
+    for (let x = px - h; x < px - h + size; x++) {
+      if (x < 0 || y < 0 || x >= fw || y >= fh || labels[y * fw + x] === depthEdit.brush) continue;
+      labels[y * fw + x] = depthEdit.brush;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const stored = regionStore(labels, fw, fh);
+  if (stored) (depthEdit.depth.regions ||= {})[depthEdit.view] = stored;
+  else delete depthEdit.depth.regions?.[depthEdit.view];
+  depthChanged();
+}
+
 function depthSize() {
   const walk = depthWalk();
   return walk ? { fw: Math.floor(walk.width / 3), fh: walk.height / 4 } : { fw: 48, fh: 48 };
@@ -8301,7 +8338,10 @@ function renderDepth() {
   $('depth-round').value = dep.round;
   $('depth-round-n').value = pct(dep.round);
   $('depth-sides').checked = dep.sides !== false;
-  $('depth-neck-n').value = Math.round(dep.neck * 100);
+  $('depth-neck-n').value = Math.round(depthNeck() * 100);
+  for (const b of $('depth-brush').querySelectorAll('[data-brush]')) b.classList.toggle('on', b.dataset.brush === String(depthEdit.brush ?? ''));
+  $('depth-canvas').classList.toggle('painting', depthEdit.brush != null);
+  $('depth-regions-clear').disabled = !dep.regions?.[depthEdit.view];
   $('depth-lift-n').value = dep.lift ?? DEPTH_DEFAULTS.lift;
   // The frame, big; tinted by depth (red near, blue far); the points as rings.
   const canvas = $('depth-canvas');
@@ -8326,8 +8366,20 @@ function renderDepth() {
       }
     }
   }
+  // The painted regions, see-through over the picture (stronger where it is drawn).
+  const painted = regionLabels(dep.regions?.[depthEdit.view], fw, fh);
+  if (painted) {
+    for (let y = 0; y < fh; y++) {
+      for (let x = 0; x < fw; x++) {
+        const l = painted[y * fw + x];
+        if (!l) continue;
+        ctx.fillStyle = `rgba(${REGION_COLOURS[l]},${frame.data[(y * fw + x) * 4 + 3] ? 0.55 : 0.22})`;
+        ctx.fillRect(x * DEPTH_ZOOM, y * DEPTH_ZOOM, DEPTH_ZOOM, DEPTH_ZOOM);
+      }
+    }
+  }
   // The neck line: the head above it turns by Head turn, the body below by Body turn.
-  const neckY = Math.round(dep.neck * fh) * DEPTH_ZOOM;
+  const neckY = Math.round(depthNeck() * fh) * DEPTH_ZOOM;
   ctx.setLineDash([8, 5]);
   ctx.lineWidth = depthEdit.neckDrag ? 3 : 2;
   ctx.strokeStyle = '#ffd640';
@@ -8461,12 +8513,20 @@ function depthPointAt(e) {
   return { hit, x: (x + 0.5) / fw, y: (y + 0.5) / fh };
 }
 $('depth-canvas').addEventListener('pointerdown', (e) => {
+  // Painting regions.
+  if (depthEdit.brush != null) {
+    depthEdit.painting = true;
+    depthEdit.labels = depthLabels();
+    $('depth-canvas').setPointerCapture(e.pointerId);
+    paintRegion(e);
+    return;
+  }
   const { hit, x, y } = depthPointAt(e);
   // On the neck line (and no point there): drag the line.
   const { fh } = depthSize();
   const r = $('depth-canvas').getBoundingClientRect();
   const at = ((e.clientY - r.top) / r.height) * fh;
-  if (hit < 0 && Math.abs(at - Math.round(depthEdit.depth.neck * fh)) <= 0.8) {
+  if (hit < 0 && Math.abs(at - Math.round(depthNeck() * fh)) <= 0.8) {
     depthEdit.neckDrag = true;
     $('depth-canvas').setPointerCapture(e.pointerId);
     renderDepth();
@@ -8482,12 +8542,16 @@ $('depth-canvas').addEventListener('pointerdown', (e) => {
   depthChanged();
 });
 $('depth-canvas').addEventListener('pointermove', (e) => {
+  if (depthEdit.painting) {
+    paintRegion(e);
+    return;
+  }
   if (depthEdit.neckDrag) {
     const { fh } = depthSize();
     const r = $('depth-canvas').getBoundingClientRect();
     const neck = Math.min(0.95, Math.max(0.1, Math.round(((e.clientY - r.top) / r.height) * fh) / fh));
-    if (neck !== depthEdit.depth.neck) {
-      depthEdit.depth.neck = Math.round(neck * 1000) / 1000;
+    if (neck !== depthNeck()) {
+      setDepthNeck(Math.round(neck * 1000) / 1000);
       depthChanged();
     }
     return;
@@ -8502,6 +8566,11 @@ $('depth-canvas').addEventListener('pointermove', (e) => {
   depthChanged();
 });
 $('depth-canvas').addEventListener('pointerup', () => {
+  if (depthEdit.painting) {
+    depthEdit.painting = false;
+    depthEdit.labels = null;
+    return;
+  }
   if (depthEdit.neckDrag) {
     depthEdit.neckDrag = false;
     renderDepth();
@@ -8512,6 +8581,7 @@ $('depth-canvas').addEventListener('pointerup', () => {
   depthEdit.grabbed = false;
 });
 $('depth-canvas').addEventListener('wheel', (e) => {
+  if (depthEdit.brush != null) return;
   const { hit } = depthPointAt(e);
   const i = hit >= 0 ? hit : depthEdit.picked;
   const p = depthPoints()[i];
@@ -8560,7 +8630,18 @@ depthValue('depth-round', 'depth-round-n', (v) => { depthEdit.depth.round = v; }
 depthValue('depth-z', 'depth-z-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.z = v; }, 100);
 depthValue('depth-r', 'depth-r-n', (v) => { const p = depthPoints()[depthEdit.picked]; if (p) p.r = v; }, 100);
 $('depth-neck-n').addEventListener('change', () => {
-  depthEdit.depth.neck = Math.min(95, Math.max(10, Math.round(Number($('depth-neck-n').value) || 56))) / 100;
+  setDepthNeck(Math.min(95, Math.max(10, Math.round(Number($('depth-neck-n').value) || 60))) / 100);
+  depthChanged();
+});
+$('depth-brush').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-brush]');
+  if (!b) return;
+  depthEdit.brush = b.dataset.brush === '' ? null : Number(b.dataset.brush);
+  depthEdit.picked = -1;
+  renderDepth();
+});
+$('depth-regions-clear').addEventListener('click', () => {
+  delete depthEdit.depth.regions?.[depthEdit.view];
   depthChanged();
 });
 $('depth-lift-n').addEventListener('change', () => {
@@ -8580,7 +8661,7 @@ $('depth-clear').addEventListener('click', () => {
   depthChanged();
 });
 $('depth-reset').addEventListener('click', () => {
-  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, neck: DEPTH_DEFAULTS.neck, lift: DEPTH_DEFAULTS.lift, turn: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
+  depthEdit.depth = { angle: DEPTH_DEFAULTS.angle, bodyAngle: DEPTH_DEFAULTS.bodyAngle, round: DEPTH_DEFAULTS.round, sides: DEPTH_DEFAULTS.sides, neck: DEPTH_DEFAULTS.neck, lift: DEPTH_DEFAULTS.lift, turn: {}, necks: {}, regions: {}, views: Object.fromEntries(DEPTH_VIEWS.map((v) => [v, []])) };
   depthEdit.picked = -1;
   depthChanged();
 });

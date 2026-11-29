@@ -160,3 +160,31 @@ test('one way to make the diagonals: turned by depth, above the neck further tha
   const pointed = depthDiagonals(walk, { views: { down: [{ x: 0.6, y: 0.4, z: 0.3, r: 0.2, diag: 1 }] } });
   assert.deepEqual([...pointed.data.subarray(0, 48 * 144 * 4)], [...same.data.subarray(0, 48 * 144 * 4)], 'down-left unchanged by a down-right point');
 });
+
+test('every picture its own neck line; painted regions win over it', async () => {
+  const { depthDiagonals, regionStore, regionLabels, REGION } = await import('../src/dir8.js');
+  const walk = createImage(144, 192);
+  for (let y = 4; y < 46; y++) for (let x = 14; x < 34; x++) walk.data.set([200, 200, 200, 255], (y * 144 + 48 + x) * 4);
+  for (const y of [20, 36]) for (const x of [30, 31]) walk.data.set([255, 0, 0, 255], (y * 144 + 48 + x) * 4);
+  const red = (img, row, y) => { for (let x = 48; x < 96; x++) { const i = ((row * 48 + y) * 144 + x) * 4; if (img.data[i] === 255 && !img.data[i + 1]) return x - 48; } return -1; };
+  // The down picture's neck low: row 36 turns with the head, though the shared neck is high.
+  const own = depthDiagonals(walk, { neck: 0.6, necks: { down: 0.9 }, lift: 0 });
+  assert.equal(red(own, 0, 36), red(own, 0, 20));
+  // Painted: row 36 is head, though the neck line says body.
+  const lab = new Uint8Array(48 * 48);
+  lab.fill(REGION.head, 0, 40 * 48);
+  const stored = regionStore(lab, 48, 48);
+  assert.deepEqual([...regionLabels(stored, 48, 48)], [...lab]);
+  assert.equal(regionLabels(stored, 96, 96)[39 * 2 * 96], REGION.head);
+  const painted = depthDiagonals(walk, { neck: 0.6, regions: { down: stored }, lift: 0 });
+  assert.equal(red(painted, 0, 36), red(painted, 0, 20));
+  // A painted right arm: on down-right (far: the right) it goes up by lift; on down-left it stays.
+  const arm = new Uint8Array(48 * 48);
+  for (let y = 30; y < 40; y++) for (let x = 28; x < 34; x++) arm[y * 48 + x] = REGION.right;
+  const armed = { round: 0, regions: { down: regionStore(arm, 48, 48) } };
+  const flat = depthDiagonals(walk, { ...armed, lift: 0 });
+  const up = depthDiagonals(walk, { ...armed, lift: 1 });
+  const find = (img, row) => { for (let y = 0; y < 48; y++) for (let x = 48; x < 96; x++) { const i = ((row * 48 + y) * 144 + x) * 4; if (img.data[i] === 255 && !img.data[i + 1] && y > 30) return y; } return -1; };
+  assert.equal(find(up, 1), find(flat, 1) - 1);
+  assert.equal(find(up, 0), find(flat, 0));
+});
