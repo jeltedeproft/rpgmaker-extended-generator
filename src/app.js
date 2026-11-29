@@ -782,6 +782,7 @@ function renderSidebar() {
     ]);
     b.addEventListener('click', () => {
       state.selectedPart = key;
+      followPieceSheet(key);
       renderSidebar();
       renderEditor();
     });
@@ -846,8 +847,8 @@ function renderEditorTabs() {
   // A tab this part doesn't have (a piece has no part list): the first that fits.
   const active = available.some(([id]) => id === wanted) ? wanted : ['parts', 'colours'].find(has);
   editor.dataset.tab = active;
-  // All colours has only colours: no tabs.
-  $('editor-tabs').hidden = available.length <= 2;
+  // The same tab bar on every page (Colours: Colours and All, like the parts' pages).
+  $('editor-tabs').hidden = available.length < 2;
   $('editor-tabs').replaceChildren(...available.map(([id, label, title]) => {
     const b = el('button', { type: 'button', role: 'tab', className: id === active ? 'active' : '', textContent: label, title });
     b.dataset.editorTab = id;
@@ -1435,7 +1436,8 @@ function updateClip() {
 
 /** The "Pieces" box: split an item into islands (e.g. left and right eye), or join them again. */
 function renderPieces() {
-  const key = state.selectedPart;
+  // A piece picked: the pieces of its part.
+  const key = itemOfKey(state.selectedPart);
   const split = state.character.split?.[key];
   $('split-item').hidden = !!split;
   $('unsplit-item').hidden = !split;
@@ -1445,8 +1447,24 @@ function renderPieces() {
     ? Object.entries(split.pieces.reduce((a, p) => ({ ...a, [p.sheet]: (a[p.sheet] || 0) + 1 }), {})).map(([s, n]) => `${sheetLabel(s).toLowerCase()} ${n}`).join(', ')
     : split?.sheets && Object.entries(split.sheets).map(([s, n]) => `${sheetLabel(s).toLowerCase()} ${n}`).join(', ');
   $('pieces-status').textContent = split
-    ? `Split into ${split.count} pieces${perSheet ? ` (${perSheet})` : ''}, listed under ${key} on the left. Each can be moved, turned, recoloured and reordered on its own.`
+    ? `Split into ${split.count} pieces${perSheet ? ` (${perSheet})` : ''}. Each can be moved, turned, recoloured and reordered on its own: pick one.`
     : '';
+  // The pieces, to pick (also listed under the part on the left, and under Layers).
+  const pieces = split ? pieceKeys(state.character, key) : [];
+  $('pieces-list').replaceChildren(...pieces.map((p) => {
+    const b = el('button', { type: 'button', className: 'small-button' + (p === state.selectedPart ? ' on' : ''), textContent: pieceLabel(p), title: `Pick ${pieceLabel(p)}` });
+    b.addEventListener('click', () => {
+      state.selectedPart = p;
+      followPieceSheet(p);
+      renderSidebar();
+      renderEditor();
+    });
+    return b;
+  }), ...(pieces.length && state.selectedPart !== key ? [(() => {
+    const b = el('button', { type: 'button', className: 'small-button', textContent: `All of ${key}`, title: `Pick the whole ${key}` });
+    b.addEventListener('click', () => { state.selectedPart = key; renderSidebar(); renderEditor(); });
+    return b;
+  })()] : []));
 }
 
 /** The pieces of a split item that were cut out by hand (Extract → Split off as a piece). */
@@ -1483,7 +1501,9 @@ function pieceLabel(key) {
 }
 
 async function splitSelected(gap) {
-  const key = state.selectedPart;
+  // A piece picked: its part is split again (a new gap).
+  const key = itemOfKey(state.selectedPart);
+  if (key !== state.selectedPart) state.selectedPart = key;
   await ensureVariants(variantsToDecode(state.character, state.library));
   const old = state.character.split?.[key];
   const split = makeSplit(state.character, state.library, key, gap, $('split-frames').checked, state.settings, handCuts(old));
@@ -1594,7 +1614,9 @@ function joinAll() {
 }
 
 function unsplitSelected() {
-  const key = state.selectedPart;
+  // A piece picked: its part is joined again.
+  const key = itemOfKey(state.selectedPart);
+  state.selectedPart = key;
   // Joined by you: stays whole while "Split every part" is on.
   keptWhole.add(`${key}|${state.character.parts[key]}|${state.character.split?.[key]?.gap ?? 0}`);
   for (const piece of pieceKeys(state.character, key)) {
@@ -1685,6 +1707,15 @@ function readShape(prefix, range = 64) {
 
 // ---------- chained pieces: two pieces of a split part that change together ----------
 // Stored on the split item: split.links = {"1": {to: 2, mode: "mirror"}, "2": {to: 1, ...}}.
+
+/** A piece of one image (RearHair - Portrait 1) picked: the Layers (and the close up) show that image. */
+function followPieceSheet(key) {
+  const info = pieceInfo(key);
+  const sheet = info?.split.pieces?.[info.n - 1]?.sheet;
+  if (!sheet || $('layer-sheet').value === sheet) return;
+  $('layer-sheet').value = sheet;
+  $('layer-sheet').dispatchEvent(new Event('change'));
+}
 
 function pieceInfo(key) {
   const item = itemOfKey(key);
@@ -2508,8 +2539,12 @@ function renderLayers() {
   // Hidden on this image only ("hidden" under Per image) counts too.
   const shownSheetParts = Object.fromEntries(Object.entries(state.character.sheetParts || {})
     .map(([k, s]) => [k, Object.fromEntries(Object.entries(s).filter(([, v]) => v !== HIDDEN))]));
-  const topFirst = layersForSheet(sheet, { ...state.character, hidden: {}, hiddenLayers: {}, sheetParts: shownSheetParts }, state.library).reverse();
-  const isHidden = (item) => !!state.character.hidden?.[item] || state.character.sheetParts?.[item]?.[sheet] === HIDDEN;
+  const topFirst = layersForSheet(sheet, { ...state.character, hidden: {}, hiddenLayers: {}, hiddenOn: {}, sheetParts: shownSheetParts }, state.library).reverse();
+  const isHidden = (item) => !!state.character.hidden?.[item] || state.character.sheetParts?.[item]?.[sheet] === HIDDEN || !!state.character.hiddenOn?.[sheet]?.[item];
+  // Only the images that have something on them (no Battler when nothing is drawn there).
+  for (const o of $('layer-sheet').options) {
+    o.hidden = o.value !== sheet && !layersForSheet(o.value, state.character, state.library).length;
+  }
   $('layer-show-all').hidden = !hiddenOrCut().length;
   const custom = !!state.character.drawOrder?.[sheet];
   $('layer-reset').disabled = !custom;
@@ -2534,10 +2569,12 @@ function renderLayers() {
     renderSidebar();
     renderEditor();
   };
+  // The eye hides on this image only (Visibility: Show this part nowhere hides it everywhere).
   const setHidden = (item, hide) => {
-    if (hide) (state.character.hidden ||= {})[item] = true;
+    if (hide) ((state.character.hiddenOn ||= {})[sheet] ||= {})[item] = true;
     else {
       delete state.character.hidden?.[item];
+      delete state.character.hiddenOn?.[sheet]?.[item];
       if (state.character.sheetParts?.[item]?.[sheet] === HIDDEN) delete state.character.sheetParts[item][sheet];
     }
     renderAll();
@@ -2551,7 +2588,7 @@ function renderLayers() {
   };
   const eyeFor = (item, hidden) => {
     const eye = el('button', { type: 'button', className: 'layer-eye' + (hidden ? ' off' : ''), textContent: hidden ? '◌' : '👁',
-      title: hidden ? `Show ${item} again` : `Hide ${item} on every image (it stays worn)` });
+      title: hidden ? `Show ${item} again` : `Hide ${item} on this image (it stays worn; the other images keep it)` });
     eye.addEventListener('click', () => setHidden(item, !hidden));
     return eye;
   };
@@ -2674,13 +2711,12 @@ function renderLayers() {
         const pname = el('button', { type: 'button', className: 'layer-name', textContent: pieceLabel(draw.item), title: `Pick ${pieceLabel(draw.item)}` });
         pname.addEventListener('click', () => pickItem(draw.item));
         rows.push(el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) ? ' is-hidden' : '') }, [
-          el('span', { className: 'grip' }), tickFor(draw.item), el('span', { className: 'layer-thumb' }), pname, eyeFor(draw.item, isHidden(draw.item)),
+          el('span', { className: 'grip' }), tickFor(draw.item), drawnThumb(sheet, draw.item), pname, eyeFor(draw.item, isHidden(draw.item)),
         ]));
       }
       k++;
-      const sub = el('span', { className: 'layer-thumb' });
-      const pic = layerPicture(draw.layer, sheet);
-      if (pic) sub.replaceChildren(toCanvas(pic));
+      // As drawn: this layer of this piece only (a split eye: only its own eye).
+      const sub = drawnThumb(sheet, draw.item, id);
       const piece = draw.item !== item;
       const label = split ? `Layer ${k}` : `${item} ${n + 1}`;
       const name = el('button', { type: 'button', className: 'layer-name', textContent: label,
@@ -2698,12 +2734,34 @@ function renderLayers() {
   $('layer-list').replaceChildren(...rows);
 }
 
+/**
+ * A thumbnail of a part, a piece or one layer of it, as it is drawn on the image (recoloured,
+ * moved, cut to the piece): the standing frame of a sprite sheet, cut to what is drawn.
+ */
+function drawnThumb(sheet, item, layerId = null) {
+  const box = el('span', { className: 'layer-thumb' });
+  setTimeout(() => {
+    try {
+      const c = state.character;
+      const others = layerId ? layersForSheet(sheet, { ...c, only: item, hiddenLayers: {} }, state.library).map(drawId).filter((id) => id !== layerId) : [];
+      const alone = { ...c, only: item, hidden: {}, hiddenOn: {}, hiddenLayers: { [sheet]: Object.fromEntries(others.map((id) => [id, true])) } };
+      const { image, frame } = composeSheet(sheet, alone, state.library, gradientsById(), state.settings);
+      let pic = image;
+      if (frame && sheet !== 'FG' && image.width > frame.w) pic = cropImage(image, { x: Math.min(frame.w, image.width - frame.w), y: 0, w: frame.w, h: frame.h });
+      const drawn = drawnBounds(pic);
+      if (drawn) box.replaceChildren(toCanvas(cropImage(pic, drawn)));
+    } catch { /* no thumbnail */ }
+  }, 0);
+  return box;
+}
+
 /** Items hidden or cut off in any way: hidden, hidden on one image, or cut off by another part. */
 function hiddenOrCut() {
   const c = state.character;
   return [...new Set([
     ...Object.keys(c.hidden || {}).filter((k) => c.hidden[k]),
     ...Object.values(c.hiddenLayers || {}).flatMap((h) => Object.keys(h).map((id) => id.split('|')[0])),
+    ...Object.values(c.hiddenOn || {}).flatMap((h) => Object.keys(h)),
     ...Object.keys(c.clip || {}),
     ...Object.keys(c.sheetParts || {}).filter((k) => Object.values(c.sheetParts[k]).includes(HIDDEN)),
   ])];
@@ -2714,6 +2772,7 @@ $('layer-show-all').addEventListener('click', () => {
   const items = hiddenOrCut();
   c.hidden = {};
   c.hiddenLayers = {};
+  c.hiddenOn = {};
   c.clip = {};
   for (const s of Object.values(c.sheetParts || {})) for (const [sheet, v] of Object.entries(s)) if (v === HIDDEN) delete s[sheet];
   renderAll();
@@ -6164,7 +6223,7 @@ for (const id of ['clip-sheet', 'clip-group', 'clip-frame']) {
 $('split-item').addEventListener('click', () => splitSelected(Math.max(0, Math.min(8, Number($('split-gap').value) || 0))));
 $('unsplit-item').addEventListener('click', unsplitSelected);
 $('split-gap').addEventListener('change', () => {
-  if (state.character.split?.[state.selectedPart]) splitSelected(Math.max(0, Math.min(8, Number($('split-gap').value) || 0)));
+  if (state.character.split?.[itemOfKey(state.selectedPart)]) splitSelected(Math.max(0, Math.min(8, Number($('split-gap').value) || 0)));
 });
 
 $('lock-part').addEventListener('change', (e) => {
@@ -7244,7 +7303,7 @@ $('extract-save').addEventListener('click', async () => {
 
 /** Panels of the part editor shown in the close up while it is open: [element, its place]. */
 // Position, Visibility and Pieces of the picked part live in the close up only.
-const focusPanels = [['layers', 'focus-layers'], ['slots', 'focus-colours'], ['offsets', 'focus-position'], ['clip-box', 'focus-visibility'], ['pieces', 'focus-pieces']];
+const focusPanels = [['layers', 'focus-layers'], ['slots', 'focus-colours'], ['offsets', 'focus-position'], ['clip-box', 'focus-visibility'], ['pieces', 'focus-pieces-split']];
 // Taller sprites live in the close up only (its own panel there).
 const focusHomes = new Map();
 let focusZoom = 1;

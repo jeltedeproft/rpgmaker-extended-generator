@@ -234,6 +234,7 @@
         </div>
         <p class="muted small">Each picture gets its own pieces: Beard - Portrait, Beard - Walk 1, Beard - Walk 2... To cut a piece out by hand, open the close up, Extract, From: the part's picture, and pick it: Split off as a piece.</p>
         <p id="pieces-status" class="note small"></p>
+        <div id="pieces-list" class="pieces-list"></div>
       </div>
       <div class="colour-options" id="colour-options" data-tab="colours" hidden>
         <label class="lock" title="Only for packs whose gradients run dark to light. The generator's own run light to dark."><input type="checkbox" id="flip-gradient"> Flip gradient direction (for packs whose gradients run dark → light)</label>
@@ -450,7 +451,11 @@
           <div id="focus-taller" class="focus-taller"><button type="button" id="taller-toggle" class="taller-toggle" aria-pressed="false" title="Bigger or smaller: Set frames along stretch lines to make each band wider or narrower, or wider and narrower. Works with layered generator parts and single layered completed images.">Squash/Stretch</button><div id="taller-panel" class="taller-panel"></div></div>
           <details id="focus-colours"><summary>Colours</summary></details>
           <details id="focus-visibility"><summary title="Show the picked part only inside (or outside) another part, e.g. hair under a hood; Clip Content: parts that only show inside this one">Visibility</summary></details>
-          <details id="focus-pieces"><summary title="Split the picked part where transparent gaps separate it (a left and a right eye). To cut a piece by hand: Extract, pick it, Split off as a piece">Pieces</summary></details>
+          <details id="focus-pieces"><summary title="Split the picked part where transparent gaps separate it (a left and a right eye). To cut a piece by hand: Extract, pick it, Split off as a piece">Pieces</summary>
+            <div id="focus-pieces-split"></div>
+            <div class="focus-sub" title="The part or piece picked: also drag it in the picture, or move it with the arrow keys (Shift: 10 pixels)">The picked part</div>
+            <div id="focus-position"></div>
+          </details>
           <details id="image-transform">
             <summary title="Move, resize, turn, mirror or flip the whole image (sprites frame by frame, around each frame's middle; the export too), or the picked part">Whole image <span id="image-transform-mark" class="muted small"></span></summary>
             <div class="layer-head">
@@ -474,8 +479,7 @@
               <label title="Upside down"><input type="checkbox" id="image-flipy"> flip</label>
               <label title="How see-through the whole image is: 100 is solid">opacity <input type="number" id="image-opacity" min="0" max="100" step="5" value="100"> %</label>
             </div>
-            <div class="focus-sub" title="The part picked under Layers: also drag it in the picture, or move it with the arrow keys (Shift: 10 pixels)">The picked part</div>
-            <div id="focus-position"></div>
+
           </details>
           <div id="focus-extract-panel" class="extract-panel" hidden>
             <div class="extract-title">Extract a part</div>
