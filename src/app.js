@@ -8455,7 +8455,9 @@ function renderDepthList(all) {
     i.addEventListener('change', () => save(Math.min(max, Math.max(min, Math.round(Number(i.value) || 0)))));
     return i;
   };
-  const rows = all.map((p, i) => {
+  // Only the points of the frame and diagonal shown (the others are on the other pictures' lists
+  // or show when that frame or diagonal is picked).
+  const rows = all.map((p, i) => [p, i]).filter(([p]) => depthOnFrame(p)).map(([p, i]) => {
     const [px, py] = depthPixel(p);
     const frame = el('select', { title: 'Which frame it is for: all of them, or one (when a frame of the animation needs its own depth)' },
       [['all', 'All frames'], ['0', 'Frame 1'], ['1', 'Frame 2'], ['2', 'Frame 3']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === String(p.frame ?? 'all') })));
@@ -8465,8 +8467,8 @@ function renderDepthList(all) {
     forDiag.addEventListener('change', () => { p.diag = forDiag.value === 'both' ? undefined : Number(forDiag.value); depthChanged(); });
     const del = el('button', { type: 'button', className: 'small-button', textContent: '✕', title: 'Delete this point' });
     del.addEventListener('click', () => { all.splice(i, 1); depthEdit.picked = -1; depthChanged(); });
-    const tr = el('tr', { className: `${i === depthEdit.picked ? 'on' : ''}${depthOnFrame(p) ? '' : ' muted'}` }, [
-      el('td', { textContent: String(i + 1) }),
+    const tr = el('tr', { className: i === depthEdit.picked ? 'on' : '', draggable: true, title: 'Drag up or down to change the order' }, [
+      el('td', { className: 'grip', textContent: `⋮⋮ ${i + 1}` }),
       el('td', {}, [number(px, 0, fw - 1, (v) => { p.x = (v + 0.5) / fw; depthChanged(); }, 'Across, in pixels')]),
       el('td', {}, [number(py, 0, fh - 1, (v) => { p.y = (v + 0.5) / fh; depthChanged(); }, 'Down, in pixels')]),
       el('td', {}, [number(pct(p.z), -40, 40, (v) => { p.z = v / 100; depthChanged(); }, 'Depth: nearer (more) or further (less than 0)')]),
@@ -8475,6 +8477,39 @@ function renderDepthList(all) {
       el('td', {}, [forDiag]),
       el('td', {}, [del]),
     ]);
+    // Drag to another place in the list.
+    tr.addEventListener('dragstart', (e) => {
+      if (e.target.closest?.('input, select')) return e.preventDefault();
+      depthEdit.dragged = i;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(i));
+      tr.classList.add('dragging');
+    });
+    tr.addEventListener('dragend', () => {
+      depthEdit.dragged = null;
+      tr.classList.remove('dragging');
+    });
+    const below = (e) => e.clientY > tr.getBoundingClientRect().top + tr.offsetHeight / 2;
+    tr.addEventListener('dragover', (e) => {
+      if (depthEdit.dragged == null || depthEdit.dragged === i) return;
+      e.preventDefault();
+      tr.classList.toggle('drop-below', below(e));
+      tr.classList.toggle('drop-above', !below(e));
+    });
+    tr.addEventListener('dragleave', () => tr.classList.remove('drop-above', 'drop-below'));
+    tr.addEventListener('drop', (e) => {
+      e.preventDefault();
+      tr.classList.remove('drop-above', 'drop-below');
+      const from = depthEdit.dragged;
+      depthEdit.dragged = null;
+      if (from == null || from === i) return;
+      const pickedPoint = all[depthEdit.picked];
+      const [moved] = all.splice(from, 1);
+      const at = all.indexOf(p) + (below(e) ? 1 : 0);
+      all.splice(at, 0, moved);
+      depthEdit.picked = pickedPoint ? all.indexOf(pickedPoint) : -1;
+      depthChanged();
+    });
     tr.addEventListener('click', (e) => {
       if (e.target.closest('input, select, button')) return;
       depthEdit.picked = i;
@@ -8487,8 +8522,13 @@ function renderDepthList(all) {
   });
   const head = el('tr', {}, ['#', 'X', 'Y', 'Depth', 'Size', 'Frame', 'Diagonal', ''].map((t) => el('th', { textContent: t })));
   $('depth-list').replaceChildren(head, ...rows);
+  $('depth-list').hidden = !rows.length;
   const view = DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase();
-  $('depth-list-note').textContent = all.length ? `${all.length} point${all.length > 1 ? 's' : ''} on the ${view} picture (greyed: on another frame or diagonal)` : `No points on the ${view} picture yet: click it to put one.`;
+  const other = all.length - rows.length;
+  const elsewhere = other ? ` (${other} more for another frame or diagonal: pick it to see them)` : '';
+  $('depth-list-note').textContent = rows.length
+    ? `${rows.length} point${rows.length > 1 ? 's' : ''} on the ${view} picture${elsewhere}`
+    : `No points here on the ${view} picture yet: click it to put one.${elsewhere}`;
 }
 
 /** The point under the pointer (on its pixel, or next to it), else -1; and the pixel there. */
