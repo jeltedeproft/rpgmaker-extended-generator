@@ -187,7 +187,39 @@ export const DIAGONAL_NAMES = ['Down-left', 'Down-right', 'Up-left', 'Up-right']
 // over a few rows.
 // lift: on a diagonal the arm and leg on the far side are drawn higher (they are further away on
 // the ground), by this many pixels: what sells the 45 degrees in hand-drawn 8-direction sprites.
-export const DEPTH_DEFAULTS = { angle: 40, bodyAngle: 22, round: 0.33, sides: true, neck: 0.6, lift: 1 };
+// neckOn: false: no neck line (what isn't painted turns as body).
+export const DEPTH_DEFAULTS = { angle: 40, bodyAngle: 22, round: 0.33, sides: true, neck: 0.6, neckOn: true, lift: 1 };
+
+/**
+ * The settings scopes, most specific first: a picture (down, left, right, up), one of its
+ * diagonals or both ('both'), one frame (0, 1, 2) or all ('all'). Every scope has settings of its
+ * own (depth.scopes["down|1|2"] = {angle, ...}); what one doesn't set comes from the next.
+ */
+export function depthScopes(view, d = 'both', c = 'all') {
+  return [...new Set([`${view}|${d}|${c}`, `${view}|${d}|all`, `${view}|both|${c}`, `${view}|both|all`])];
+}
+
+/** One setting for a picture, diagonal and frame (see depthScopes), else the earlier forms, else standard. */
+export function depthSetting(depth, field, view, d = 'both', c = 'all') {
+  for (const k of depthScopes(view, d, c)) {
+    const v = depth?.scopes?.[k]?.[field];
+    if (v !== undefined) return v;
+  }
+  // Sets made before scopes: turns per diagonal, a neck line per picture.
+  if ((field === 'angle' || field === 'bodyAngle') && d !== 'both' && depth?.turn?.[d]?.[field] != null) return depth.turn[d][field];
+  if (field === 'neck' && depth?.necks?.[view] != null) return depth.necks[view];
+  return depth?.[field] ?? DEPTH_DEFAULTS[field];
+}
+
+/** The painted regions of a picture, diagonal and frame: its own, else the next scope's. */
+export function depthRegion(depth, view, d = 'both', c = 'all') {
+  for (const k of depthScopes(view, d, c)) {
+    const r = depth?.regions?.[k];
+    if (r) return r;
+  }
+  // Painted before scopes: per picture.
+  return depth?.regions?.[view] || null;
+}
 // Which way each picture faces, in degrees (0: toward you; -90: to the left).
 const FACING = { down: 0, left: -90, right: 90, up: 180 };
 
@@ -274,10 +306,8 @@ const flatFor = (beta) => {
 export function depthDiagonals(walk, depth = {}, cols = null) {
   if (!walk || walk.height % 4) return walk;
   const o = { ...DEPTH_DEFAULTS, ...depth };
-  const angleOf = (d) => o.turn?.[d]?.angle ?? o.angle;
-  const bodyOf = (d) => o.turn?.[d]?.bodyAngle ?? o.bodyAngle;
-  // Every picture its own neck line (necks[view]), else the shared one.
-  const neckOf = (view) => o.necks?.[view] ?? o.neck;
+  // Every picture, diagonal and frame its own settings (depthSetting).
+  const set = (field, view, d, c) => depthSetting(o, field, view, d, c);
   // Which side is far on each diagonal: down-left and up-right the left, the others the right.
   const FAR = [-1, 1, 1, -1];
   const fh = walk.height / 4;
@@ -288,13 +318,14 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   const maps = new Map();
   const mapOf = (view, c, height, d) => {
     const key = `${view}|${c}|${height}|${d}`;
-    if (!maps.has(key)) maps.set(key, depthMap(fw, fh, depthPointsOf(o, view).filter((p) => (p.frame == null || p.frame === c) && (p.diag == null || p.diag === d)), o.round, height));
+    if (!maps.has(key)) maps.set(key, depthMap(fw, fh, depthPointsOf(o, view).filter((p) => (p.frame == null || p.frame === c) && (p.diag == null || p.diag === d)), set('round', view, d, c), height));
     return maps.get(key);
   };
   const labels = new Map();
-  const labelsOf = (view) => {
-    if (!labels.has(view)) labels.set(view, regionLabels(o.regions?.[view], fw, fh));
-    return labels.get(view);
+  const labelsOf = (view, d, c) => {
+    const key = `${view}|${d}|${c}`;
+    if (!labels.has(key)) labels.set(key, regionLabels(depthRegion(o, view, d, c), fw, fh));
+    return labels.get(key);
   };
   // The region every pixel drawn came from (down and up pictures: its side; left and right: body).
   const outLab = new Uint8Array(out.width * out.height);
@@ -315,9 +346,11 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
     const hb = flatFor(body);
     const mapH = mapOf(view, c, hh, d);
     const mapB = mapOf(view, c, hb, d);
-    const lab = labelsOf(view);
+    const lab = labelsOf(view, d, c);
     const sided = view === 'down' || view === 'up';
-    const neck = neckOf(view);
+    // No neck line: what isn't painted turns as body.
+    const neck = set('neckOn', view, d, c) === false ? -1 : set('neck', view, d, c);
+    const round = set('round', view, d, c);
     // The turn of a pixel t of the way from the head (0) to the body (1).
     const paramsOf = (t, y) => {
       const beta = head + (body - head) * t;
@@ -333,7 +366,7 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
         const j = Math.min(fw - 1, i + 1);
         return mz(i) + (mz(j) - mz(i)) * (f - i);
       };
-      return { t, cos: Math.cos(b), sin, back0: (2 / 3) * height * o.round * fw * sin, mz, zAt };
+      return { t, cos: Math.cos(b), sin, back0: (2 / 3) * height * round * fw * sin, mz, zAt };
     };
     // The depth between pixel middles, so the edge one pixel ends at is where the next one starts.
     for (let y = 0; y < fh; y++) {
@@ -400,24 +433,27 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   const facing = (d, a) => [-a, a, a - 180, 180 - a][d];
   const DIAGONALS = [[0, 'down', 'left'], [1, 'down', 'right'], [2, 'up', 'left'], [3, 'up', 'right']];
   for (const [d, a, b] of DIAGONALS) {
-    const fh0 = facing(d, angleOf(d));
-    const fb0 = facing(d, bodyOf(d));
-    // The picture nearer the diagonal first; the other fills in. The head and the body each take
-    // their own nearer one (a head turned far looks from the side, the body still from the front).
-    const nearer = (f) => (Math.abs(norm(f - FACING[a])) <= Math.abs(norm(f - FACING[b])) ? [a, b] : [b, a]);
-    const [hf, hs] = nearer(fh0);
-    const [bf, bs] = nearer(fb0);
-    const both = (view, c, fill, part) => turn(d, view, norm(fh0 - FACING[view]), norm(fb0 - FACING[view]), c, fill, part);
     for (let c = 0; c < n; c++) {
+      // Each picture turned by its own settings for this diagonal and frame.
+      const hOf = (view) => facing(d, set('angle', view, d, c));
+      const bOf = (view) => facing(d, set('bodyAngle', view, d, c));
+      // The picture nearer the diagonal first; the other fills in. The head and the body each take
+      // their own nearer one (a head turned far looks from the side, the body still from the
+      // front); which is nearer goes by the down (or up) picture's turns.
+      const nearer = (f) => (Math.abs(norm(f - FACING[a])) <= Math.abs(norm(f - FACING[b])) ? [a, b] : [b, a]);
+      const [hf, hs] = nearer(hOf(a));
+      const [bf, bs] = nearer(bOf(a));
+      const both = (view, fill, part) => turn(d, view, norm(hOf(view) - FACING[view]), norm(bOf(view) - FACING[view]), c, fill, part);
+      const sides = set('sides', a, d, c) !== false;
       if (hf === bf) {
-        both(hf, c, false);
-        if (o.sides) both(hs, c, true);
+        both(hf, false);
+        if (sides) both(hs, true);
       } else {
-        both(hf, c, false, 'head');
-        both(bf, c, false, 'body');
-        if (o.sides) {
-          both(hs, c, true, 'head');
-          both(bs, c, true, 'body');
+        both(hf, false, 'head');
+        both(bf, false, 'body');
+        if (sides) {
+          both(hs, true, 'head');
+          both(bs, true, 'body');
         }
       }
     }
@@ -425,16 +461,17 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   // The far side up: below the neck, the half of the frame turned away (down-right: the right,
   // up-right: the left) moves up by lift pixels. The middle column stays, so the body keeps its
   // place; what moves into the head's rows goes under what is there.
-  const lift = Math.max(0, Math.round(o.lift || 0));
-  if (lift) {
-    for (let d = 0; d < 4; d++) {
-      const view = d < 2 ? 'down' : 'up';
+  for (let d = 0; d < 4; d++) {
+    const view = d < 2 ? 'down' : 'up';
+    for (let c = 0; c < n; c++) {
+      const lift = Math.max(0, Math.round(set('lift', view, d, c) || 0));
+      if (!lift) continue;
       // Arms and legs painted on the picture: only the far ones move up, behind what is there.
-      const lab = labelsOf(view);
+      const lab = labelsOf(view, d, c);
       if (lab && lab.some((l) => l >= REGION.left)) {
         const farL = FAR[d] < 0 ? REGION.left : REGION.right;
         for (let y = 0; y < fh; y++) {
-          for (let x = 0; x < n * fw; x++) {
+          for (let x = c * fw; x < (c + 1) * fw; x++) {
             const i = (d * fh + y) * out.width + x;
             if (outLab[i] !== farL) continue;
             const j = i - lift * out.width;
@@ -449,18 +486,17 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
         }
         continue;
       }
-      const neckRow = Math.round(neckOf(view) * fh);
-      for (let c = 0; c < n; c++) {
-        for (let x = 0; x < fw; x++) {
-          if ((x + 0.5 - cx) * FAR[d] < 1) continue;
-          const col = c * fw + x;
-          for (let y = neckRow; y < fh; y++) {
-            const from = ((d * fh + y) * out.width + col) * 4;
-            const to = ((d * fh + y - lift) * out.width + col) * 4;
-            // Above the neck, the head's own pixels stay.
-            if (!(y - lift < neckRow && out.data[to + 3])) out.data.copyWithin(to, from, from + 4);
-            out.data.fill(0, from, from + 4);
-          }
+      // No neck line: the whole far half.
+      const neckRow = set('neckOn', view, d, c) === false ? lift : Math.round(set('neck', view, d, c) * fh);
+      for (let x = 0; x < fw; x++) {
+        if ((x + 0.5 - cx) * FAR[d] < 1) continue;
+        const col = c * fw + x;
+        for (let y = neckRow; y < fh; y++) {
+          const from = ((d * fh + y) * out.width + col) * 4;
+          const to = ((d * fh + y - lift) * out.width + col) * 4;
+          // Above the neck, the head's own pixels stay.
+          if (!(y - lift < neckRow && out.data[to + 3])) out.data.copyWithin(to, from, from + 4);
+          out.data.fill(0, from, from + 4);
         }
       }
     }

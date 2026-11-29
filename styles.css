@@ -418,13 +418,19 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .export-dest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 2px; }
 .depth-dialog .assign-form { width: min(980px, calc(100vw - 48px)); }
 .depth-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0; }
-.depth-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.depth-body { display: grid; grid-template-columns: max-content max-content; gap: 16px; align-items: start; }
+.depth-body > div:first-child { width: 336px; }
+.depth-dialog .assign-form { width: min(1060px, calc(100vw - 48px)); }
+.depth-tools label.inherited input[type="number"] { color: var(--muted); font-style: italic; }
+.depth-scope { margin: 2px 0 8px; }
 #depth-canvas { image-rendering: pixelated; cursor: crosshair; border: 1px solid var(--line); border-radius: 6px; background: repeating-conic-gradient(#0000 0 25%, #8882 0 50%) 0 0 / 16px 16px; touch-action: none; }
-.depth-preview { display: grid; gap: 10px; }
+.depth-preview { display: grid; grid-template-columns: repeat(2, max-content); gap: 10px 14px; }
+.depth-preview figure { cursor: pointer; border-radius: 6px; padding: 3px; border: 2px solid transparent; }
+.depth-preview figure.on { border-color: var(--accent); }
 .depth-tools .tpl-num { width: 52px; }
 .files-credits { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 6px; }
 .files-credits h4 { margin: 4px 0; }
-.depth-list-wrap { max-height: 220px; overflow: auto; }
+.depth-list-wrap { max-height: 220px; overflow: auto; max-width: 336px; }
 .depth-list { border-collapse: collapse; font-size: 12px; }
 .depth-list th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 6px; position: sticky; top: 0; z-index: 2; background: var(--panel); }
 .depth-list .grip { cursor: grab; color: var(--muted); user-select: none; }

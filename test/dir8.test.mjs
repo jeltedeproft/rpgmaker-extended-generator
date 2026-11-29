@@ -188,3 +188,29 @@ test('every picture its own neck line; painted regions win over it', async () =>
   assert.equal(find(up, 1), find(flat, 1) - 1);
   assert.equal(find(up, 0), find(flat, 0));
 });
+
+test('every picture, diagonal and frame its own settings; the neck line can be off', async () => {
+  const { depthDiagonals, depthSetting } = await import('../src/dir8.js');
+  const dep = { angle: 40, scopes: { 'down|both|all': { angle: 30 }, 'down|1|2': { angle: 60 }, 'left|both|all': { angle: 10 } } };
+  assert.equal(depthSetting(dep, 'angle', 'down', 1, 2), 60);
+  assert.equal(depthSetting(dep, 'angle', 'down', 1, 0), 30);
+  assert.equal(depthSetting(dep, 'angle', 'down', 0, 2), 30);
+  assert.equal(depthSetting(dep, 'angle', 'left', 0, 2), 10);
+  assert.equal(depthSetting(dep, 'angle', 'up', 2, 'all'), 40);
+  assert.equal(depthSetting({ turn: { 1: { angle: 55 } } }, 'angle', 'down', 1, 0), 55);
+  assert.equal(depthSetting({ necks: { up: 0.5 } }, 'neck', 'up'), 0.5);
+  // A head mark (row 20): frame 3 of down-right turned further than frames 1 and 2.
+  const walk = createImage(144, 192);
+  for (let c = 0; c < 3; c++) for (let y = 4; y < 46; y++) for (let x = 14; x < 34; x++) walk.data.set([200, 200, 200, 255], (y * 144 + c * 48 + x) * 4);
+  for (let c = 0; c < 3; c++) for (const x of [16, 17]) walk.data.set([255, 0, 0, 255], (20 * 144 + c * 48 + x) * 4);
+  const red = (img, row, c, y) => { for (let x = 0; x < 48; x++) { const i = ((row * 48 + y) * 144 + c * 48 + x) * 4; if (img.data[i] === 255 && !img.data[i + 1]) return x; } return -1; };
+  const out = depthDiagonals(walk, { ...dep, lift: 0 });
+  assert.equal(red(out, 1, 0, 20), red(out, 1, 1, 20));
+  assert.notEqual(red(out, 1, 2, 20), red(out, 1, 0, 20));
+  // No neck line: row 20 turns as body (by Body turn), as far as a body row.
+  for (let c = 0; c < 3; c++) for (const x of [16, 17]) walk.data.set([255, 0, 0, 255], (36 * 144 + c * 48 + x) * 4);
+  const off = depthDiagonals(walk, { neckOn: false, lift: 0 });
+  assert.equal(red(off, 0, 1, 20), red(off, 0, 1, 36));
+  const on = depthDiagonals(walk, { lift: 0 });
+  assert.notEqual(red(on, 0, 1, 20), red(on, 0, 1, 36));
+});

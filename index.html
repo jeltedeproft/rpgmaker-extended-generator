@@ -794,10 +794,14 @@
         <label class="lock" title="How far the head (face, hair, eyes...) turns, in degrees">Head turn <input id="depth-angle" type="range" min="0" max="70" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How far the body (and clothes) turns, in degrees">Body turn <input id="depth-body" type="range" min="0" max="70" step="1"> <input id="depth-body-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How round the body is before any points, in % of the frame's width: 0 is flat (only squeezed)">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
-        <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Every picture has its own: drag the dashed line on the picture, or type where it is in % of the frame's height. Painted regions win over it">Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
+        <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Every picture has its own: drag the dashed line on the picture, or type where it is in % of the frame's height. Painted regions win over it"><input type="checkbox" id="depth-neck-on"> Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
         <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels; the painted far arm and leg, else everything on the far side below the neck. 0: off">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
         <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
         <label class="lock"><input type="checkbox" id="depth-show" checked> Show depth</label>
+      </div>
+      <div class="depth-tools depth-scope">
+        <span class="muted small" id="depth-scope-note"></span>
+        <button type="button" id="depth-scope-reset" class="small-button" title="This picture, diagonal and frame back to the settings of Both and All frames">Reset these settings</button>
       </div>
       <div class="depth-tools" id="depth-region-tools">
         <span class="muted small" title="Paint what is head, body, and the arm and leg on each side, as seen in this picture (like colour-coded sprites). The head turns by Head turn wherever it is painted (hair hanging down too); on a diagonal the far arm and leg go behind the body and up, the near ones in front. Painted for every frame: paint over where the arms and legs swing">Paint</span>
@@ -807,7 +811,7 @@
           <button type="button" data-brush="2" title="Paint the body (it turns by Body turn)"><i class="region-dot" style="--c:#f39a2b"></i>Body</button>
           <button type="button" data-brush="3" title="Paint the arm and leg on the left, as you see them in this picture"><i class="region-dot" style="--c:#3d7bff"></i>Left arm &amp; leg</button>
           <button type="button" data-brush="4" title="Paint the arm and leg on the right, as you see them in this picture"><i class="region-dot" style="--c:#2fc26b"></i>Right arm &amp; leg</button>
-          <button type="button" data-brush="0" title="Rub out painted regions">Rub out</button>
+          <button type="button" data-brush="0" title="Erase painted regions">Erase paint</button>
         </div>
         <label class="lock" title="Brush size, in pixels">Brush <input id="depth-brush-size" type="number" class="tpl-num" min="1" max="8" step="1" value="2"></label>
         <button type="button" id="depth-regions-clear" class="small-button" title="Take away the painted regions of this picture">Clear paint</button>

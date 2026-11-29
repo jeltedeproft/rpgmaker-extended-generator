@@ -1521,9 +1521,9 @@ try {
     await evaluate(`(() => { document.getElementById('depth-dialog').close(); document.getElementById('focus-dialog').close(); return 1; })()`);
     await sleep(1500);
     const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV || {})`);
-    check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '3,2', `${saved}, ${shown}`);
-    check('Depth points: the left picture its own neck line, saved', /"necks":\{"left":0\.7\}/.test(saved), saved);
-    check('Depth points: regions painted on the left picture, saved', /"regions":\{"left":\{"w":\d+,"h":\d+,"rle":"0\*\d+,1\*/.test(saved), saved);
+    check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '4,2', `${saved}, ${shown}`);
+    check('Depth points: the left picture its own neck line, saved', /"left\|both\|all":\{"neck":0\.7\}/.test(saved), saved);
+    check('Depth points: regions painted on the left picture, saved', /"regions":\{"left\|both\|all":\{"w":\d+,"h":\d+,"rle":"0\*\d+,1\*/.test(saved), saved);
   }
   // Every sheet: a Directions menu and Crop. The Walk at 1 direction exports only facing down;
   // a sheet cropped exports every frame cut to the box.
