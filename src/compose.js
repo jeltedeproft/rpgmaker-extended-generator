@@ -287,7 +287,8 @@ export function layersForSheet(sheet, character, library) {
   }
   // character.only: just this item or piece (a piece on its own, to see which one it is). A piece
   // can be hidden (character.hidden), and so can one layer of a part on one image (hiddenLayers).
-  const sorted = draws.filter((d) => (!character.only || d.item === character.only)
+  // (A whole split part: all its pieces.)
+  const sorted = draws.filter((d) => (!character.only || d.item === character.only || key0(d) === character.only)
     && !(d.item !== key0(d) && character.hidden?.[d.item]) && !character.hiddenLayers?.[sheet]?.[drawId(d)]
     && !character.hiddenOn?.[sheet]?.[d.item] && !character.hiddenOn?.[sheet]?.[key0(d)])
     .map((draw, i) => ({ draw, i, order: orderIndex(sheet, draw.layer.key, draw.layer.part) }))

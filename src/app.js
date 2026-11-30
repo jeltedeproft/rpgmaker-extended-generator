@@ -2642,15 +2642,8 @@ function renderLayers() {
     const { item, draws } = group;
     const groupIds = draws.map(drawId);
     const block = topRun(ids.filter((id) => shownIds.has(id)), groupIds);
-    const thumb = el('span', { className: 'layer-thumb' });
-    const variant = state.library.variants.get(state.character.parts[item]);
-    if (variant) {
-      // Cut to what is drawn, so small parts (eyes, a nose) show at a size you can see.
-      partThumbnail(item, variant, [sheet]).then((pixels) => {
-        const box = pixels && drawnBounds(pixels);
-        if (box) thumb.replaceChildren(toCanvas(cropImage(pixels, box)));
-      }).catch(() => {});
-    }
+    // As drawn on this image (all its pieces), cut to what is drawn so small parts show big enough.
+    const thumb = drawnThumb(sheet, item);
     const many = draws.length > 1;
     const open = many && openLayerGroups.has(item);
     const fold = el('button', { type: 'button', className: 'layer-fold', textContent: many ? (open ? '▾' : '▸') : '', disabled: !many,
@@ -2746,9 +2739,21 @@ function drawnThumb(sheet, item, layerId = null) {
       const others = layerId ? layersForSheet(sheet, { ...c, only: item, hiddenLayers: {} }, state.library).map(drawId).filter((id) => id !== layerId) : [];
       const alone = { ...c, only: item, hidden: {}, hiddenOn: {}, hiddenLayers: { [sheet]: Object.fromEntries(others.map((id) => [id, true])) } };
       const { image, frame } = composeSheet(sheet, alone, state.library, gradientsById(), state.settings);
+      // The standing frame (a walk: the middle one); a piece cut from another frame (a battler's,
+      // a damage pose): the first frame it is drawn in.
       let pic = image;
-      if (frame && sheet !== 'FG' && image.width > frame.w) pic = cropImage(image, { x: Math.min(frame.w, image.width - frame.w), y: 0, w: frame.w, h: frame.h });
-      const drawn = drawnBounds(pic);
+      if (frame && sheet !== 'FG' && (image.width > frame.w || image.height > frame.h)) {
+        const cols = Math.max(1, Math.floor(image.width / frame.w));
+        const rows = Math.max(1, Math.floor(image.height / frame.h));
+        const cell = (col, row) => cropImage(image, { x: col * frame.w, y: row * frame.h, w: frame.w, h: frame.h });
+        const order = [[Math.min(1, cols - 1), 0], ...Array.from({ length: cols * rows }, (_, i) => [i % cols, Math.floor(i / cols)])];
+        pic = null;
+        for (const [col, row] of order) {
+          const f = cell(col, row);
+          if (drawnBounds(f)) { pic = f; break; }
+        }
+      }
+      const drawn = pic && drawnBounds(pic);
       if (drawn) box.replaceChildren(toCanvas(cropImage(pic, drawn)));
     } catch { /* no thumbnail */ }
   }, 0);
