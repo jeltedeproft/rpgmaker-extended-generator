@@ -11,6 +11,7 @@ import {
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
+import './view.js';
 import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';

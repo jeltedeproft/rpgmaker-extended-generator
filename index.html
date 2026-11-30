@@ -75,6 +75,13 @@
           <button type="button" class="menu-item" id="open-problems" hidden title="Notes from opening your folders: skipped files, files read by guessing, missing colours">Import report…</button>
         </div>
       </div>
+      <div class="menu" id="view-menu">
+        <button type="button" class="menu-button" id="view-menu-button" aria-haspopup="menu" aria-expanded="false" title="Light or dark, accent colour, high contrast, size, left-handed, colour blindness, full screen">View ▾</button>
+        <div class="menu-list" role="menu" hidden>
+          <button type="button" class="menu-item" id="open-view" title="Light or dark, accent colour, high contrast, a bigger UI, bold text, left-handed, and seeing the pictures as with colour blindness">Accessibility…</button>
+          <button type="button" class="menu-item" id="view-fullscreen" title="Use the whole screen (Esc leaves it)">Full screen</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -1041,6 +1048,53 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="view-dialog" class="view-dialog">
+    <form method="dialog" class="assign-form">
+      <div class="files-head">
+        <h3>Accessibility</h3>
+        <button value="close" class="small-button">Done</button>
+      </div>
+      <p class="muted small">Kept in this browser, the same for every pack.</p>
+      <div class="view-grid">
+        <label for="view-theme">Light or dark</label>
+        <select id="view-theme">
+          <option value="system">Follow the system</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <label for="view-accent">Accent colour</label>
+        <span class="view-pair"><select id="view-accent"></select> <input type="color" id="view-accent-custom" title="Your accent colour" hidden></span>
+        <label for="view-contrast" title="Text and lines in one colour on one background, with outlined buttons; the pictures keep their colours">High contrast</label>
+        <span class="view-pair"><select id="view-contrast"></select>
+          <span id="view-hc-custom" class="view-pair" hidden>
+            <label class="lock">Text <input type="color" id="view-hc-text"></label>
+            <label class="lock">Background <input type="color" id="view-hc-surface"></label>
+            <span id="view-hc-ratio" class="muted small"></span>
+          </span>
+        </span>
+        <label for="view-size" title="Text, buttons and pictures bigger">UI size</label>
+        <select id="view-size">
+          <option value="1">Normal (100%)</option>
+          <option value="1.25">Large (125%)</option>
+          <option value="1.5">Larger (150%)</option>
+        </select>
+        <span></span>
+        <label class="lock"><input type="checkbox" id="view-bold"> Bold text</label>
+        <span></span>
+        <label class="lock" title="The pictures on the left, the parts on the right"><input type="checkbox" id="view-left"> Left-handed: pictures on the left, parts on the right</label>
+        <label for="view-vision" title="See the pictures, part pictures and colours as someone with colour blindness does, to check your character reads well for them. Only on this screen: exports keep their colours">See the pictures as with</label>
+        <select id="view-vision"></select>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="view-reset" class="small-button" title="Light or dark, accent colour, high contrast and colour blindness back to standard">Reset colours to standard</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- When the colours picked make the page unreadable: a way out no setting can restyle. -->
+  <button type="button" id="view-emergency" hidden style="all: initial; position: fixed; z-index: 2147483647; left: 50%; top: 10px; transform: translateX(-50%); background: #ffd700; color: #000; font: bold 16px sans-serif; padding: 10px 16px; border: 3px solid #000; border-radius: 6px; cursor: pointer;">Can't read the screen? Click here to reset the colours</button>
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <filter id="vision-filter" color-interpolation-filters="linearRGB"><feColorMatrix id="vision-matrix" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>
+  </svg>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

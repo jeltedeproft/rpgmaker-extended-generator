@@ -240,3 +240,10 @@ test('mirror: a frame flipped across scores high, another picture with the same 
   assert.equal(mirrorScore(a, b), 1);
   assert.equal(mirrorScore(a, c), 0);
 });
+
+test('view: contrast ratios, readable colours, high contrast pairs', async () => {
+  const { contrast, readableOn, contrastColours } = await import('../src/contrast.js');
+  assert.equal(Math.round(contrast([0, 0, 0], [255, 255, 255])), 21);
+  assert.ok(contrast(readableOn([107, 79, 216], [0, 0, 0], 7), [0, 0, 0]) >= 7);
+  assert.deepEqual(contrastColours({ contrast: 'yellowBlack' }, true, [0, 0, 0]), [[255, 255, 0], [0, 0, 0]]);
+});

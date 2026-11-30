@@ -579,6 +579,21 @@ try {
   check('all walk directions shown', await evaluate(`(() => { const c = document.getElementById('walk-all-canvas'); return !c.parentElement.hidden && c.width === 4 * document.getElementById('walk-canvas').width; })()`));
   await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
   await sleep(500);
+  // View → Accessibility: high contrast yellow on black; unreadable colours offer a way out; reset.
+  {
+    const set = (id, v, prop = 'value') => evaluate(`(() => { const e = document.getElementById('${id}'); e.${prop} = ${v}; e.dispatchEvent(new Event('change')); e.dispatchEvent(new Event('input')); return 1; })()`);
+    await evaluate(`(() => { document.getElementById('open-view').click(); return 1; })()`);
+    await set('view-contrast', "'yellowBlack'");
+    const hc = await evaluate(`getComputedStyle(document.body).backgroundColor + ' ' + getComputedStyle(document.body).color`);
+    await set('view-contrast', "'custom'");
+    await set('view-hc-text', "'#ff0000'");
+    await set('view-hc-surface', "'#ee0000'");
+    const way = await evaluate(`!document.getElementById('view-emergency').hidden`);
+    await evaluate(`document.getElementById('view-emergency').click()`);
+    const back = await evaluate(`document.getElementById('view-emergency').hidden && !('hc' in document.documentElement.dataset)`);
+    await evaluate(`document.getElementById('view-dialog').close()`);
+    check('View: high contrast yellow on black; unreadable colours show the reset button, which resets', hc === 'rgb(0, 0, 0) rgb(255, 255, 0)' && way && back, `${hc} ${way} ${back}`);
+  }
   check('whole sheet shown (Whole ticked in Sheet templates), no Damage or Portrait choice', await evaluate(`(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return c && c.width === 144 && c.height === 192 && !document.querySelector('#template-grid .tpl-whole[data-sheet="FG"]') && !document.querySelector('#template-grid .tpl-whole[data-sheet="TVD"]'); })()`));
   await shot('3d-preview-controls.png');
   await click('#walk-all');
