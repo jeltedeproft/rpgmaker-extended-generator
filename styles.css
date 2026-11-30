@@ -666,3 +666,10 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .part-list button.depth-3 { padding-left: 40px; }
 .part-list button.piece-group.depth-2 { padding-left: 20px; }
 #depth-regions-mirror { min-width: 150px; }
+/* Steady layout: room for the page's scroll bar is always kept (no bar when it all fits), so the
+   pictures don't shift sideways when a long page (Colours, All) needs one; the part's header is
+   as tall with or without its buttons; changing labels keep their width. */
+html { scrollbar-gutter: stable; }
+.editor-head { min-height: 26px; }
+#depth-diag button { min-width: 84px; }
+#depth-point-note { min-width: 110px; }
