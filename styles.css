@@ -117,7 +117,7 @@ button:disabled { opacity: .45; cursor: default; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .divider { width: 1px; height: 22px; background: var(--line); }
 .menu { position: relative; }
-.menu-list { position: fixed; z-index: 40; max-width: calc(calc(100 * var(--vw)) - 16px); display: flex; flex-direction: column; gap: 2px; min-width: 190px;
+.menu-list { position: fixed; z-index: 40; width: max-content; overflow-y: auto; max-width: calc(calc(100 * var(--vw)) - 16px); display: flex; flex-direction: column; gap: 2px; min-width: 190px;
   padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
 .menu-item { text-align: left; border-color: transparent; width: 100%; white-space: nowrap; }
 .count-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--accent-text); font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; }
@@ -236,7 +236,7 @@ select.match-colour { font-size: 12px; padding: 3px 6px; }
 .variant.vx { position: relative; }
 .variant.vx::after { content: 'VX Ace'; position: absolute; top: 3px; right: 3px; font-size: 9px; line-height: 1; padding: 2px 3px;
   border-radius: 3px; background: var(--accent); color: var(--accent-text); opacity: .85; pointer-events: none; }
-.source-reset { display: flex; gap: 6px; flex-wrap: wrap; }
+.source-reset { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
 .other-bodies summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .offsets h3 { margin-top: 14px; }
 .offset-grid { display: grid; grid-template-columns: auto auto auto auto; gap: 6px 12px; align-items: center; justify-content: start; font-size: 13px; }
@@ -708,3 +708,4 @@ html { scrollbar-gutter: stable; }
 .tpl-engines { display: flex; gap: 4px; align-items: center; } .tpl-engines select { min-width: 0; flex: 1; }
 .asset-preview { display: block; margin-top: 6px; max-width: 100%; image-rendering: pixelated; }
 .asset-made-of { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; }
+#add-asset-items { display: flex; flex-direction: column; gap: 2px; }

@@ -594,7 +594,7 @@ try {
     await evaluate(`document.getElementById('view-dialog').close()`);
     check('View: high contrast yellow on black; unreadable colours show the reset button, which resets', hc === 'rgb(0, 0, 0) rgb(255, 255, 0)' && way && back, `${hc} ${way} ${back}`);
   }
-  check('whole sheet shown (Whole ticked in Sheet templates), no Damage or Portrait choice', await evaluate(`(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return c && c.width === 144 && c.height === 192 && !document.querySelector('#template-grid .tpl-whole[data-sheet="FG"]') && !document.querySelector('#template-grid .tpl-whole[data-sheet="TVD"]'); })()`));
+  check('whole sheet shown (Whole ticked in Sheet templates), a Whole tick box on every sheet', await evaluate(`(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return c && c.width === 144 && c.height === 192 && !!document.querySelector('#template-grid .tpl-whole[data-sheet="FG"]') && !!document.querySelector('#template-grid .tpl-whole[data-sheet="TVD"]'); })()`));
   await shot('3d-preview-controls.png');
   await click('#walk-all');
 
@@ -1577,18 +1577,22 @@ try {
     await sleep(500);
     check('Add a sheet: no XP or 2000/2003 in the menu (offered when your files are in them)', await evaluate(`!document.querySelector('#add-sheet-menu [data-base="XP"]') && !document.querySelector('#add-sheet-menu [data-base="RM2K"]')`));
     // Asset types: an IconSet sheet added from the menu gets a Made for -> Export for choice.
-    const assetSheet = await evaluate(`(() => {
+    await evaluate(`(() => {
       document.getElementById('open-templates').click();
-      const n = document.querySelectorAll('#add-asset-items button').length;
+      window.__assetItems = document.querySelectorAll('#add-asset-items button').length;
       [...document.querySelectorAll('#add-asset-items button')].find((b) => b.textContent.startsWith('IconSet')).click();
+    })()`);
+    await sleep(1500);
+    const assetSheet = await evaluate(`(() => {
+      const n = window.__assetItems;
       const engines = document.querySelectorAll('.tpl-engines select').length;
       const fig = [...document.querySelectorAll('#extra-previews figure')].some((f) => f.textContent.includes('IconSet'));
       const rm = [...document.querySelectorAll('#template-grid button')].filter((b) => b.textContent === 'Remove').pop();
       rm?.click();
       document.getElementById('templates-dialog').close();
-      return n >= 10 && engines === 2 && fig;
+      return n >= 10 && engines === 2 && fig ? 'ok' : 'items ' + n + ', engine selects ' + engines + ', preview ' + fig;
     })()`);
-    check('Add a sheet: asset types (IconSet...) with a Made for / Export for engine', assetSheet);
+    check('Add a sheet: asset types (IconSet...) with a Made for / Export for engine', assetSheet === 'ok', assetSheet);
     await evaluate(`(() => { document.getElementById('restore-sheets').click(); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1200);
   }

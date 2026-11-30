@@ -619,12 +619,25 @@ $('open-templates').addEventListener('click', () => {
  * list near the right edge opens to the left and never makes the page scroll sideways.
  */
 function placeMenu(button, list) {
+  // Measured on screen; placed in the page's own pixels (a bigger UI size zooms them).
+  const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
   const b = button.getBoundingClientRect();
-  const width = document.documentElement.clientWidth;
-  list.style.top = `${b.bottom + 4}px`;
+  // The page without its scroll bar, on screen.
+  const width = document.documentElement.getBoundingClientRect().width;
+  const height = innerHeight;
+  list.style.maxHeight = '';
+  list.style.top = '0px';
   list.style.left = '0px';
-  const w = list.getBoundingClientRect().width;
-  list.style.left = `${Math.max(8, Math.min(b.left, width - w - 8))}px`;
+  const r = list.getBoundingClientRect();
+  // Below the button, or above it when there is more room there; scrolls when it doesn't fit.
+  const below = height - b.bottom - 12;
+  const above = b.top - 12;
+  const up = r.height > below && above > below;
+  const room = up ? above : below;
+  const h = Math.min(r.height, room);
+  if (r.height > room) list.style.maxHeight = `${room / z}px`;
+  list.style.top = `${(up ? b.top - 4 - h : b.bottom + 4) / z}px`;
+  list.style.left = `${Math.max(8, Math.min(b.left, width - r.width - 8)) / z}px`;
 }
 // An open menu follows its button when the window changes size or the page scrolls.
 for (const event of ['resize', 'scroll']) {
@@ -844,7 +857,10 @@ function renderEditorTabs() {
   const editor = $('editor');
   const has = (tab) => tab === 'all' || tab === 'colours'
     || (tab === 'parts' ? $('variants').children.length > 0 : [...editor.querySelectorAll(`[data-tab="${tab}"]`)].some((s) => !s.hidden));
-  const available = EDITOR_TABS.filter(([id]) => has(id));
+  // On the Colours page: Colours are the ones the worn parts use, All every colour there is.
+  const colours = state.selectedPart === ALL_COLOURS;
+  const available = EDITOR_TABS.filter(([id]) => has(id)).map(([id, label, title]) => (colours && id === 'colours' ? [id, label, 'The colours of the parts you wear']
+    : colours && id === 'all' ? [id, label, 'Every colour, also ones no part you wear uses yet: pick them now, they apply when you put such a part on'] : [id, label, title]));
   const wanted = state.settings.editorTab || 'parts';
   // A tab this part doesn't have (a piece has no part list): the first that fits.
   const active = available.some(([id]) => id === wanted) ? wanted : ['parts', 'colours'].find(has);
@@ -859,6 +875,7 @@ function renderEditorTabs() {
       state.settings.editorTab = id;
       saveSettings();
       renderEditorTabs();
+      if (colours) renderSlots();
     });
     return b;
   }));
@@ -2046,7 +2063,12 @@ function slotWords(slot) {
 }
 
 function slotsForEditor() {
-  if (state.selectedPart === ALL_COLOURS) return withFollowedSlots(usedSlots(state.character, state.library));
+  if (state.selectedPart === ALL_COLOURS) {
+    const used = usedSlots(state.character, state.library);
+    // The All tab: every colour, also ones no worn part uses yet (picked now, used when worn).
+    if ($('editor').dataset.tab === 'all') return withFollowedSlots([...SLOTS, ...used.filter((s) => s.painted)]);
+    return withFollowedSlots(used);
+  }
   const variant = state.library.variants.get(state.character.parts[itemOfKey(state.selectedPart)]);
   if (!variant) return [];
   const ids = new Set();
@@ -2170,11 +2192,9 @@ function renderSlots() {
       renderPreview();
       refreshTiles();
     });
-    head.push(el('div', { className: 'source-reset' }, [reset]), recolourAllToggle(),
-      ...(hasBothKinds() ? [syncColoursToggle()] : []));
-    // A tab per colour (Skin, Eyes, Hair...), All first.
+    // A tab per colour (Skin, Eyes, Hair...), All first: at the top, under the hint.
     if (!slots.some((sl) => sl.id === colourTab)) colourTab = 'all';
-    head.push(el('div', { className: 'files-tabs colour-tabs', role: 'tablist' }, [['all', 'All'], ...slots.map((sl) => [sl.id, sl.label])].map(([id, label]) => {
+    head.unshift(el('div', { className: 'files-tabs colour-tabs', role: 'tablist' }, [['all', 'All'], ...slots.map((sl) => [sl.id, sl.label])].map(([id, label]) => {
       const b = el('button', { type: 'button', role: 'tab', className: id === colourTab ? 'active' : '', textContent: label });
       b.dataset.colourTab = id;
       b.addEventListener('click', () => {
@@ -2183,6 +2203,7 @@ function renderSlots() {
       });
       return b;
     })));
+    head.push(el('div', { className: 'source-reset' }, [reset, recolourAllToggle()]), ...(hasBothKinds() ? [syncColoursToggle()] : []));
   }
   const paint = paintMaskButton();
   if (paint) tools.push(paint);
@@ -2707,9 +2728,15 @@ function renderLayers() {
     // A split part: each piece (a left and a right eye) a row of its own, its layers under it.
     const pieceOrder = [...new Set(draws.map((d) => d.item))];
     const split = pieceOrder.some((p) => p !== item);
-    const ordered = split ? pieceOrder.flatMap((p) => draws.filter((d) => d.item === p)) : draws;
+    // A piece lists only the layers drawn in it (an ear's inner layer only on the ear it is on).
+    const ordered = split ? pieceOrder.flatMap((p) => {
+      const own = draws.filter((d) => d.item === p);
+      const drawn = own.filter((d) => layerDrawsIn(sheet, p, drawId(d)));
+      return drawn.length ? drawn : own;
+    }) : draws;
     let lastPiece = null;
     let k = 0;
+    const layersOf = (p) => ordered.filter((d) => d.item === p).length;
     ordered.forEach((draw, n) => {
       const id = drawId(draw);
       if (split && draw.item !== lastPiece) {
@@ -2717,13 +2744,21 @@ function renderLayers() {
         k = 0;
         const pname = el('button', { type: 'button', className: 'layer-name', textContent: pieceLabel(draw.item), title: `Pick ${pieceLabel(draw.item)}` });
         pname.addEventListener('click', () => pickItem(draw.item));
-        rows.push(el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) ? ' is-hidden' : '') }, [
-          el('span', { className: 'grip' }), tickFor(draw.item), drawnThumb(sheet, draw.item), pname, eyeFor(draw.item, isHidden(draw.item)),
-        ]));
+        // A piece of one layer: its row is that layer (no "Layer 1" under it).
+        const one = layersOf(draw.item) === 1;
+        const pieceRow = el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) || (one && layerHidden(id)) ? ' is-hidden' : ''),
+          title: one ? 'Drag up or down to change the draw order of this piece only' : '' }, [
+          el('span', { className: 'grip', textContent: one ? '⋮⋮' : '' }), tickFor(draw.item), drawnThumb(sheet, draw.item, null, true), pname,
+          ...(one ? [!block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body)' }) : '',
+            layerEye(id, pieceLabel(draw.item)), stepButtons([id])] : [eyeFor(draw.item, isHidden(draw.item))]),
+        ]);
+        if (one) dragRow(pieceRow, [id], id, id);
+        rows.push(pieceRow);
+        if (one) return;
       }
       k++;
       // As drawn: this layer of this piece only (a split eye: only its own eye).
-      const sub = drawnThumb(sheet, draw.item, id);
+      const sub = drawnThumb(sheet, draw.item, id, true);
       const piece = draw.item !== item;
       const label = split ? `Layer ${k}` : `${item} ${n + 1}`;
       const name = el('button', { type: 'button', className: 'layer-name', textContent: label,
@@ -2741,18 +2776,33 @@ function renderLayers() {
   $('layer-list').replaceChildren(...rows);
 }
 
+/** The picture of one layer of a part or piece, alone, as drawn on the image (null when it fails). */
+function layerAlone(sheet, item, layerId) {
+  const c = state.character;
+  const others = layerId ? layersForSheet(sheet, { ...c, only: item, hiddenLayers: {} }, state.library).map(drawId).filter((id) => id !== layerId) : [];
+  const alone = { ...c, only: item, hidden: {}, hiddenOn: {}, hiddenLayers: { [sheet]: Object.fromEntries(others.map((id) => [id, true])) } };
+  return composeSheet(sheet, alone, state.library, gradientsById(), state.settings);
+}
+
+/** Whether one layer draws anything in a piece (a layer on one ear only: not in the other ear). */
+function layerDrawsIn(sheet, item, layerId) {
+  try {
+    const { image } = layerAlone(sheet, item, layerId);
+    return !!image && image.data.some((v, i) => i % 4 === 3 && v);
+  } catch {
+    return true;
+  }
+}
+
 /**
  * A thumbnail of a part, a piece or one layer of it, as it is drawn on the image (recoloured,
  * moved, cut to the piece): the standing frame of a sprite sheet, cut to what is drawn.
  */
-function drawnThumb(sheet, item, layerId = null) {
+function drawnThumb(sheet, item, layerId = null, outline = false) {
   const box = el('span', { className: 'layer-thumb' });
   setTimeout(() => {
     try {
-      const c = state.character;
-      const others = layerId ? layersForSheet(sheet, { ...c, only: item, hiddenLayers: {} }, state.library).map(drawId).filter((id) => id !== layerId) : [];
-      const alone = { ...c, only: item, hidden: {}, hiddenOn: {}, hiddenLayers: { [sheet]: Object.fromEntries(others.map((id) => [id, true])) } };
-      const { image, frame } = composeSheet(sheet, alone, state.library, gradientsById(), state.settings);
+      const { image, frame } = layerAlone(sheet, item, layerId);
       // The standing frame (a walk: the middle one); a piece cut from another frame (a battler's,
       // a damage pose): the first frame it is drawn in.
       let pic = image;
@@ -2768,10 +2818,31 @@ function drawnThumb(sheet, item, layerId = null) {
         }
       }
       const drawn = pic && drawnBounds(pic);
-      if (drawn) box.replaceChildren(toCanvas(cropImage(pic, drawn)));
+      if (drawn) box.replaceChildren(outline ? outlined(cropImage(pic, drawn)) : toCanvas(cropImage(pic, drawn)));
     } catch { /* no thumbnail */ }
   }, 0);
   return box;
+}
+
+/**
+ * A piece or layer's thumbnail with a highlight around what is drawn (1 pixel, in the close up's
+ * outline colour), so a thin dark piece (a scar, a mark) stands out on the dark checks.
+ */
+function outlined(image) {
+  const w = image.width + 2;
+  const h = image.height + 2;
+  const out = createImage(w, h);
+  const solid = (x, y) => x >= 0 && y >= 0 && x < image.width && y < image.height && image.data[(y * image.width + x) * 4 + 3] > 40;
+  const hex = $('focus-outline-colour')?.value || '#ffd640';
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      if (solid(x - 1, y - 1)) out.data.set(image.data.subarray(((y - 1) * image.width + x - 1) * 4, ((y - 1) * image.width + x) * 4), o);
+      else if (solid(x - 2, y - 1) || solid(x, y - 1) || solid(x - 1, y - 2) || solid(x - 1, y)) out.data.set([...rgb, 255], o);
+    }
+  }
+  return toCanvas(out);
 }
 
 /** Items hidden or cut off in any way: hidden, hidden on one image, or cut off by another part. */
@@ -7518,7 +7589,7 @@ $('focus-dialog').addEventListener('close', () => {
 });
 
 for (const [id, sheet] of [['face-canvas', 'FG'], ['walk-canvas', 'TV'], ['sv-canvas', 'SV'], ['damage-canvas', 'TVD']]) {
-  $(id).title = 'Click: a close up, to move parts with the mouse or the arrow keys';
+  $(id).title = 'Click: a close up with more options: Layers, Colours, Visibility, Pieces (split, cut out), Whole image (move, turn, squash), Squash/Stretch, and 8-dir depth on the walk. Move parts there with the mouse or the arrow keys';
   $(id).addEventListener('click', () => openFocus(sheet));
 }
 $('focus-dirs').addEventListener('click', (e) => {
@@ -8209,7 +8280,7 @@ function renderExtraPreviews() {
       : WALK_LAYOUTS[x.sheet.base] ? WALK_LAYOUTS[x.sheet.base].note : `from the ${SHEET_NAMES[x.sheet.base]} parts`;
     const big = x.image && toCanvas(x.image);
     if (big) {
-      big.title = 'Click: a close up of this sheet';
+      big.title = 'Click: a close up of this sheet with more options (Layers, Colours, Visibility, Pieces, Whole image)';
       big.classList.add('zoomable');
       big.addEventListener('click', () => openExtraFocus(x.sheet.id));
     }
@@ -8375,13 +8446,10 @@ function renderTemplates() {
       if (!walky) return dir8.set({ mirror2: v === '2' || undefined });
       dir8.set({ one: v === '1' || undefined, dir8: v === '8' || v === 'diagonals' || undefined, onlyDiagonals: v === 'diagonals' || undefined });
     });
-    // Whole: the whole sheet shown under the preview (a portrait or a damage picture already shows whole).
-    let whole = el('span');
-    if (base !== 'FG' && base !== 'TVD') {
-      whole = el('input', { type: 'checkbox', className: 'tpl-whole', checked: !!o.whole, title: 'Show the whole sheet under the preview, as it will be exported' });
-      whole.dataset.sheet = id;
-      whole.addEventListener('change', () => dir8.set({ whole: whole.checked || undefined }, false));
-    }
+    // Whole: the whole sheet shown under the preview, as exported (every sheet has the tick box).
+    const whole = el('input', { type: 'checkbox', className: 'tpl-whole', checked: !!o.whole, title: 'Show the whole sheet under the preview, as it will be exported' });
+    whole.dataset.sheet = id;
+    whole.addEventListener('change', () => dir8.set({ whole: whole.checked || undefined }, false));
     const numbers = ['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f])));
     // An asset: its cells come from its type and engine (greyed); made for / exported for an engine.
     if (asset) {
