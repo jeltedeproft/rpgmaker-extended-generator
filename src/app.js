@@ -2,6 +2,7 @@
 
 import { makeSetup, applySetup, isSetup } from './setup.js';
 import { SHEET_KEYS, SLOTS, DEFAULT_SETTINGS, PART_ORDER, SHEETS, SLOT_BY_ID, REQUIRED_PARTS, ALL_BODIES } from './format.js';
+import { ASSET_TYPES, ENGINES, assetGrid, convertAsset, loopEdges } from './assets.js';
 import { createLibrary, addPack, removePack, removeFile, restoreFile, variantLabel, variantsForPart, TEXT_FILE_RE, assignFile, buildPartName, parsePartPath, unassignFile, libraryFiles, addFilesToPack, maskPairs, fitMasks, fixWrongSheets, attachWaitingMasks, imageOfMask, restoreToAssign, assignCounterpart, isPairedMask, assignmentBodies, suggestedBody, newBodyName } from './parse.js';
 import { colourMean, matchAdjust, createCustomGradient, gradientsToImage, preferredCategories, recommendColours, adjustGradient, createAdjustedGradient, customGradientToJson, customGradientFromJson, createSourceAdjust, SOURCE_SAMPLE, uniqueGradients } from './gradients.js';
 import {
@@ -1119,7 +1120,7 @@ function iconThumbnail(key, variant, character = state.character) {
   return thumbCache.get(cacheKey);
 }
 
-function partThumbnail(key, variant, sheets = ['FG', 'TV', 'SV', 'TVD'], source = false, library = state.library) {
+function partThumbnail(key, variant, sheets = ['FG', 'TV', 'SV', 'TVD', 'PIC'], source = false, library = state.library) {
   // source: the picture as drawn in the file, no gradients (to compare files, not colours).
   // library: another view of the parts (see ownPicture).
   const alone = {
@@ -1158,7 +1159,7 @@ function partThumbnail(key, variant, sheets = ['FG', 'TV', 'SV', 'TVD'], source 
   return thumbCache.get(cacheKey);
 }
 
-const SHEET_NAMES = { FG: 'Portrait', TV: 'Walk', TVD: 'Damage', SV: 'Battler' };
+const SHEET_NAMES = { FG: 'Portrait', TV: 'Walk', TVD: 'Damage', SV: 'Battler', PIC: 'Asset' };
 
 /**
  * The "Per image" box: for each image (face, walk, damage, battler) the picture this part uses.
@@ -1631,11 +1632,12 @@ function unsplitSelected() {
 function renderOffsets() {
   const o = state.character.offsets?.[state.selectedPart] || {};
   const variant = state.library.variants.get(state.character.parts[itemOfKey(state.selectedPart)]);
-  const sheets = new Set(variant ? SHEET_KEYS.filter((s) => variantForSheet(variant, s, state.library)) : []);
+  const sheets = new Set(variant ? [...SHEET_KEYS, 'PIC'].filter((s) => variantForSheet(variant, s, state.library)) : []);
   const hasFace = sheets.has('FG');
-  const hasSprite = ['TV', 'TVD', 'SV'].some((s) => sheets.has(s));
-  for (const id of SHAPE_FIELDS.map((f) => `off-face-${f}`)) $(id).disabled = !hasFace;
-  for (const id of SHAPE_FIELDS.map((f) => `off-sprite-${f}`)) $(id).disabled = !hasSprite;
+  // Assets move like sprites (the sprites row).
+  const hasSprite = ['TV', 'TVD', 'SV', 'PIC'].some((s) => sheets.has(s));
+  for (const id of [...SHAPE_FIELDS, 'scaley'].map((f) => `off-face-${f}`)) $(id).disabled = !hasFace;
+  for (const id of [...SHAPE_FIELDS, 'scaley'].map((f) => `off-sprite-${f}`)) $(id).disabled = !hasSprite;
   $('offsets-note').textContent = !hasSprite
     ? 'This part only appears on the portrait, so it has no sprite position.'
     : !hasFace
@@ -1650,6 +1652,7 @@ function renderOffsets() {
   $('off-sprite-rot').value = o.sprite?.rot || 0;
   for (const p of ['face', 'sprite']) {
     $(`off-${p}-scale`).value = o[p]?.scale || 100;
+    $(`off-${p}-scaley`).value = o[p]?.scaleY || o[p]?.scale || 100;
     $(`off-${p}-flipx`).checked = !!o[p]?.flipX;
     $(`off-${p}-flipy`).checked = !!o[p]?.flipY;
   }
@@ -1676,7 +1679,7 @@ async function renderPiecePreview() {
   if (token !== piecePreviewToken) return;
   const alone = { ...state.character, only: key };
   const pictures = [];
-  for (const sheet of ['FG', 'TV', 'TVD', 'SV']) {
+  for (const sheet of ['FG', 'TV', 'TVD', 'SV', 'PIC']) {
     const { image, frame } = composeSheet(sheet, alone, state.library, gradientsById(), state.settings);
     if (!image || !image.data.some((v, i) => i % 4 === 3 && v)) continue;
     const f = frameOf(sheet, image, frame);
@@ -1700,10 +1703,16 @@ const SHAPE_FIELDS = ['x', 'y', 'rot', 'scale', 'flipx', 'flipy'];
 /** Reads one row of position fields (prefix "off-face", "off-sprite" or "image"). */
 function readShape(prefix, range = 64) {
   const num = (f, lo, hi, fallback) => Math.max(lo, Math.min(hi, Math.round(Number($(`${prefix}-${f}`).value) || fallback)));
-  return {
+  const shape = {
     x: num('x', -range, range, 0), y: num('y', -range, range, 0), rot: num('rot', -180, 180, 0),
     scale: num('scale', 10, 400, 100), flipX: $(`${prefix}-flipx`).checked, flipY: $(`${prefix}-flipy`).checked,
   };
+  // A part's height on its own (squashed or stretched): kept only when it differs from its size.
+  if (prefix.startsWith('off-')) {
+    const h = num('scaley', 10, 400, shape.scale);
+    if (h !== shape.scale) shape.scaleY = h;
+  }
+  return shape;
 }
 
 // ---------- chained pieces: two pieces of a split part that change together ----------
@@ -1967,10 +1976,13 @@ function updateCellOffset() {
   renderPreview();
 }
 
-function updateOffset() {
+function updateOffset(e) {
   const offsets = (state.character.offsets ||= {});
   const key = state.selectedPart;
   const before = offsets[key] || {};
+  // Size changed while the height still follows it: the height goes along.
+  const sized = /^off-(face|sprite)-scale$/.exec(e?.target?.id || '');
+  if (sized && !before[sized[1]]?.scaleY) $(`off-${sized[1]}-scaley`).value = $(`off-${sized[1]}-scale`).value;
   offsets[key] = { ...before, face: readShape('off-face'), sprite: readShape('off-sprite') };
   syncPartner(key);
   // Parts moved together get the same change.
@@ -2394,6 +2406,7 @@ async function renderPreview() {
           return image && other.fromWalk(image);
         }
         if (x.base === 'FG' && x.crop) return croppedPortrait(x.crop, x, byId).image;
+        if (x.base === 'PIC') return assetImage(x, composeSheet('PIC', assetCharacter(x), state.library, byId, { ...state.settings, templates: {} }).image);
         return composeSheet(x.base, state.character, state.library, byId, extraSettings(x)).image;
       })());
     } catch (err) {
@@ -3336,7 +3349,7 @@ async function renderSuggestions(entry, fill = false) {
   const fileName = entry.path.split('/').pop();
   // The file name, or else its folders' names ("Female Brows/Female Brow 10.png" is eyebrows).
   const named = partsInPath(entry.path, [...new Set([...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])]);
-  const profile = pixels && sheet !== 'icon' ? shapeProfile(pixels, sheet) : null;
+  const profile = pixels && sheet !== 'icon' && sheet !== 'PIC' ? shapeProfile(pixels, sheet) : null;
   let refs = [];
   if (profile) {
     const waiting = el('span', { className: 'muted', textContent: 'Comparing with the loaded parts…' });
@@ -6234,7 +6247,7 @@ $('lock-part').addEventListener('change', (e) => {
   renderSidebar();
 });
 
-for (const f of SHAPE_FIELDS) for (const p of ['face', 'sprite']) $(`off-${p}-${f}`).addEventListener('input', updateOffset);
+for (const f of [...SHAPE_FIELDS, 'scaley']) for (const p of ['face', 'sprite']) $(`off-${p}-${f}`).addEventListener('input', updateOffset);
 for (const id of ['cell-x', 'cell-y', 'cell-rot']) $(id).addEventListener('input', updateCellOffset);
 $('cell-sheet').addEventListener('change', () => {
   $('cell-group').value = 0;
@@ -7327,10 +7340,49 @@ const focusExtra = () => (focusExtraId ? (state.extraComposites || []).find((x) 
 function extraFrameOf(x) {
   const img = x?.image;
   if (!img) return null;
+  if (x.sheet.base === 'PIC') {
+    const g = assetGrid(x.sheet.asset?.type, x.sheet.asset?.to || x.sheet.asset?.from || 'MZ', img.width, img.height);
+    return { w: g.w, h: g.h, cols: g.cols, rows: g.rows };
+  }
   const kind = x.sheet.base === 'TV' && x.sheet.dir8 ? [3, x.sheet.onlyDiagonals ? 4 : 8] : { XP: [4, 4], RM2K: [3, 4] }[x.sheet.base] || [SHEETS[x.sheet.base]?.frame?.cols || 1, SHEETS[x.sheet.base]?.frame?.rows || 1];
   const cols = x.sheet.cols > 0 ? x.sheet.cols : kind[0];
   const rows = (walkLike(x.sheet.base) && x.sheet.one && !x.sheet.dir8 ? 1 : x.sheet.rows > 0 ? x.sheet.rows : kind[1]) * (!walkLike(x.sheet.base) && x.sheet.mirror2 ? 2 : 1);
   return { w: Math.floor(img.width / cols), h: Math.floor(img.height / rows), cols, rows };
+}
+
+/** The Asset parts worn (categories), in the order of the part list. */
+function wornAssetParts() {
+  const c = state.character;
+  const out = [];
+  for (const [key, id] of Object.entries(c?.parts || {})) {
+    const v = state.library.variants.get(id);
+    if (v && v.layers.some((l) => l.sheet === 'PIC') && !out.includes(partOfKey(key))) out.push(partOfKey(key));
+  }
+  return out;
+}
+
+/** The character as an asset sheet draws it: only the Asset parts it is made of (all when not set). */
+function assetCharacter(x) {
+  const chosen = x.asset?.parts;
+  if (!chosen) return state.character;
+  const parts = Object.fromEntries(Object.entries(state.character.parts).filter(([key, id]) => {
+    const v = state.library.variants.get(id);
+    return !v?.layers.some((l) => l.sheet === 'PIC') || chosen.includes(partOfKey(key));
+  }));
+  return { ...state.character, parts };
+}
+
+/**
+ * An asset sheet as exported: its parts as drawn (made in x.asset.from, MV/MZ unless said), made
+ * for the engine picked (x.asset.to: other cell sizes and grid), a parallax made to loop.
+ */
+function assetImage(x, image) {
+  if (!image) return image;
+  const a = x.asset || {};
+  let out = image;
+  if (a.to && a.to !== (a.from || 'MZ')) out = convertAsset(out, a.type, a.from || 'MZ', a.to) || out;
+  if (a.type === 'parallax' && a.loop) out = loopEdges(out, a.loop);
+  return out;
 }
 
 /** Sheets drawn in 4 directions, a row each (the walk, XP, RPG Maker 2000): they can be 1. */
@@ -7912,6 +7964,33 @@ function tidyExtraSheets() {
 }
 const newSheetKey = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
+/**
+ * An asset sheet's engines: the one its parts are made for and the one to export for (converted:
+ * other cell sizes and grid). A parallax: its edges made to loop instead.
+ */
+function assetEngines(asset) {
+  const a = asset.get();
+  const type = ASSET_TYPES[a.type];
+  const engines = Object.keys(type?.engines || {});
+  const any = engines.every((e) => type.engines[e].any);
+  if (any) {
+    if (a.type !== 'parallax') return el('span', { className: 'muted small', textContent: 'Any size', title: type?.note || '' });
+    const loop = el('input', { type: 'checkbox', checked: !!a.loop });
+    loop.addEventListener('change', () => asset.set({ loop: loop.checked ? 16 : undefined }));
+    return el('label', { className: 'lock', title: 'Blend 16 pixels at each edge with the opposite edge, so the picture loops without a seam' }, [loop, ' Loop the edges']);
+  }
+  const pick = (value, title, set) => {
+    const s = el('select', { title }, engines.map((e) => el('option', { value: e, textContent: ENGINES[e], selected: e === value })));
+    s.addEventListener('change', () => set(s.value));
+    return s;
+  };
+  return el('div', { className: 'tpl-engines' }, [
+    pick(a.from || 'MZ', 'Made for: the engine your Asset parts are drawn for (their cell size)', (v) => asset.set({ from: v })),
+    el('span', { className: 'muted', textContent: '→' }),
+    pick(a.to || 'MZ', 'Export for: the engine to make it for. Another engine: every cell resized to its size and laid out in its grid', (v) => asset.set({ to: v })),
+  ]);
+}
+
 /** "Sheet 3": the first number no added sheet is called yet. */
 function newSheetName() {
   const names = new Set(extraSheets().map((x) => x.name));
@@ -8031,6 +8110,95 @@ function showSheetOptions() {
   }
 }
 
+/**
+ * How an asset looks in the game, beside the picture: a window drawn with a window skin, a
+ * parallax tiled 2 x 2 (the seams show where it doesn't loop), a battleback with what front view
+ * and side view battles show of it.
+ */
+function assetPreviews(x) {
+  const type = x.sheet.asset?.type;
+  const img = toCanvas(x.image);
+  const box = (c, title) => { c.title = title; c.className = 'asset-preview'; return c; };
+  if (type === 'window') return [box(windowPreview(img, x.image.width / 192), 'A message window drawn with this window skin: background, pattern, frame, cursor and text colour 0')];
+  if (type === 'parallax') {
+    const s = Math.min(1, 320 / (x.image.width * 2));
+    const c = el('canvas', { width: Math.round(x.image.width * 2 * s), height: Math.round(x.image.height * 2 * s) });
+    const ctx = c.getContext('2d');
+    for (let i = 0; i < 4; i++) ctx.drawImage(img, (i % 2) * x.image.width * s, Math.floor(i / 2) * x.image.height * s, x.image.width * s, x.image.height * s);
+    return [box(c, 'Tiled 2 x 2, as it loops in the game: a seam across the middle means its edges do not join up (Sheet templates: Loop the edges)')];
+  }
+  if (type === 'battleback') {
+    const s = 320 / x.image.width;
+    const c = el('canvas', { width: 320, height: Math.round(x.image.height * s) });
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    // The screen (816 x 624) centred across: front view shows the bottom, side view the top.
+    const sw = Math.min(x.image.width, 816) * s;
+    const sh = Math.min(x.image.height, 624) * s;
+    const sx = (c.width - sw) / 2;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#ffd640';
+    ctx.strokeRect(sx, c.height - sh, sw, sh);
+    ctx.strokeStyle = '#40c8ff';
+    ctx.strokeRect(sx + 3, 1, sw - 6, sh);
+    return [box(c, 'Yellow: what a front view battle shows (the top is cut off). Blue: a side view battle (the bottom is cut off)')];
+  }
+  return [];
+}
+
+/** Which worn Asset parts an asset sheet is made of: a tick box each (all ticked to start with). */
+function assetMadeOf(x) {
+  const worn = wornAssetParts();
+  const sheet = extraSheets().find((s) => s.id === x.sheet.id) || x.sheet;
+  const boxes = worn.map((part) => {
+    const on = !sheet.asset?.parts || sheet.asset.parts.includes(part);
+    const tick = el('input', { type: 'checkbox', checked: on });
+    tick.addEventListener('change', () => {
+      const now = sheet.asset.parts || [...worn];
+      sheet.asset.parts = tick.checked ? [...new Set([...now, part])] : now.filter((p) => p !== part);
+      sheetsChanged();
+    });
+    return el('label', { className: 'lock' }, [tick, ` ${part}`]);
+  });
+  return el('div', { className: 'asset-made-of', title: 'The Asset parts this sheet is drawn from (each asset sheet its own: the icon from the Sword and the Gem, the window skin from the Window)' },
+    [el('span', { className: 'muted small', textContent: worn.length ? 'Made of:' : 'Made of: no Asset parts worn yet' }), ...boxes]);
+}
+
+/** A small message window drawn with a window skin (MV/MZ layout; VX Ace's is the same at 2/3). */
+function windowPreview(skin, k) {
+  const W = 300;
+  const H = 108;
+  const c = el('canvas', { width: W, height: H });
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const u = (v) => v * k;
+  // Background stretched, the pattern tiled over it, both a little see-through.
+  ctx.globalAlpha = 0.85;
+  ctx.drawImage(skin, 0, 0, u(96), u(96), 4, 4, W - 8, H - 8);
+  for (let y = 4; y < H - 4; y += u(96)) for (let x = 4; x < W - 4; x += u(96)) ctx.drawImage(skin, 0, u(96), u(96), u(96), x, y, Math.min(u(96), W - 4 - x), Math.min(u(96), H - 4 - y));
+  ctx.globalAlpha = 1;
+  // The frame: corners as they are, edges stretched.
+  const m = u(24);
+  const fx = u(96);
+  const parts = [
+    [fx, 0, m, m, 0, 0, m, m], [fx + u(96) - m, 0, m, m, W - m, 0, m, m], [fx, u(96) - m, m, m, 0, H - m, m, m], [fx + u(96) - m, u(96) - m, m, m, W - m, H - m, m, m],
+    [fx + m, 0, u(96) - 2 * m, m, m, 0, W - 2 * m, m], [fx + m, u(96) - m, u(96) - 2 * m, m, m, H - m, W - 2 * m, m],
+    [fx, m, m, u(96) - 2 * m, 0, m, m, H - 2 * m], [fx + u(96) - m, m, m, u(96) - 2 * m, W - m, m, m, H - 2 * m],
+  ];
+  for (const [sx, sy, sw, sh, dx, dy, dw, dh] of parts) ctx.drawImage(skin, sx, sy, sw, sh, dx, dy, dw, dh);
+  // The cursor over the first line, and the text in text colour 0.
+  ctx.globalAlpha = 0.7;
+  ctx.drawImage(skin, u(96), u(96), u(48), u(48), 16, 18, W - 32, 26);
+  ctx.globalAlpha = 1;
+  const p = skin.getContext('2d').getImageData(Math.floor(u(96) + u(6)), Math.floor(u(144) + u(6)), 1, 1).data;
+  ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`;
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Welcome, traveller!', 22, 37);
+  ctx.fillText('The window, as drawn in the game.', 22, 70);
+  return c;
+}
+
 /** A sheet just added in Sheet templates: its preview is scrolled into view once drawn. */
 let newSheetId = null;
 
@@ -8045,10 +8213,13 @@ function renderExtraPreviews() {
       big.classList.add('zoomable');
       big.addEventListener('click', () => openExtraFocus(x.sheet.id));
     }
+    const asset = x.sheet.base === 'PIC' ? ASSET_TYPES[x.sheet.asset?.type] : null;
     const figure = el('figure', { className: 'wide' }, [
       x.image ? big
-        : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
-      el('figcaption', { textContent: x.sheet.name || 'Sheet', title: x.image ? `${x.image.width} x ${x.image.height}, ${from}` : from }),
+        : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : asset ? 'Nothing to draw yet: wear an Asset part (pictures assigned as Asset: Files → assign, Sheet: Asset).' : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
+      ...(asset && x.image ? assetPreviews(x) : []),
+      ...(asset ? [assetMadeOf(x)] : []),
+      el('figcaption', { textContent: x.sheet.name || 'Sheet', title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from }),
     ]);
     if (x.sheet.id === newSheetId) {
       newSheetId = null;
@@ -8162,12 +8333,15 @@ function renderTemplates() {
       ...SHEET_KEYS.map((s) => el('option', { value: s, textContent: `${SHEET_NAMES[s]} parts`, selected: s === value })),
       // RPG Maker XP and 2000/2003: added with Add a sheet (suggested when your files are in them).
       ...(xp && WALK_LAYOUTS[value] && value !== 'DIR8' ? [el('option', { value, textContent: WALK_LAYOUTS[value].label, selected: true })] : []),
+      ...(value === 'PIC' ? [el('option', { value, textContent: 'Asset parts', selected: true })] : []),
     ]);
+    // An asset sheet stays made of Asset parts.
+    select.disabled = value === 'PIC';
     select.addEventListener('change', () => onChange(select.value));
     return select;
   };
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
-  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null, id = '' }) => {
+  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null, id = '', asset = null }) => {
     const label = name || placeholder || 'Sheet';
     const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export' });
     tick.addEventListener('change', () => onToggle(tick.checked));
@@ -8208,9 +8382,13 @@ function renderTemplates() {
       whole.dataset.sheet = id;
       whole.addEventListener('change', () => dir8.set({ whole: whole.checked || undefined }, false));
     }
-    return [tick, nameBox, partsSelect(base, onBase, xp),
-      ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f]))),
-      directions, whole, el('div', { className: 'tpl-actions' }, actions)];
+    const numbers = ['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f])));
+    // An asset: its cells come from its type and engine (greyed); made for / exported for an engine.
+    if (asset) {
+      for (const n of numbers) { n.disabled = true; n.value = ''; n.title = `Set by the asset type and engine: ${ASSET_TYPES[asset.get().type]?.note || ''}`; }
+      return [tick, nameBox, partsSelect(base, onBase, xp), ...numbers, assetEngines(asset), whole, el('div', { className: 'tpl-actions' }, actions)];
+    }
+    return [tick, nameBox, partsSelect(base, onBase, xp), ...numbers, directions, whole, el('div', { className: 'tpl-actions' }, actions)];
   };
   // The explanations are the headers' tooltips.
   const head = [
@@ -8253,6 +8431,7 @@ function renderTemplates() {
     });
   });
   const extras = extraSheets().flatMap((x) => row({ xp: true, id: x.id,
+    asset: x.base === 'PIC' ? { get: () => (x.asset ||= { type: 'picture', from: 'MZ', to: 'MZ' }), set: (v) => { Object.assign(x.asset, v); sheetsChanged(); renderTemplates(); } } : null,
     auto: () => autoOf((() => { const e = (state.extraComposites || []).find((c) => c.sheet.id === x.id); return e?.image ? extraFrameOf(e) : null; })()),
     on: !x.off,
     onToggle: (on) => { x.off = !on || undefined; sheetsChanged(); },
@@ -9021,15 +9200,24 @@ $('restore-sheets').addEventListener('click', () => {
   sheetsChanged();
   renderTemplates();
 });
-function addSheet(base = 'TV') {
+function addSheet(base = 'TV', assetType = null) {
   tidyExtraSheets();
   const list = (state.settings.extraSheets ||= []);
   const id = newSheetKey();
-  list.push({ id, base, name: base === 'TV' ? newSheetName() : WALK_LAYOUTS[base].label });
+  const name = assetType ? ASSET_TYPES[assetType].label.replace(/ \(.*\)$/, '') : base === 'TV' ? newSheetName() : WALK_LAYOUTS[base].label;
+  list.push({ id, base, name, ...(assetType ? { asset: { type: assetType, from: 'MZ', to: 'MZ' } } : {}) });
   newSheetId = id;
   sheetsChanged();
   renderTemplates();
 }
+// Assets: one menu item per type (its grid in MV/MZ as the tooltip).
+$('add-asset-items').replaceChildren(...Object.entries(ASSET_TYPES).map(([type, t]) => {
+  const g = t.engines.MZ;
+  const size = g.any ? 'any size' : g.w ? `${g.w} x ${g.h}` : `${g.cw} x ${g.ch} cells, ${g.cols} across${g.rows ? `, ${g.rows} down` : ''}`;
+  const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note} (MV/MZ: ${size}). Made of the pictures you assign as Asset parts` });
+  b.addEventListener('click', () => addSheet('PIC', type));
+  return b;
+}));
 for (const b of $('add-sheet-menu').querySelectorAll('[data-base]')) b.addEventListener('click', () => addSheet(b.dataset.base));
 
 /** RPG Maker XP or 2000/2003 parts among the files you opened: those layouts (xp, rm2k). */

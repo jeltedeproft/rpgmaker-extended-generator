@@ -705,3 +705,6 @@ html { scrollbar-gutter: stable; }
 .editor-head { min-height: 26px; }
 #depth-diag button { min-width: 84px; }
 #depth-point-note { min-width: 110px; }
+.tpl-engines { display: flex; gap: 4px; align-items: center; } .tpl-engines select { min-width: 0; flex: 1; }
+.asset-preview { display: block; margin-top: 6px; max-width: 100%; image-rendering: pixelated; }
+.asset-made-of { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; }

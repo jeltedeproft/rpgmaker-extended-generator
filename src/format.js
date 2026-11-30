@@ -9,8 +9,13 @@ export const SHEETS = {
   TV: { key: 'TV', label: 'Walk', folder: 'TV', frame: { w: 48, h: 48, cols: 3, rows: 4 } },
   TVD: { key: 'TVD', label: 'Damage', folder: 'TVD', frame: { w: 48, h: 48, cols: 3, rows: 1 } },
   SV: { key: 'SV', label: 'Battler', folder: 'SV', frame: { w: 64, h: 64, cols: 9, rows: 6 } },
+  // Any other RPG Maker picture (icons, faces, tiles, window skins, backgrounds: see assets.js),
+  // built from pictures assigned as Asset parts. Drawn only on the asset sheets you add.
+  PIC: { key: 'PIC', label: 'Asset', folder: 'Asset', frame: null },
 };
 export const SHEET_KEYS = ['FG', 'TV', 'TVD', 'SV'];
+/** Every kind of picture a part can have: the character's sheets, and assets. */
+export const PART_SHEETS = [...SHEET_KEYS, 'PIC'];
 
 /** Default part sizes, used only when a sheet has no layers loaded. */
 export const DEFAULT_SIZE = {
@@ -18,6 +23,7 @@ export const DEFAULT_SIZE = {
   TV: { w: 144, h: 192 },
   TVD: { w: 144, h: 48 },
   SV: { w: 576, h: 384 },
+  PIC: { w: 48, h: 48 },
 };
 
 /**

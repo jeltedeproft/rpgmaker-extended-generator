@@ -109,13 +109,13 @@ export function itemOnSheet(character, key, variant, sheet, library) {
  */
 export function partOffset(character, key, sheet) {
   const o = character.offsets?.[key]?.[sheet === 'FG' ? 'face' : 'sprite'];
-  const own = { x: o?.x || 0, y: o?.y || 0, rot: o?.rot || 0, scale: o?.scale || 100, flipX: !!o?.flipX, flipY: !!o?.flipY };
+  const own = { x: o?.x || 0, y: o?.y || 0, rot: o?.rot || 0, scale: o?.scale || 100, scaleY: o?.scaleY || o?.scale || 100, flipX: !!o?.flipX, flipY: !!o?.flipY };
   if (itemOfKey(key) === key) return own;
   // A piece moves with its item, plus its own offset.
   const item = partOffset(character, itemOfKey(key), sheet);
   return {
     x: item.x + own.x, y: item.y + own.y, rot: item.rot + own.rot,
-    scale: Math.round((item.scale * own.scale) / 100), flipX: item.flipX !== own.flipX, flipY: item.flipY !== own.flipY,
+    scale: Math.round((item.scale * own.scale) / 100), scaleY: Math.round((item.scaleY * own.scaleY) / 100), flipX: item.flipX !== own.flipX, flipY: item.flipY !== own.flipY,
   };
 }
 
@@ -464,7 +464,7 @@ export function piecesPerSheet(character, library, key, gap, settings = null) {
   const variant = library.variants.get(character.parts[key]);
   const result = {};
   if (!variant) return result;
-  for (const sheet of ['FG', 'TV', 'SV', 'TVD']) {
+  for (const sheet of ['FG', 'TV', 'SV', 'TVD', 'PIC']) {
     const source = itemOnSheet(character, key, variant, sheet, library);
     const own = source ? sheetLayers(source, sheet, library).filter((l) => l.base?.pixels) : [];
     if (!own.length) continue;
@@ -484,7 +484,7 @@ export function pieceDetail(character, library, key, gap, settings = null) {
   const variant = library.variants.get(character.parts[key]);
   const result = {};
   if (!variant) return result;
-  for (const sheet of ['FG', 'TV', 'TVD', 'SV']) {
+  for (const sheet of ['FG', 'TV', 'TVD', 'SV', 'PIC']) {
     const source = itemOnSheet(character, key, variant, sheet, library);
     const own = source ? sheetLayers(source, sheet, library).filter((l) => l.base?.pixels) : [];
     if (!own.length) continue;

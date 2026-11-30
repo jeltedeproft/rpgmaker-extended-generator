@@ -152,16 +152,16 @@
           <label>x <input type="number" id="off-face-x" step="1" value="0"></label>
           <label>y <input type="number" id="off-face-y" step="1" value="0"></label>
           <label>turn <input type="number" id="off-face-rot" step="5" value="0" title="Degrees, clockwise"></label>
-          <span></span>
           <label>size <input type="number" id="off-face-scale" min="10" max="400" step="5" value="100" title="Percent of the original size"> %</label>
+          <label title="Squash or stretch: the height on its own, in percent (follows size until you change it)">height <input type="number" id="off-face-scaley" min="10" max="400" step="5" value="100"> %</label>
           <label title="Mirror left to right"><input type="checkbox" id="off-face-flipx"> mirror</label>
           <label title="Upside down"><input type="checkbox" id="off-face-flipy"> flip</label>
           <span>Sprites</span>
           <label>x <input type="number" id="off-sprite-x" step="1" value="0"></label>
           <label>y <input type="number" id="off-sprite-y" step="1" value="0"></label>
           <label>turn <input type="number" id="off-sprite-rot" step="5" value="0" title="Degrees, clockwise"></label>
-          <span></span>
           <label>size <input type="number" id="off-sprite-scale" min="10" max="400" step="5" value="100" title="Percent of the original size"> %</label>
+          <label title="Squash or stretch: the height on its own, in percent (follows size until you change it)">height <input type="number" id="off-sprite-scaley" min="10" max="400" step="5" value="100"> %</label>
           <label title="Mirror left to right"><input type="checkbox" id="off-sprite-flipx"> mirror</label>
           <label title="Upside down"><input type="checkbox" id="off-sprite-flipy"> flip</label>
         </div>
@@ -256,6 +256,7 @@
             <option value="TV">Walk</option>
             <option value="TVD">Damage</option>
             <option value="SV">Battler</option>
+            <option value="PIC">Asset</option>
           </select>
         </div>
         <p id="layer-note" class="muted small">One row per part, the top one drawn on top: drag it up or down. A part with several layers folds them under ▸ (Eyes 1, Eyes 2…). Tick parts to move them together with the selected one, 👁 hides a part, a name picks it.</p>
@@ -674,6 +675,7 @@
           <option value="DIR8">Walk, 8 directions (3 × 8 frames: the walk rows, then the diagonals)</option>
           <option value="TVD">Damage (TVD)</option>
           <option value="SV">Battler (SV)</option>
+          <option value="PIC">Asset: icons, faces, tiles, window skins, backgrounds, enemies… any picture</option>
           <option value="icon">Variation icon</option>
         </select>
       </label>
@@ -760,6 +762,8 @@
           <button type="button" class="small-button menu-button" id="add-sheet-menu-button" aria-haspopup="menu" aria-expanded="false" title="Another sheet with a frame size and grid of its own (exported as name_sheet.png)">+ Add a sheet ▾</button>
           <div class="menu-list" role="menu" hidden>
             <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="A sheet of your own: pick what it is made of, its size, grid and directions">New sheet</button>
+            <div class="menu-group" title="Other RPG Maker pictures, made of pictures you assign as Asset parts (Files → assign, Sheet: Asset)">Assets</div>
+            <div id="add-asset-items"></div>
           </div>
         </div>
       </div>

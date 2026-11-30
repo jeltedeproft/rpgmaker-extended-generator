@@ -5,7 +5,7 @@ import { SHEETS, SLOT_BY_M, PART_ORDER, DEFAULT_SIZE, ALL_BODIES } from './forma
 import { parseVxAcePath } from './vxace.js';
 import { partsInWords, partNameWords, maskFit } from './suggest.js';
 
-const PART_FILE_RE = /^(FG|TVD|TV|SV|icon)_([A-Za-z]+?)(\d*)_p([A-Za-z0-9-]+)((?:_[A-Za-z]+\d*)*)\.png$/i;
+const PART_FILE_RE = /^(FG|TVD|TV|SV|PIC|icon)_([A-Za-z]+?)(\d*)_p([A-Za-z0-9-]+)((?:_[A-Za-z]+\d*)*)\.png$/i;
 /** "TV_Body_p01 (2).png": the copy suffix Windows adds, and RPG Maker's DLC readme tells you to rename to. */
 const COPY_SUFFIX_RE = /\s*\((\d+)\)(?=\.png$)/i;
 const CANONICAL_PART = new Map(PART_ORDER.map((p) => [p.toLowerCase(), p]));
@@ -126,7 +126,7 @@ export function parsePartPath(path) {
   return result;
 }
 
-const LENIENT_RE = /^(FG|TVD|TV|SV|icon)[_ -](.+)\.png$/i;
+const LENIENT_RE = /^(FG|TVD|TV|SV|PIC|icon)[_ -](.+)\.png$/i;
 const MASK_SUFFIX_RE = /((?:_(?:c\d*|m\d+))*)$/i;
 const KNOWN_PARTS_LONGEST_FIRST = [...PART_ORDER].sort((a, b) => b.length - a.length);
 /** Other words packs use for a part, found anywhere in a name ("TV_FurClothes01" is clothing). */
@@ -846,5 +846,7 @@ export function variantsForPart(library, part, bodyType, keepId = null) {
   for (const [name, body] of library.bodyTypes) {
     if (name !== bodyType) others.push(...[...(body.parts.get(part)?.values() || [])].filter(shown));
   }
-  return { own, others };
+  // Assets (icons, tiles...) fit any body: their own, whatever body type is picked.
+  const asset = (v) => v.layers.length && v.layers.every((l) => l.sheet === 'PIC');
+  return { own: [...own, ...others.filter(asset)], others: others.filter((v) => !asset(v)) };
 }

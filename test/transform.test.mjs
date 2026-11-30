@@ -80,7 +80,10 @@ test('mirroring a walk part flips each frame and swaps the left and right rows',
 test('a piece adds its item\'s position: sizes multiply, mirrors cancel out', () => {
   const character = { offsets: { Eyes: { face: { x: 1, scale: 200, flipX: true } }, 'Eyes #1': { face: { x: 2, scale: 50, flipX: true, rot: 10 } } } };
   const o = partOffset(character, 'Eyes #1', 'FG');
-  assert.deepEqual(o, { x: 3, y: 0, rot: 10, scale: 100, flipX: false, flipY: false });
+  assert.deepEqual(o, { x: 3, y: 0, rot: 10, scale: 100, scaleY: 100, flipX: false, flipY: false });
+  // Squashed: the height on its own multiplies too.
+  character.offsets.Eyes.face.scaleY = 100;
+  assert.equal(partOffset(character, 'Eyes #1', 'FG').scaleY, 50);
 });
 
 test('whole-image transforms move and mirror every frame', () => {

@@ -6,7 +6,7 @@ import { selectable } from './parse.js';
 import { PART_ORDER, REQUIRED_PARTS, SLOTS, SLOT_BY_RGB, ALL_BODIES } from './format.js';
 import { preferredCategory, preferredCategories, customGradientToJson, customGradientFromJson, uniqueGradients } from './gradients.js';
 import { partOfKey, pieceKeys, selectedItems, variantForSheet } from './compose.js';
-import { SHEET_KEYS } from './format.js';
+import { SHEET_KEYS, PART_SHEETS } from './format.js';
 
 // v1: variant ids were "pack/pNN" (one body type per character).
 // v2: variant ids are "pack/bodyType/part/pNN" and characters may carry offsets.
@@ -238,7 +238,7 @@ export function creditsFor(character, library) {
     return byPack.get(pack);
   };
   for (const { key, variant } of selectedItems(character, library)) {
-    for (const sheet of SHEET_KEYS) {
+    for (const sheet of PART_SHEETS) {
       const source = variantForSheet(variant, sheet, library);
       if (source) entry(source.pack).parts.add(`${key} ${source.pid}`);
     }

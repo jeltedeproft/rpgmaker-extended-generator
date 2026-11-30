@@ -247,3 +247,30 @@ test('view: contrast ratios, readable colours, high contrast pairs', async () =>
   assert.ok(contrast(readableOn([107, 79, 216], [0, 0, 0], 7), [0, 0, 0]) >= 7);
   assert.deepEqual(contrastColours({ contrast: 'yellowBlack' }, true, [0, 0, 0]), [[255, 255, 0], [0, 0, 0]]);
 });
+
+test('assets: grids per engine, converting an icon set and a face set, loop edges', async () => {
+  const { assetGrid, convertAsset, loopEdges, resizePixels } = await import('../src/assets.js');
+  const { createImage } = await import('../src/recolor.js');
+  assert.deepEqual(assetGrid('iconset', 'MZ', 512, 64), { w: 32, h: 32, cols: 16, rows: 2 });
+  const icons = createImage(512, 64);
+  icons.data.fill(255);
+  const vx = convertAsset(icons, 'iconset', 'MZ', 'VXA');
+  assert.equal(vx.width, 384);
+  assert.equal(vx.height, 48);
+  // 8 MV faces (4 x 2) become the first 2 rows of a 2000 FaceSet (4 x 4 of 48 px).
+  const faces = createImage(576, 288);
+  faces.data.fill(255);
+  const rm = convertAsset(faces, 'faces', 'MZ', 'RM2K');
+  assert.equal(rm.width, 192);
+  assert.equal(rm.height, 192);
+  assert.equal(rm.data[(100 * 192 + 10) * 4 + 3], 0);
+  assert.equal(rm.data[(10 * 192 + 10) * 4 + 3], 255);
+  // Nearest growth keeps pixels square; shrinking averages.
+  const two = resizePixels(icons, 1024, 128);
+  assert.equal(two.width, 1024);
+  // Looping: the left and right edge columns end up alike.
+  const strip = createImage(64, 8);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 64; x++) strip.data.set([x < 32 ? 0 : 255, 0, 0, 255], (y * 64 + x) * 4);
+  const looped = loopEdges(strip, 8);
+  assert.ok(Math.abs(looped.data[0] - looped.data[63 * 4]) < 40);
+});

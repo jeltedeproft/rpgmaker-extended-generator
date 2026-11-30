@@ -1576,6 +1576,19 @@ try {
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
     await sleep(500);
     check('Add a sheet: no XP or 2000/2003 in the menu (offered when your files are in them)', await evaluate(`!document.querySelector('#add-sheet-menu [data-base="XP"]') && !document.querySelector('#add-sheet-menu [data-base="RM2K"]')`));
+    // Asset types: an IconSet sheet added from the menu gets a Made for -> Export for choice.
+    const assetSheet = await evaluate(`(() => {
+      document.getElementById('open-templates').click();
+      const n = document.querySelectorAll('#add-asset-items button').length;
+      [...document.querySelectorAll('#add-asset-items button')].find((b) => b.textContent.startsWith('IconSet')).click();
+      const engines = document.querySelectorAll('.tpl-engines select').length;
+      const fig = [...document.querySelectorAll('#extra-previews figure')].some((f) => f.textContent.includes('IconSet'));
+      const rm = [...document.querySelectorAll('#template-grid button')].filter((b) => b.textContent === 'Remove').pop();
+      rm?.click();
+      document.getElementById('templates-dialog').close();
+      return n >= 10 && engines === 2 && fig;
+    })()`);
+    check('Add a sheet: asset types (IconSet...) with a Made for / Export for engine', assetSheet);
     await evaluate(`(() => { document.getElementById('restore-sheets').click(); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1200);
   }
