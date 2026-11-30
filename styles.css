@@ -380,7 +380,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .templates-dialog .assign-form { width: auto; }
 .template-grid input.tpl-num { width: 100%; min-width: 0; }
 .template-grid select { width: 100%; min-width: 0; }
-.template-grid { display: grid; grid-template-columns: 22px minmax(80px, 1fr) minmax(110px, 150px) repeat(4, minmax(56px, 64px)) minmax(200px, 215px) auto; gap: 6px 6px; align-items: center; font-size: 12px; }
+.template-grid { display: grid; grid-template-columns: 22px minmax(80px, 1fr) minmax(110px, 150px) repeat(4, minmax(56px, 64px)) minmax(200px, 215px) 44px auto; gap: 6px 6px; align-items: center; font-size: 12px; }
 .template-grid .tpl-head { color: var(--muted); font-size: 11px; }
 .template-grid input[type="checkbox"] { margin: 0; justify-self: center; }
 .template-grid .tpl-name { width: 100%; min-width: 0; }
@@ -537,8 +537,10 @@ button.gallery-name { border: 0; background: transparent; padding: 0; text-align
 .preview-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .preview-controls .small-button { margin-top: 0; }
 .small-button.active { background: var(--hover); font-weight: 600; }
-.sheet-box { margin-top: 8px; overflow: auto; max-height: 420px; }
-#sheet-canvas { image-rendering: pixelated; max-width: 100%; background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
+.sheet-views figure { margin: 10px 0 0; }
+.sheet-views figcaption { margin-bottom: 4px; }
+.sheet-box { overflow: auto; max-height: 420px; }
+.sheet-views canvas { image-rendering: pixelated; max-width: 100%; background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
 .cell-box { margin-top: 10px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .cell-box select { padding: 2px 6px; font-size: 12px; }
 .files-dialog { width: min(980px, 96vw); max-height: 92vh; }
@@ -663,3 +665,4 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .part-list button.depth-2 { padding-left: 24px; }
 .part-list button.depth-3 { padding-left: 40px; }
 .part-list button.piece-group.depth-2 { padding-left: 20px; }
+#depth-regions-mirror { min-width: 150px; }

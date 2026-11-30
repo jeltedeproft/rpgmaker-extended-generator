@@ -223,3 +223,20 @@ test('paint: swap the sides, and mirror onto the opposite picture (stretched to 
   const out = mirrorLabels(labels, 6, 1, { x: 0, y: 0, w: 2, h: 1 }, { x: 2, y: 0, w: 4, h: 1 });
   assert.deepEqual([...out], [0, 0, REGION.head, REGION.head, REGION.right, REGION.right]);
 });
+
+test('mirror: a frame flipped across scores high, another picture with the same outline low', async () => {
+  const { mirrorScore } = await import('../src/dir8.js');
+  const { createImage } = await import('../src/recolor.js');
+  const paint = (img, x, y, rgb) => { const i = (y * img.width + x) * 4; img.data.set([...rgb, 255], i); };
+  const a = createImage(6, 2);
+  const b = createImage(6, 2);
+  const c = createImage(6, 2);
+  // a: red then blue across; b: the same flipped; c: the same outline, other colours.
+  for (let y = 0; y < 2; y++) {
+    paint(a, 1, y, [255, 0, 0]); paint(a, 2, y, [0, 0, 255]);
+    paint(b, 3, y, [0, 0, 255]); paint(b, 4, y, [255, 0, 0]);
+    paint(c, 1, y, [0, 255, 0]); paint(c, 2, y, [0, 255, 0]);
+  }
+  assert.equal(mirrorScore(a, b), 1);
+  assert.equal(mirrorScore(a, c), 0);
+});

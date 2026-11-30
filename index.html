@@ -310,16 +310,8 @@
         <label class="lock" title="Parts turned by an angle or made bigger are drawn from a smoothed 4x picture (Scale2x, like RotSprite) instead of blowing up square pixels.">
           <input type="checkbox" id="smooth-pixels"> Pixel-art smoothing for turned and enlarged parts</label>
       </div>
-      <details id="sheet-view" class="settings">
-        <summary>Whole sheet</summary>
-        <select id="sheet-view-select">
-          <option value="TV">Walk</option>
-          <option value="SV">Battler</option>
-          <option value="TVD">Damage</option>
-          <option value="FG">Portrait</option>
-        </select>
-        <div class="sheet-box"><canvas id="sheet-canvas" width="0" height="0"></canvas></div>
-      </details>
+      <!-- The whole sheets ticked under Whole in Sheet templates, as they will be exported. -->
+      <div id="sheet-views" class="sheet-views"></div>
     </section>
   </main>
 
@@ -761,8 +753,6 @@
           <button type="button" class="small-button menu-button" id="add-sheet-menu-button" aria-haspopup="menu" aria-expanded="false" title="Another sheet with a frame size and grid of its own (exported as name_sheet.png)">+ Add a sheet ▾</button>
           <div class="menu-list" role="menu" hidden>
             <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="A sheet of your own: pick what it is made of, its size, grid and directions">New sheet</button>
-            <button type="button" class="menu-item" data-base="XP" title="The walk sheet as RPG Maker XP's 4 x 4 frames">Walk, RPG Maker XP</button>
-            <button type="button" class="menu-item" data-base="RM2K" title="The walk sheet in RPG Maker 2000/2003's row order (up, right, down, left)">Walk, RPG Maker 2000/2003</button>
           </div>
         </div>
       </div>
@@ -801,7 +791,7 @@
         <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Every picture has its own: drag the dashed line on the picture, or type where it is in % of the frame's height. Painted regions win over it"><input type="checkbox" id="depth-neck-on"> Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
         <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels; the painted far arm and leg, else everything on the far side below the neck. 0: off">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
         <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
-        <label class="lock" title="Show the depth (red near, blue far) and the painted parts over the picture. While painting the paint always shows"><input type="checkbox" id="depth-show" checked> Show depth</label>
+        <label class="lock" title="Show the depth (red near, blue far) and the painted parts over the picture; untick to see the picture alone"><input type="checkbox" id="depth-show" checked> Show depth</label>
       </div>
       <div class="depth-tools depth-scope">
         <span class="muted small" id="depth-scope-note"></span>

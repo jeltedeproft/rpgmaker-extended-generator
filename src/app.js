@@ -11,7 +11,7 @@ import {
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
-import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels } from './dir8.js';
+import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -5601,23 +5601,19 @@ function animate() {
 }
 setInterval(animate, 180);
 
-/** The whole composed sheet, as it will be exported. */
+/** The whole sheets ticked under Whole in Sheet templates, as they will be exported, under the preview. */
 function renderSheetView() {
-  const box = $('sheet-view');
-  if (!box.open) return;
-  const c = state.composites[$('sheet-view-select').value];
-  const canvas = $('sheet-canvas');
-  if (!c) {
-    canvas.width = canvas.height = 0;
-    return;
-  }
-  canvas.width = c.image.width;
-  canvas.height = c.image.height;
-  canvas.style.width = `${c.image.width * 2}px`; // 2x, shrunk to fit the panel by CSS
-  canvas.getContext('2d').drawImage(c.canvas, 0, 0);
+  const shown = [
+    ...SHEET_KEYS.filter((s) => sheetOn(s) && sheetOption(s).whole && state.composites[s]?.image).map((s) => [s, sheetLabel(s), state.composites[s].image]),
+    ...(state.extraComposites || []).filter((e) => e.sheet.whole && e.image).map((e) => [e.sheet.id, e.sheet.name || 'Sheet', e.image]),
+  ];
+  $('sheet-views').replaceChildren(...shown.map(([id, name, image]) => {
+    const canvas = toCanvas(image);
+    canvas.dataset.sheet = id;
+    canvas.style.width = `${image.width * 2}px`; // 2x, shrunk to fit the panel by CSS
+    return el('figure', {}, [el('figcaption', { className: 'muted small', textContent: `Whole sheet: ${name}` }), el('div', { className: 'sheet-box' }, [canvas])]);
+  }));
 }
-$('sheet-view').addEventListener('toggle', renderSheetView);
-$('sheet-view-select').addEventListener('change', renderSheetView);
 
 $('pause-anim').addEventListener('click', () => {
   state.paused = !state.paused;
@@ -8170,7 +8166,7 @@ function renderTemplates() {
     return select;
   };
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
-  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null }) => {
+  const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null, id = '' }) => {
     const label = name || placeholder || 'Sheet';
     const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export' });
     tick.addEventListener('change', () => onToggle(tick.checked));
@@ -8204,9 +8200,16 @@ function renderTemplates() {
       if (!walky) return dir8.set({ mirror2: v === '2' || undefined });
       dir8.set({ one: v === '1' || undefined, dir8: v === '8' || v === 'diagonals' || undefined, onlyDiagonals: v === 'diagonals' || undefined });
     });
+    // Whole: the whole sheet shown under the preview (a portrait or a damage picture already shows whole).
+    let whole = el('span');
+    if (base !== 'FG' && base !== 'TVD') {
+      whole = el('input', { type: 'checkbox', className: 'tpl-whole', checked: !!o.whole, title: 'Show the whole sheet under the preview, as it will be exported' });
+      whole.dataset.sheet = id;
+      whole.addEventListener('change', () => dir8.set({ whole: whole.checked || undefined }, false));
+    }
     return [tick, nameBox, partsSelect(base, onBase, xp),
       ...['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f]))),
-      directions, el('div', { className: 'tpl-actions' }, actions)];
+      directions, whole, el('div', { className: 'tpl-actions' }, actions)];
   };
   // The explanations are the headers' tooltips.
   const head = [
@@ -8216,6 +8219,7 @@ function renderTemplates() {
     ['Height', 'Frame height. Empty: automatic (greyed)'], ['Columns', 'Frames across. Empty: the standard grid (greyed). A portrait with columns and rows repeats the face in every cell'],
     ['Rows', 'Frames down. Empty: the standard grid (greyed)'],
     ['Directions', 'Walk sheets: 1 (facing down), 4, or 8 with the diagonals (fine-tuned with 8-dir depth in the close up of the walk). Portraits, damage and battlers: 1, or 2 with a mirrored copy'],
+    ['Whole', 'Show the whole sheet under the preview, as it will be exported (walk and battler sheets: a portrait or damage picture already shows whole)'],
     ['', 'Crop: cut a face out of a big portrait, or every frame of a sheet to the same box'],
   ].map(([text, title]) => el('span', { className: 'tpl-head', textContent: text, title }));
   /** The automatic size of a sheet as drawn now: frame width, height, columns, rows. */
@@ -8223,6 +8227,7 @@ function renderTemplates() {
   const builtIn = SHEET_KEYS.filter((sheet) => !sheetOption(sheet).removed).flatMap((sheet) => {
     const options = () => ((state.settings.sheetOptions ||= {})[sheet] ||= {});
     return row({
+      id: sheet,
       on: sheetOn(sheet),
       onToggle: (on) => { options().off = !on || undefined; sheetsChanged(); },
       name: sheetOption(sheet).name, placeholder: SHEET_NAMES[sheet],
@@ -8246,7 +8251,7 @@ function renderTemplates() {
         sheetBase(sheet) === 'FG' ? null : () => state.composites[sheet]?.uncut),
     });
   });
-  const extras = extraSheets().flatMap((x) => row({ xp: true,
+  const extras = extraSheets().flatMap((x) => row({ xp: true, id: x.id,
     auto: () => autoOf((() => { const e = (state.extraComposites || []).find((c) => c.sheet.id === x.id); return e?.image ? extraFrameOf(e) : null; })()),
     on: !x.off,
     onToggle: (on) => { x.off = !on || undefined; sheetsChanged(); },
@@ -8386,6 +8391,26 @@ function depthFrame(walk, view, col) {
   return frame;
 }
 const DEPTH_OPPOSITE = { left: 'right', right: 'left' };
+/**
+ * Where the paint shown can be mirrored to: the frame that is this one flipped across (left frame
+ * 1 is right frame 1 flipped, down frame 1 is down frame 3 flipped), found by comparing the
+ * pixels; null when none looks like it. All frames: the opposite side picture, all frames.
+ */
+function depthMirrorTarget() {
+  const walk = depthWalk();
+  if (!walk) return null;
+  if (depthEdit.frame == null) {
+    const to = DEPTH_OPPOSITE[depthEdit.view];
+    return to ? { view: to, frame: null } : null;
+  }
+  // The twins: the left and the right picture's same frame; on the down and up picture the two
+  // steps (frame 1 and 3; the standing frame is its own mirror). Checked against the pixels.
+  const to = DEPTH_OPPOSITE[depthEdit.view] ? { view: DEPTH_OPPOSITE[depthEdit.view], frame: depthEdit.frame }
+    : depthEdit.frame !== 1 ? { view: depthEdit.view, frame: 2 - depthEdit.frame } : null;
+  if (!to) return null;
+  const score = mirrorScore(depthFrame(walk, depthEdit.view, depthEdit.frame), depthFrame(walk, to.view, to.frame));
+  return score >= 0.4 ? { ...to, score } : null;
+}
 
 function depthSize() {
   const walk = depthWalk();
@@ -8440,13 +8465,16 @@ function renderDepth() {
   const hasPaint = !!depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all');
   $('depth-regions-clear').disabled = !hasPaint;
   $('depth-regions-swap').disabled = !hasPaint;
-  const opposite = DEPTH_OPPOSITE[depthEdit.view];
-  // Greyed on the down and up pictures (kept in its place, so nothing jumps).
-  $('depth-regions-mirror').disabled = !hasPaint || !opposite;
-  $('depth-regions-mirror').textContent = `Mirror onto ${DEPTH_VIEW_NAMES[opposite || 'right']}`;
-  $('depth-regions-mirror').title = opposite
-    ? `Paint the ${opposite} picture as the mirror image of this one (stretched to where it is drawn there; left and right arm & leg swap), for the same diagonal side and frame. It replaces the paint there`
-    : 'For the left and the right picture: paint one, mirror it onto the other';
+  // Greyed when no frame is this one flipped (kept in its place, so nothing jumps).
+  const mirror = depthMirrorTarget();
+  depthEdit.mirror = mirror;
+  const target = mirror && `${DEPTH_VIEW_NAMES[mirror.view]}${mirror.frame == null ? '' : ` frame ${mirror.frame + 1}`}`;
+  $('depth-regions-mirror').disabled = !hasPaint || !mirror;
+  $('depth-regions-mirror').textContent = mirror ? `Mirror onto ${target}` : 'Mirror onto (none)';
+  $('depth-regions-mirror').title = mirror
+    ? `Paint ${target} as the mirror image of this (it is this ${depthEdit.frame == null ? 'picture' : 'frame'} flipped; stretched to where it is drawn there; left and right arm & leg swap), for the diagonal on the other side. It replaces the paint there`
+    : depthEdit.frame == null ? 'Pick a frame: down and up frame 1 and 3 mirror each other (all frames: on the left and the right picture)'
+      : depthEdit.frame === 1 && !DEPTH_OPPOSITE[depthEdit.view] ? 'The standing frame is its own mirror image: pick frame 1 or 3' : 'The other frame does not look like this one flipped';
   $('depth-lift-n').value = depthGet('lift');
   // The frame, big; tinted by depth (red near, blue far); the points as rings.
   const canvas = $('depth-canvas');
@@ -8470,9 +8498,9 @@ function renderDepth() {
       }
     }
   }
-  // The painted regions, see-through over the picture (stronger where it is drawn); shown with the
-  // depth (always while painting).
-  const painted = ($('depth-show').checked || depthEdit.brush != null)
+  // The painted regions, see-through over the picture (stronger where it is drawn); shown and
+  // hidden with the depth (Show depth).
+  const painted = $('depth-show').checked
     && regionLabels(depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all'), fw, fh);
   if (painted) {
     for (let y = 0; y < fh; y++) {
@@ -8810,14 +8838,13 @@ $('depth-regions-clear').addEventListener('click', () => {
 $('depth-regions-swap').addEventListener('click', () => storeDepthLabels(swapSides(depthLabels())));
 $('depth-regions-mirror').addEventListener('click', () => {
   const walk = depthWalk();
-  const to = DEPTH_OPPOSITE[depthEdit.view];
+  const to = depthEdit.mirror;
   if (!walk || !to) return;
   const { fw, fh } = depthSize();
-  const col = depthEdit.frame ?? 1;
-  const box = (view) => drawnBounds(depthFrame(walk, view, col)) || { x: 0, y: 0, w: fw, h: fh };
-  // The same frame, and the diagonal on the same side (down-left onto down-right).
+  const box = (view, col) => drawnBounds(depthFrame(walk, view, col ?? 1)) || { x: 0, y: 0, w: fw, h: fh };
+  // Flipped, the diagonal is the one on the other side (down-left onto down-right).
   const diag = depthEdit.diag == null ? 'both' : depthEdit.diag ^ 1;
-  storeDepthLabels(mirrorLabels(depthLabels(), fw, fh, box(depthEdit.view), box(to)), `${to}|${diag}|${depthEdit.frame ?? 'all'}`);
+  storeDepthLabels(mirrorLabels(depthLabels(), fw, fh, box(depthEdit.view, depthEdit.frame), box(to.view, to.frame)), `${to.view}|${diag}|${to.frame ?? 'all'}`);
 });
 $('depth-lift-n').addEventListener('change', () => {
   depthSet('lift', Math.min(4, Math.max(0, Math.round(Number($('depth-lift-n').value) || 0))));

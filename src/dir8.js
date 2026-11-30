@@ -275,6 +275,60 @@ export function mirrorLabels(labels, w, h, from, to) {
   return swapSides(out);
 }
 
+/** The box around the drawn (not transparent) pixels of an image, or null. */
+export function opaqueBox(image) {
+  let x0 = image.width, y0 = image.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      if (image.data[(y * image.width + x) * 4 + 3] < 16) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/**
+ * How much `b` looks like `a` flipped across (0..1): `a`'s drawn box mirrored onto `b`'s, the
+ * share of the drawn pixels of either that are drawn in both in about the same colour. A walk's
+ * down frame 1 and 3, and the left and the right picture, score high; the down and the up picture
+ * (the same outline, a face and a back of the head) don't.
+ */
+export function mirrorScore(a, b) {
+  const from = opaqueBox(a);
+  const to = opaqueBox(b);
+  if (!from || !to || a.width !== b.width || a.height !== b.height) return 0;
+  const w = a.width;
+  const h = a.height;
+  // a flipped about the middle of its drawn box, the boxes' middles (and bottoms) lined up; then
+  // the best of a few small shifts (a step moves the body a pixel or two).
+  const cx = from.x + (from.w - 1) / 2 + to.x + (to.w - 1) / 2;
+  const by = to.y + to.h - (from.y + from.h);
+  const at = (img, x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : (y * w + x) * 4);
+  let best = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      let same = 0;
+      let either = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const j = at(a, Math.round(cx - x) + dx, y - by + dy);
+          const bOn = b.data[i + 3] >= 16;
+          const aOn = j >= 0 && a.data[j + 3] >= 16;
+          if (!aOn && !bOn) continue;
+          either++;
+          if (aOn && bOn && Math.abs(a.data[j] - b.data[i]) + Math.abs(a.data[j + 1] - b.data[i + 1]) + Math.abs(a.data[j + 2] - b.data[i + 2]) < 90) same++;
+        }
+      }
+      if (either) best = Math.max(best, same / either);
+    }
+  }
+  return best;
+}
+
 /** The stored form of labels (w x h): null when nothing is painted. */
 export function regionStore(labels, w, h) {
   if (!labels.some((l) => l)) return null;

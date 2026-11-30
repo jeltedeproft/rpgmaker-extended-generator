@@ -475,7 +475,6 @@ try {
   await evaluate(`(() => { const i = document.querySelectorAll('#template-grid input.tpl-num')[4]; i.value = 64; i.dispatchEvent(new Event('change')); const j = document.querySelectorAll('#template-grid input.tpl-num')[5]; j.value = 64; j.dispatchEvent(new Event('change')); })()`);
   await sleep(1200);
   check('walk template changes the frame size', await evaluate(`document.getElementById('walk-canvas').width === 64 && document.getElementById('walk-canvas').height === 64`));
-  await evaluate(`document.querySelector('.settings').open = true`);
   await shot('3b-template.png');
   await evaluate(`(() => { for (const i of [...document.querySelectorAll('#template-grid input.tpl-num')].slice(4, 6)) { i.value = ''; i.dispatchEvent(new Event('change')); } })()`);
   await sleep(1200);
@@ -578,9 +577,9 @@ try {
   await click('#walk-all');
   await sleep(500);
   check('all walk directions shown', await evaluate(`(() => { const c = document.getElementById('walk-all-canvas'); return !c.parentElement.hidden && c.width === 4 * document.getElementById('walk-canvas').width; })()`));
-  await evaluate(`document.getElementById('sheet-view').open = true`);
+  await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
   await sleep(500);
-  check('whole sheet shown', await evaluate(`document.getElementById('sheet-canvas').width === 144 && document.getElementById('sheet-canvas').height === 192`));
+  check('whole sheet shown (Whole ticked in Sheet templates), no Damage or Portrait choice', await evaluate(`(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return c && c.width === 144 && c.height === 192 && !document.querySelector('#template-grid .tpl-whole[data-sheet="FG"]') && !document.querySelector('#template-grid .tpl-whole[data-sheet="TVD"]'); })()`));
   await shot('3d-preview-controls.png');
   await click('#walk-all');
 
@@ -912,9 +911,9 @@ try {
     await evaluate(`(() => { const s = document.getElementById('cell-sheet'); s.value = 'TV'; s.dispatchEvent(new Event('change')); const g = document.getElementById('cell-group'); g.value = 1; g.dispatchEvent(new Event('change')); })()`);
     await sleep(300);
     check('walk directions offered per frame', await evaluate(`[...document.querySelectorAll('#cell-group option')].map(o => o.textContent).join(',')`) === 'Down,Left,Right,Up');
-    await evaluate(`document.getElementById('sheet-view').open = true; document.getElementById('sheet-view-select').value = 'TV'; document.getElementById('sheet-view-select').dispatchEvent(new Event('change'))`);
+    await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
     await sleep(600);
-    const sheetRow = (row) => '(() => { const c = document.getElementById("sheet-canvas"); const h = c.height / 4; return [...c.getContext("2d").getImageData(0, ' + row + ' * h, c.width, h).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()';
+    const sheetRow = (row) => '(() => { const c = document.querySelector("#sheet-views canvas[data-sheet=TV]"); const h = c.height / 4; return [...c.getContext("2d").getImageData(0, ' + row + ' * h, c.width, h).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()';
     const down0 = await evaluate(sheetRow(0));
     const left0 = await evaluate(sheetRow(1));
     await evaluate(`(() => { const i = document.getElementById('cell-y'); i.value = -5; i.dispatchEvent(new Event('input')); })()`);
@@ -1172,8 +1171,8 @@ try {
     check('hidden copies leave the part list', !bodies.includes('(2)') && !bodies.includes('(3)') && bodies.includes('p01'), bodies);
     // A part drawn without a colour mask can get one made by the generator.
     {
-      const sheetSig = `(() => { const c = document.getElementById('sheet-canvas'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
-      await evaluate(`(() => { const s = document.getElementById('sheet-view-select'); s.value = 'TV'; s.dispatchEvent(new Event('change')); document.getElementById('sheet-view').open = true; })()`);
+      const sheetSig = `(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
+      await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
       await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Clothing')).click()`);
       await sleep(600);
       await evaluate(`[...document.querySelectorAll('#variants .variant, #other-variants .variant')].find(b => b.title.endsWith('/Clothing/pXX')).click()`);
@@ -1204,8 +1203,8 @@ try {
     }
     // Hue, saturation and brightness work on the source colours too (no gradient picked).
     {
-      const sheetSig = `(() => { const c = document.getElementById('sheet-canvas'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
-      await evaluate(`(() => { const s = document.getElementById('sheet-view-select'); s.value = 'TV'; s.dispatchEvent(new Event('change')); document.getElementById('sheet-view').open = true; })()`);
+      const sheetSig = `(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
+      await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
       await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Body')).click()`);
       await sleep(800);
       const beforeShift = await evaluate(sheetSig);
@@ -1561,9 +1560,7 @@ try {
     check('Portrait at 2 directions: a mirrored copy under it', fh2 === fw2 * 2, faces);
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
     await sleep(500);
-    await evaluate(`document.querySelector('#add-sheet-menu [data-base="XP"]').click()`);
-    await sleep(1200);
-    check('Add a sheet: Walk, RPG Maker XP', await evaluate(`[...document.querySelectorAll('#template-grid .tpl-name')].some((n) => n.value === 'Walk, RPG Maker XP')`));
+    check('Add a sheet: no XP or 2000/2003 in the menu (offered when your files are in them)', await evaluate(`!document.querySelector('#add-sheet-menu [data-base="XP"]') && !document.querySelector('#add-sheet-menu [data-base="RM2K"]')`));
     await evaluate(`(() => { document.getElementById('restore-sheets').click(); document.getElementById('templates-dialog').close(); return 1; })()`);
     await sleep(1200);
   }
