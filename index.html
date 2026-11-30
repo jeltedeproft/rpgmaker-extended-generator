@@ -439,7 +439,7 @@
         <label class="lock small" title="The grid of the frame, one square per pixel, when it is big enough"><input type="checkbox" id="focus-grid"> pixel grid</label>
         <label class="lock small" title="An outline around the picked part"><input type="checkbox" id="focus-outline" checked> outline</label>
         <input type="color" id="focus-outline-colour" value="#ffd640" title="The outline's colour">
-        <button type="button" id="focus-depth" class="small-button" hidden title="Depth points: how deep things are on each picture, for turning them into the diagonals of 8 directions">Depth points…</button>
+        <button type="button" id="focus-depth" class="small-button" hidden title="8-dir depth: how deep things are on each picture (points and painted parts), for turning them into the diagonals of 8 directions">8-dir depth…</button>
         <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Extract mode: take a piece out of this picture (e.g. the eyes or the head of a finished character) to use as a part, by colours, pixels and areas">Extract</button>
         <button value="close" class="small-button">Close</button>
       </div>
@@ -772,7 +772,7 @@
   <dialog id="depth-dialog" class="assign-form-dialog depth-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3>Depth points</h3>
+        <h3>8-dir depth</h3>
         <button value="close" class="small-button">Done</button>
       </div>
       <p class="muted small">Each diagonal is made from the two pictures it lies between (down-left: the down and the left picture), turned like 3D shapes. Head turn and Body turn set how far they turn; tell it how deep things are on each picture: <b>click</b> a pixel to put a point, <b>click</b> a point to pick it and type its values, <b>drag</b> it or use the arrow keys to move it, <b>scroll</b> over it to bring that spot nearer (red) or push it away (blue). Pick one diagonal to set it on its own (its turn, and points only for it). The diagonals change as you go.</p>
@@ -801,23 +801,25 @@
         <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). Every picture has its own: drag the dashed line on the picture, or type where it is in % of the frame's height. Painted regions win over it"><input type="checkbox" id="depth-neck-on"> Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
         <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels; the painted far arm and leg, else everything on the far side below the neck. 0: off">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
         <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)"><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
-        <label class="lock"><input type="checkbox" id="depth-show" checked> Show depth</label>
+        <label class="lock" title="Show the depth (red near, blue far) and the painted parts over the picture. While painting the paint always shows"><input type="checkbox" id="depth-show" checked> Show depth</label>
       </div>
       <div class="depth-tools depth-scope">
         <span class="muted small" id="depth-scope-note"></span>
         <button type="button" id="depth-scope-reset" class="small-button" title="This picture, diagonal and frame back to the settings of Both and All frames">Reset these settings</button>
       </div>
       <div class="depth-tools" id="depth-region-tools">
-        <span class="muted small" title="Paint what is head, body, and the arm and leg on each side, as seen in this picture (like colour-coded sprites). The head turns by Head turn wherever it is painted (hair hanging down too); on a diagonal the far arm and leg go behind the body and up, the near ones in front. Painted for every frame: paint over where the arms and legs swing">Paint</span>
+        <span class="muted small" title="Paint what is head, body, and the arm and leg on each side, as seen in this picture (like colour-coded sprites). The head turns by Head turn wherever it is painted (hair hanging down too); on a diagonal the far arm and leg go behind the body and up, the near ones in front. Painted for every frame: paint over where the arms and legs swing. Right click (or right drag) erases paint">Paint</span>
         <div class="export export-toggles" id="depth-brush">
           <button type="button" data-brush="" class="on" title="Click the picture to put depth points (no painting)">Points</button>
           <button type="button" data-brush="1" title="Paint the head (it turns by Head turn)"><i class="region-dot" style="--c:#e8414c"></i>Head</button>
           <button type="button" data-brush="2" title="Paint the body (it turns by Body turn)"><i class="region-dot" style="--c:#f39a2b"></i>Body</button>
           <button type="button" data-brush="3" title="Paint the arm and leg on the left, as you see them in this picture"><i class="region-dot" style="--c:#3d7bff"></i>Left arm &amp; leg</button>
           <button type="button" data-brush="4" title="Paint the arm and leg on the right, as you see them in this picture"><i class="region-dot" style="--c:#2fc26b"></i>Right arm &amp; leg</button>
-          <button type="button" data-brush="0" title="Erase painted regions">Erase paint</button>
+          <button type="button" data-brush="0" title="Erase painted regions (a right click erases too)">Erase paint</button>
         </div>
         <label class="lock" title="Brush size, in pixels">Brush <input id="depth-brush-size" type="number" class="tpl-num" min="1" max="8" step="1" value="2"></label>
+        <button type="button" id="depth-regions-swap" class="small-button" title="Painted the arms and legs the wrong way round: the left arm &amp; leg become the right ones, and the other way round">Swap left ↔ right</button>
+        <button type="button" id="depth-regions-mirror" class="small-button">Mirror onto Right</button>
         <button type="button" id="depth-regions-clear" class="small-button" title="Take away the painted regions of this picture">Clear paint</button>
       </div>
       <div class="depth-tools" id="depth-point-tools">

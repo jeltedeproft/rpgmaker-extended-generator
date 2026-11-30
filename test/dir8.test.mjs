@@ -214,3 +214,12 @@ test('every picture, diagonal and frame its own settings; the neck line can be o
   const on = depthDiagonals(walk, { lift: 0 });
   assert.notEqual(red(on, 0, 1, 20), red(on, 0, 1, 36));
 });
+
+test('paint: swap the sides, and mirror onto the opposite picture (stretched to its drawn box)', async () => {
+  const { swapSides, mirrorLabels, REGION } = await import('../src/dir8.js');
+  assert.deepEqual([...swapSides(Uint8Array.from([0, 1, 2, 3, 4]))], [0, 1, 2, 4, 3]);
+  // 6 x 1: the left picture drawn at x 0-1 (left arm, head), the right one drawn at x 2-5 (wider).
+  const labels = Uint8Array.from([REGION.left, REGION.head, 0, 0, 0, 0]);
+  const out = mirrorLabels(labels, 6, 1, { x: 0, y: 0, w: 2, h: 1 }, { x: 2, y: 0, w: 4, h: 1 });
+  assert.deepEqual([...out], [0, 0, REGION.head, REGION.head, REGION.right, REGION.right]);
+});

@@ -250,6 +250,31 @@ export function regionLabels(region, w, h) {
   return out;
 }
 
+/** Labels with the left and the right arm & leg swapped (painted the wrong way round). */
+export function swapSides(labels) {
+  return labels.map((l) => (l === REGION.left ? REGION.right : l === REGION.right ? REGION.left : l));
+}
+
+/**
+ * Labels painted on one picture, mirrored onto the opposite one (left onto right): the drawn box
+ * of one (`from`, {x, y, w, h}) stretched onto the drawn box of the other (`to`), flipped across,
+ * so a figure standing a little to one side or a little wider still lines up. What is on the left
+ * as seen is then on the right: left and right arm & leg swap. Nothing outside the box.
+ */
+export function mirrorLabels(labels, w, h, from, to) {
+  const out = new Uint8Array(w * h);
+  if (!from?.w || !from?.h || !to?.w || !to?.h) return out;
+  for (let y = to.y; y < to.y + to.h; y++) {
+    const sy = from.y + Math.min(from.h - 1, Math.floor(((y - to.y + 0.5) * from.h) / to.h));
+    for (let x = to.x; x < to.x + to.w; x++) {
+      const sx = from.x + from.w - 1 - Math.min(from.w - 1, Math.floor(((x - to.x + 0.5) * from.w) / to.w));
+      if (x < 0 || y < 0 || x >= w || y >= h || sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+      out[y * w + x] = labels[sy * w + sx];
+    }
+  }
+  return swapSides(out);
+}
+
 /** The stored form of labels (w x h): null when nothing is painted. */
 export function regionStore(labels, w, h) {
   if (!labels.some((l) => l)) return null;

@@ -1518,12 +1518,16 @@ try {
     await sleep(300);
     await evaluate(`(() => { document.querySelector('#depth-brush [data-brush="1"]').click(); const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const at = (f) => ({ clientX: r.left + r.width * f, clientY: r.top + r.height * 0.3, pointerId: 1, bubbles: true }); c.dispatchEvent(new PointerEvent('pointerdown', at(0.4))); c.dispatchEvent(new PointerEvent('pointermove', at(0.5))); c.dispatchEvent(new PointerEvent('pointerup', at(0.5))); document.querySelector('#depth-brush [data-brush=""]').click(); return 1; })()`);
     await sleep(300);
+    // Mirrored onto the right picture; there a right click (with Points) erases paint, no point put.
+    const mirrored = await evaluate(`(() => { document.getElementById('depth-regions-mirror').click(); document.querySelector('#depth-view [data-view="right"]').click(); const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const o = { clientX: r.left + r.width * 0.55, clientY: r.top + r.height * 0.3, pointerId: 1, button: 2, bubbles: true }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); return document.querySelectorAll('#depth-list tr').length; })()`);
+    await sleep(300);
     await evaluate(`(() => { document.getElementById('depth-dialog').close(); document.getElementById('focus-dialog').close(); return 1; })()`);
     await sleep(1500);
     const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV || {})`);
     check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '4,2', `${saved}, ${shown}`);
     check('Depth points: the left picture its own neck line, saved', /"left\|both\|all":\{"neck":0\.7\}/.test(saved), saved);
     check('Depth points: regions painted on the left picture, saved', /"regions":\{"left\|both\|all":\{"w":\d+,"h":\d+,"rle":"0\*\d+,1\*/.test(saved), saved);
+    check('Depth points: the left paint mirrored onto the right picture; a right click there puts no point', /"right\|both\|all":\{"w":\d+,"h":\d+,"rle":"0\*\d+,1\*/.test(saved) && !/"right":\[\{/.test(saved) && mirrored === 1, `${mirrored} ${saved}`);
   }
   // Every sheet: a Directions menu and Crop. The Walk at 1 direction exports only facing down;
   // a sheet cropped exports every frame cut to the box.

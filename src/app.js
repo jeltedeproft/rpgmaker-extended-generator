@@ -11,7 +11,7 @@ import {
 import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './recolor.js';
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
-import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion } from './dir8.js';
+import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -7409,8 +7409,8 @@ function openFocus(sheet, extraId = null) {
   const depthFor = depthTarget();
   $('focus-depth').disabled = !depthFor.sheet.dir8 || !!depthFor.sheet.one;
   $('focus-depth').title = $('focus-depth').disabled
-    ? `Depth points fine-tune the diagonals: set ${depthFor.name} to 8 directions in Sheet templates first`
-    : `Depth points: how deep things are on each picture, to fine-tune how the diagonals of ${depthFor.name} are turned`;
+    ? `8-dir depth fine-tunes the diagonals: set ${depthFor.name} to 8 directions in Sheet templates first`
+    : `8-dir depth: how deep things are on each picture (points and paint), to fine-tune how the diagonals of ${depthFor.name} are turned`;
   // Whole image: the picture in the close up (an added sheet: the one it is made of).
   if ($('image-sheet').value !== sheet && [...$('image-sheet').options].some((o) => o.value === sheet)) {
     $('image-sheet').value = sheet;
@@ -8210,7 +8210,7 @@ function renderTemplates() {
     ['Width', 'Frame width. Empty: automatic, the body\'s size (greyed). Parts with other frame sizes are placed frame by frame, centred and standing on the bottom'],
     ['Height', 'Frame height. Empty: automatic (greyed)'], ['Columns', 'Frames across. Empty: the standard grid (greyed). A portrait with columns and rows repeats the face in every cell'],
     ['Rows', 'Frames down. Empty: the standard grid (greyed)'],
-    ['Directions', 'Walk sheets: 1 (facing down), 4, or 8 with the diagonals (fine-tuned with Depth points in the close up of the walk). Portraits, damage and battlers: 1, or 2 with a mirrored copy'],
+    ['Directions', 'Walk sheets: 1 (facing down), 4, or 8 with the diagonals (fine-tuned with 8-dir depth in the close up of the walk). Portraits, damage and battlers: 1, or 2 with a mirrored copy'],
     ['', 'Crop: cut a face out of a big portrait, or every frame of a sheet to the same box'],
   ].map(([text, title]) => el('span', { className: 'tpl-head', textContent: text, title }));
   /** The automatic size of a sheet as drawn now: frame width, height, columns, rows. */
@@ -8313,7 +8313,7 @@ function openDepth(name, get, save) {
   }
   depthEdit.save = save;
   depthEdit.picked = -1;
-  $('depth-dialog').querySelector('h3').textContent = `Depth points: ${name}`;
+  $('depth-dialog').querySelector('h3').textContent = `8-dir depth: ${name}`;
   renderDepth();
   if (!$('depth-dialog').open) $('depth-dialog').showModal();
 }
@@ -8353,19 +8353,34 @@ function paintRegion(e) {
   const size = Math.max(1, Math.min(8, Math.round(Number($('depth-brush-size').value) || 1)));
   const labels = depthEdit.labels || (depthEdit.labels = depthLabels());
   const h = Math.floor((size - 1) / 2);
+  // A right click (or right drag) erases, whatever the brush.
+  const brush = depthEdit.erasing ? 0 : depthEdit.brush;
   let changed = false;
   for (let y = py - h; y < py - h + size; y++) {
     for (let x = px - h; x < px - h + size; x++) {
-      if (x < 0 || y < 0 || x >= fw || y >= fh || labels[y * fw + x] === depthEdit.brush) continue;
-      labels[y * fw + x] = depthEdit.brush;
+      if (x < 0 || y < 0 || x >= fw || y >= fh || labels[y * fw + x] === brush) continue;
+      labels[y * fw + x] = brush;
       changed = true;
     }
   }
   if (!changed) return;
-  // Painted for this picture, diagonal and frame (starting from what it showed).
-  (depthEdit.depth.regions ||= {})[depthScopeKey()] = regionStore(labels, fw, fh) || { w: fw, h: fh, rle: `0*${fw * fh}` };
+  storeDepthLabels(labels);
+}
+/** Paint for this picture, diagonal and frame (starting from what it showed). */
+function storeDepthLabels(labels, key = depthScopeKey()) {
+  const { fw, fh } = depthSize();
+  (depthEdit.depth.regions ||= {})[key] = regionStore(labels, fw, fh) || { w: fw, h: fh, rle: `0*${fw * fh}` };
   depthChanged();
 }
+/** One frame of a picture of the walk (frame: 0-2; all frames: the middle one). */
+function depthFrame(walk, view, col) {
+  const { fw, fh } = depthSize();
+  const row = DEPTH_VIEWS.indexOf(view);
+  const frame = createImage(fw, fh);
+  for (let y = 0; y < fh; y++) frame.data.set(walk.data.subarray(((row * fh + y) * walk.width + col * fw) * 4, ((row * fh + y) * walk.width + (col + 1) * fw) * 4), y * fw * 4);
+  return frame;
+}
+const DEPTH_OPPOSITE = { left: 'right', right: 'left' };
 
 function depthSize() {
   const walk = depthWalk();
@@ -8417,7 +8432,16 @@ function renderDepth() {
   $('depth-neck-n').value = Math.round(depthNeck() * 100);
   for (const b of $('depth-brush').querySelectorAll('[data-brush]')) b.classList.toggle('on', b.dataset.brush === String(depthEdit.brush ?? ''));
   $('depth-canvas').classList.toggle('painting', depthEdit.brush != null);
-  $('depth-regions-clear').disabled = !depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all');
+  const hasPaint = !!depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all');
+  $('depth-regions-clear').disabled = !hasPaint;
+  $('depth-regions-swap').disabled = !hasPaint;
+  const opposite = DEPTH_OPPOSITE[depthEdit.view];
+  // Greyed on the down and up pictures (kept in its place, so nothing jumps).
+  $('depth-regions-mirror').disabled = !hasPaint || !opposite;
+  $('depth-regions-mirror').textContent = `Mirror onto ${DEPTH_VIEW_NAMES[opposite || 'right']}`;
+  $('depth-regions-mirror').title = opposite
+    ? `Paint the ${opposite} picture as the mirror image of this one (stretched to where it is drawn there; left and right arm & leg swap), for the same diagonal side and frame. It replaces the paint there`
+    : 'For the left and the right picture: paint one, mirror it onto the other';
   $('depth-lift-n').value = depthGet('lift');
   // The frame, big; tinted by depth (red near, blue far); the points as rings.
   const canvas = $('depth-canvas');
@@ -8425,8 +8449,7 @@ function renderDepth() {
   canvas.height = fh * DEPTH_ZOOM;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  const frame = createImage(fw, fh);
-  for (let y = 0; y < fh; y++) frame.data.set(walk.data.subarray(((row * fh + y) * walk.width + col * fw) * 4, ((row * fh + y) * walk.width + (col + 1) * fw) * 4), y * fw * 4);
+  const frame = depthFrame(walk, depthEdit.view, col);
   ctx.drawImage(toCanvas(frame), 0, 0, canvas.width, canvas.height);
   const all = depthPoints();
   const shown = all.map((p, i) => [p, i]).filter(([p]) => depthOnFrame(p));
@@ -8442,8 +8465,10 @@ function renderDepth() {
       }
     }
   }
-  // The painted regions, see-through over the picture (stronger where it is drawn).
-  const painted = regionLabels(depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all'), fw, fh);
+  // The painted regions, see-through over the picture (stronger where it is drawn); shown with the
+  // depth (always while painting).
+  const painted = ($('depth-show').checked || depthEdit.brush != null)
+    && regionLabels(depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all'), fw, fh);
   if (painted) {
     for (let y = 0; y < fh; y++) {
       for (let x = 0; x < fw; x++) {
@@ -8640,8 +8665,9 @@ function depthPointAt(e) {
   return { hit, x: (x + 0.5) / fw, y: (y + 0.5) / fh };
 }
 $('depth-canvas').addEventListener('pointerdown', (e) => {
-  // Painting regions.
-  if (depthEdit.brush != null) {
+  // Painting regions (a right click erases paint, also while putting points).
+  depthEdit.erasing = e.button === 2;
+  if (depthEdit.brush != null || depthEdit.erasing) {
     depthEdit.painting = true;
     depthEdit.labels = depthLabels();
     $('depth-canvas').setPointerCapture(e.pointerId);
@@ -8695,6 +8721,7 @@ $('depth-canvas').addEventListener('pointermove', (e) => {
 $('depth-canvas').addEventListener('pointerup', () => {
   if (depthEdit.painting) {
     depthEdit.painting = false;
+    depthEdit.erasing = false;
     depthEdit.labels = null;
     return;
   }
@@ -8774,6 +8801,18 @@ $('depth-regions-clear').addEventListener('click', () => {
   if (key.endsWith('|both|all')) delete depthEdit.depth.regions?.[key];
   else (depthEdit.depth.regions ||= {})[key] = { w: fw, h: fh, rle: `0*${fw * fh}` };
   depthChanged();
+});
+$('depth-regions-swap').addEventListener('click', () => storeDepthLabels(swapSides(depthLabels())));
+$('depth-regions-mirror').addEventListener('click', () => {
+  const walk = depthWalk();
+  const to = DEPTH_OPPOSITE[depthEdit.view];
+  if (!walk || !to) return;
+  const { fw, fh } = depthSize();
+  const col = depthEdit.frame ?? 1;
+  const box = (view) => drawnBounds(depthFrame(walk, view, col)) || { x: 0, y: 0, w: fw, h: fh };
+  // The same frame, and the diagonal on the same side (down-left onto down-right).
+  const diag = depthEdit.diag == null ? 'both' : depthEdit.diag ^ 1;
+  storeDepthLabels(mirrorLabels(depthLabels(), fw, fh, box(depthEdit.view), box(to)), `${to}|${diag}|${depthEdit.frame ?? 'all'}`);
 });
 $('depth-lift-n').addEventListener('change', () => {
   depthSet('lift', Math.min(4, Math.max(0, Math.round(Number($('depth-lift-n').value) || 0))));
