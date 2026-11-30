@@ -274,3 +274,10 @@ test('assets: grids per engine, converting an icon set and a face set, loop edge
   const looped = loopEdges(strip, 8);
   assert.ok(Math.abs(looped.data[0] - looped.data[63 * 4]) < 40);
 });
+
+test('the neck line on or off is one switch for every picture and frame', async () => {
+  const { depthSetting } = await import('../src/dir8.js');
+  // Off for one frame only (as set before): ignored, the neck line stays on.
+  assert.equal(depthSetting({ scopes: { 'down|both|2': { neckOn: false } } }, 'neckOn', 'down', 'both', 2), true);
+  assert.equal(depthSetting({ neckOn: false }, 'neckOn', 'up', 1, 0), false);
+});

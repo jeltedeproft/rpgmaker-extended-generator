@@ -201,6 +201,8 @@ export function depthScopes(view, d = 'both', c = 'all') {
 
 /** One setting for a picture, diagonal and frame (see depthScopes), else the earlier forms, else standard. */
 export function depthSetting(depth, field, view, d = 'both', c = 'all') {
+  // The neck line on or off: one switch for every picture, diagonal and frame (its height is per scope).
+  if (field === 'neckOn') return depth?.neckOn ?? DEPTH_DEFAULTS.neckOn;
   for (const k of depthScopes(view, d, c)) {
     const v = depth?.scopes?.[k]?.[field];
     if (v !== undefined) return v;

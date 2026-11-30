@@ -13,7 +13,7 @@ import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './rec
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
 import './view.js';
-import { diagonalsOf, join8, depthMap, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore } from './dir8.js';
+import { diagonalsOf, join8, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -8482,6 +8482,8 @@ function openDepth(name, get, save) {
   const d = get() || {};
   depthEdit.depth = {
     angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides, neck: d.neck ?? DEPTH_DEFAULTS.neck, lift: d.lift ?? DEPTH_DEFAULTS.lift,
+    // The neck line on or off is one switch for all; one set per frame before is dropped (back on).
+    ...(d.neckOn === false ? { neckOn: false } : {}),
     turn: JSON.parse(JSON.stringify(d.turn || {})),
     scopes: JSON.parse(JSON.stringify(d.scopes || {})),
     regions: JSON.parse(JSON.stringify(d.regions || {})),
@@ -8494,6 +8496,7 @@ function openDepth(name, get, save) {
     for (const v of DEPTH_VIEWS) if (DEPTH_USED_IN[v].some(([x]) => String(x) === r)) Object.assign(scope(`${v}|${r}|all`), { ...t, ...dep.scopes[`${v}|${r}|all`] });
   }
   for (const [v, n] of Object.entries(d.necks || {})) scope(`${v}|both|all`).neck ??= n;
+  for (const s of Object.values(dep.scopes)) delete s.neckOn;
   dep.turn = {};
   for (const v of DEPTH_VIEWS) {
     if (dep.regions[v]) {
@@ -8656,7 +8659,7 @@ function renderDepth() {
     : depthEdit.frame == null ? 'Pick a frame: down and up frame 1 and 3 mirror each other (all frames: on the left and the right picture)'
       : depthEdit.frame === 1 && !DEPTH_OPPOSITE[depthEdit.view] ? 'The standing frame is its own mirror image: pick frame 1 or 3' : 'The other frame does not look like this one flipped';
   $('depth-lift-n').value = depthGet('lift');
-  // The frame, big; tinted by depth (red near, blue far); the points as rings.
+  // The frame, big; the painted parts over it (Show depth); the points as rings.
   const canvas = $('depth-canvas');
   canvas.width = fw * DEPTH_ZOOM;
   canvas.height = fh * DEPTH_ZOOM;
@@ -8666,18 +8669,6 @@ function renderDepth() {
   ctx.drawImage(toCanvas(frame), 0, 0, canvas.width, canvas.height);
   const all = depthPoints();
   const shown = all.map((p, i) => [p, i]).filter(([p]) => depthOnFrame(p));
-  if ($('depth-show').checked) {
-    const map = depthMap(fw, fh, shown.map(([p]) => p), depthGet('round'));
-    const max = Math.max(1, ...map.map(Math.abs));
-    for (let y = 0; y < fh; y++) {
-      for (let x = 0; x < fw; x++) {
-        if (!frame.data[(y * fw + x) * 4 + 3]) continue;
-        const v = map[y * fw + x] / max;
-        ctx.fillStyle = v >= 0 ? `rgba(255,60,60,${0.28 * v})` : `rgba(60,120,255,${-0.28 * v})`;
-        ctx.fillRect(x * DEPTH_ZOOM, y * DEPTH_ZOOM, DEPTH_ZOOM, DEPTH_ZOOM);
-      }
-    }
-  }
   // The painted regions, see-through over the picture (stronger where it is drawn); shown and
   // hidden with the depth (Show depth).
   const painted = $('depth-show').checked
@@ -9031,7 +9022,12 @@ $('depth-lift-n').addEventListener('change', () => {
   depthChanged();
 });
 $('depth-sides').addEventListener('change', () => { depthSet('sides', $('depth-sides').checked); depthChanged(); });
-$('depth-neck-on').addEventListener('change', () => { depthSet('neckOn', $('depth-neck-on').checked); depthChanged(); });
+$('depth-neck-on').addEventListener('change', () => {
+  // One switch for every picture and frame.
+  if ($('depth-neck-on').checked) delete depthEdit.depth.neckOn;
+  else depthEdit.depth.neckOn = false;
+  depthChanged();
+});
 $('depth-scope-reset').addEventListener('click', () => {
   delete depthEdit.depth.scopes?.[depthScopeKey()];
   delete depthEdit.depth.regions?.[depthScopeKey()];
