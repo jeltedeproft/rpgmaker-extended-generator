@@ -535,6 +535,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .extra-previews figure.just-added { animation: just-added 1.6s ease-out; }
 @keyframes just-added { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
 .extra-previews canvas { max-width: 100%; width: auto; max-height: 200px; }
+.extra-previews canvas.anim-frame { max-height: none; height: auto; }
 .template-grid input { width: 64px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 5px; }
 .template-grid input[hidden] { display: block !important; visibility: hidden; }
 .set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; overflow: auto; max-height: calc(64 * var(--vh)); margin-top: 8px; }
@@ -569,10 +570,11 @@ button.gallery-name { border: 0; background: transparent; padding: 0; text-align
 .preview-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .preview-controls .small-button { margin-top: 0; }
 .small-button.active { background: var(--hover); font-weight: 600; }
-.sheet-views figure { margin: 10px 0 0; }
-.sheet-views figcaption { margin-bottom: 4px; }
+/* Whole ticked: the whole sheet in the picture's place, the full width, without the animation. */
+.preview-grid figure.whole { grid-column: 1 / -1; }
+.preview-grid figure.whole > canvas, .preview-grid figure.whole .dir-buttons, .preview-grid figure.whole select { display: none; }
 .sheet-box { overflow: auto; max-height: 420px; }
-.sheet-views canvas { image-rendering: pixelated; max-width: 100%; background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
+.sheet-box canvas { image-rendering: pixelated; max-width: 100%; background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
 .cell-box { margin-top: 10px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .cell-box select { padding: 2px 6px; font-size: 12px; }
 .files-dialog { width: min(980px, calc(96 * var(--vw))); max-height: calc(92 * var(--vh)); }

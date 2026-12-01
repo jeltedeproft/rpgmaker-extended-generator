@@ -490,12 +490,12 @@ try {
     await sleep(300);
     await evaluate(`(() => { const nums = [...document.querySelectorAll('#template-grid input.tpl-num')].slice(-4); [32, 32, 4, 4].forEach((v, k) => { nums[k].value = v; nums[k].dispatchEvent(new Event('change')); }); })()`);
     await sleep(1200);
-    check('an added sheet is drawn with its own grid and can be exported', await evaluate(`(() => { const c = document.querySelector('#extra-previews canvas'); return !!c && c.width === 128 && c.height === 128 && !!document.querySelector('#export-buttons [data-export^="extra:"]'); })()`),
+    check('an added sheet is drawn with its own grid and can be exported', await evaluate(`(() => { const c = document.querySelector('#extra-previews canvas.whole-sheet'); return !!c && c.width === 128 && c.height === 128 && !!document.querySelector('#export-buttons [data-export^="extra:"]'); })()`),
       await evaluate(`document.getElementById('extra-previews').textContent`));
     await evaluate(`[...document.querySelectorAll('#template-grid button')].filter(b => b.textContent === 'Remove').pop().click()`);
     await evaluate(`(() => { const c = ${ticks}[0]; c.checked = true; c.dispatchEvent(new Event('change')); const n = document.querySelectorAll('#template-grid .tpl-name')[1]; n.value = ''; n.dispatchEvent(new Event('change')); })()`);
     await sleep(900);
-    check('sheets back to normal', await evaluate(`!document.querySelector('#preview figure[data-sheet="FG"]').hidden && !document.querySelector('#extra-previews canvas') && document.querySelector('#export-buttons [data-export="TV"]').textContent === 'Walk'`));
+    check('sheets back to normal', await evaluate(`!document.querySelector('#preview figure[data-sheet="FG"]').hidden && !document.querySelector('#extra-previews canvas.whole-sheet') && document.querySelector('#export-buttons [data-export="TV"]').textContent === 'Walk'`));
   }
   // Make room: a part made bigger gets bigger frames instead of being cut off; smoothing redraws it.
   {
@@ -594,7 +594,7 @@ try {
     await evaluate(`document.getElementById('view-dialog').close()`);
     check('View: high contrast yellow on black; unreadable colours show the reset button, which resets', hc === 'rgb(0, 0, 0) rgb(255, 255, 0)' && way && back, `${hc} ${way} ${back}`);
   }
-  check('whole sheet shown (Whole ticked in Sheet templates), a Whole tick box on every sheet', await evaluate(`(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return c && c.width === 144 && c.height === 192 && !!document.querySelector('#template-grid .tpl-whole[data-sheet="FG"]') && !!document.querySelector('#template-grid .tpl-whole[data-sheet="TVD"]'); })()`));
+  check('whole sheet shown in the walk\'s place (no animation, no arrows), a Whole tick box on every sheet', await evaluate(`(() => { const c = document.querySelector('#preview canvas.whole-sheet[data-sheet="TV"]'); return c && c.width === 144 && c.height === 192 && c.closest('figure').dataset.sheet === 'TV' && getComputedStyle(document.getElementById('walk-canvas')).display === 'none' && getComputedStyle(document.getElementById('dir-buttons')).display === 'none' && !!document.querySelector('#template-grid .tpl-whole[data-sheet="FG"]') && !!document.querySelector('#template-grid .tpl-whole[data-sheet="TVD"]'); })()`));
   await shot('3d-preview-controls.png');
   await click('#walk-all');
 
@@ -928,7 +928,7 @@ try {
     check('walk directions offered per frame', await evaluate(`[...document.querySelectorAll('#cell-group option')].map(o => o.textContent).join(',')`) === 'Down,Left,Right,Up');
     await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
     await sleep(600);
-    const sheetRow = (row) => '(() => { const c = document.querySelector("#sheet-views canvas[data-sheet=TV]"); const h = c.height / 4; return [...c.getContext("2d").getImageData(0, ' + row + ' * h, c.width, h).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()';
+    const sheetRow = (row) => '(() => { const c = document.querySelector("#preview canvas.whole-sheet[data-sheet=TV]"); const h = c.height / 4; return [...c.getContext("2d").getImageData(0, ' + row + ' * h, c.width, h).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()';
     const down0 = await evaluate(sheetRow(0));
     const left0 = await evaluate(sheetRow(1));
     await evaluate(`(() => { const i = document.getElementById('cell-y'); i.value = -5; i.dispatchEvent(new Event('input')); })()`);
@@ -1186,7 +1186,7 @@ try {
     check('hidden copies leave the part list', !bodies.includes('(2)') && !bodies.includes('(3)') && bodies.includes('p01'), bodies);
     // A part drawn without a colour mask can get one made by the generator.
     {
-      const sheetSig = `(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
+      const sheetSig = `(() => { const c = document.querySelector('#preview canvas.whole-sheet[data-sheet="TV"]'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
       await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
       await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Clothing')).click()`);
       await sleep(600);
@@ -1218,7 +1218,7 @@ try {
     }
     // Hue, saturation and brightness work on the source colours too (no gradient picked).
     {
-      const sheetSig = `(() => { const c = document.querySelector('#sheet-views canvas[data-sheet="TV"]'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
+      const sheetSig = `(() => { const c = document.querySelector('#preview canvas.whole-sheet[data-sheet="TV"]'); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].reduce((a, v, i) => (a + v * ((i % 251) + 1)) % 1000000007, 0); })()`;
       await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
       await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Body')).click()`);
       await sleep(800);
@@ -1482,7 +1482,9 @@ try {
     await sleep(1200);
     await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')].pop(); s.value = '8'; s.dispatchEvent(new Event('change')); })()`);
     await sleep(1800);
-    const size = () => evaluate(`(() => { const c = [...document.querySelectorAll('#extra-previews canvas')].pop(); return c ? c.width + 'x' + c.height : 'none'; })()`);
+    const size = () => evaluate(`(() => { const c = [...document.querySelectorAll('#extra-previews canvas.whole-sheet')].pop(); return c ? c.width + 'x' + c.height : 'none'; })()`);
+    const anim = await evaluate(`(() => { const f = [...document.querySelectorAll('#extra-previews figure')].pop(); const a = f.querySelector('canvas.anim-frame'); return a ? a.width + 'x' + a.height + ' ' + f.querySelectorAll('.dir-buttons button').length + ' ' + f.querySelector('canvas.whole-sheet').hidden : 'none'; })()`);
+    check('8 directions not Whole: one frame animated, 8 direction buttons', /^\d+x\d+ 8 true$/.test(anim), anim);
     const before = await size();
     await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')].pop(); s.value = 'diagonals'; s.dispatchEvent(new Event('change')); })()`);
     await sleep(1800);
@@ -1565,6 +1567,12 @@ try {
     check('Walk at 1 direction: one row; cropped: every frame cut to the box', w === h * 3 && cut === `${30 * 3}x30`, `${one}, cropped ${cut}`);
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
     await sleep(500);
+    // Sliding the box back to its first size is not cropped (no No crop button).
+    await evaluate(`(() => { [...document.querySelectorAll('.tpl-crop')][1].click(); const c = document.getElementById('crop-size'); c.value = c.max; c.dispatchEvent(new Event('input')); return 1; })()`);
+    await sleep(800);
+    const uncut = await evaluate(`document.getElementById('crop-note').textContent + ' | ' + !!document.getElementById('crop-reset')`);
+    await evaluate(`document.getElementById('crop-dialog').close()`);
+    check('crop: sliding back to the start is not cropped', /^Not cropped/.test(uncut) && uncut.endsWith('false'), uncut);
     // Auto shows the size it is; Portrait, Damage, Battler: 1 or 2 directions (a mirrored copy).
     const autoSizes = await evaluate(`[...document.querySelectorAll('#template-grid input.tpl-num')].slice(0, 4).map((i) => i.placeholder).join(' ')`);
     check('empty sizes show the automatic size', /^\d+ \d+ 1 1$/.test(autoSizes), autoSizes);

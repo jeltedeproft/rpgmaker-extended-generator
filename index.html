@@ -318,8 +318,6 @@
         <label class="lock" title="Parts turned by an angle or made bigger are drawn from a smoothed 4x picture (Scale2x, like RotSprite) instead of blowing up square pixels.">
           <input type="checkbox" id="smooth-pixels"> Pixel-art smoothing for turned and enlarged parts</label>
       </div>
-      <!-- The whole sheets ticked under Whole in Sheet templates, as they will be exported. -->
-      <div id="sheet-views" class="sheet-views"></div>
     </section>
   </main>
 
@@ -952,16 +950,12 @@
         <h3 id="crop-title">Crop</h3>
         <button value="close" class="small-button">Done</button>
       </div>
-      <p class="muted small">For big portrait parts (a bust or a full-body picture): drag the box over what this sheet shows, e.g. the face for the standard 144 × 144 face. The slider sets how much it takes in; the sheet's Width and Height set the size it is made.</p>
       <div class="crop-area">
-        <canvas id="crop-canvas" width="0" height="0" title="Drag the box, or click where it should go"></canvas>
+        <canvas id="crop-canvas" width="0" height="0" title="Drag the box over what this sheet shows (e.g. the face of a bust or full-body picture, for the standard 144 × 144 face), or click where it should go. The sheet's Width and Height set the size it is made"></canvas>
         <figure><canvas id="crop-result" width="0" height="0"></canvas><figcaption class="muted small">The sheet</figcaption></figure>
       </div>
-      <label class="lock">Box size <input type="range" id="crop-size" min="8" max="144" value="144"></label>
+      <label class="lock" title="How much the box takes in. Slide it back to where it started and the sheet is not cropped">Box size <input type="range" id="crop-size" min="8" max="144" value="144"></label>
       <p id="crop-note" class="muted small"></p>
-      <div class="dialog-actions">
-        <button type="button" id="crop-reset" class="small-button" title="The sheet shows the whole portrait again, centred">No crop</button>
-      </div>
     </form>
   </dialog>
 

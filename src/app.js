@@ -5683,21 +5683,39 @@ function animate() {
       sctx.drawImage(sv.canvas, animationColumn(f.cols) * f.w, (m % f.rows) * f.h, f.w, f.h, 0, 0, f.w, f.h);
     }
   }
+  // Added walk sheets (8 directions...) not shown whole: one direction, walking.
+  for (const canvas of document.querySelectorAll('#extra-previews canvas.anim-frame')) {
+    const x = (state.extraComposites || []).find((e) => e.sheet.id === canvas.dataset.extra);
+    const f = x?.image && extraFrameOf(x);
+    if (!f) continue;
+    x.canvas ||= toCanvas(x.image);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(x.canvas, animationColumn(f.cols) * f.w, Math.min(extraDirs.get(x.sheet.id) || 0, f.rows - 1) * f.h, f.w, f.h, 0, 0, f.w, f.h);
+  }
 }
 setInterval(animate, 180);
 
-/** The whole sheets ticked under Whole in Sheet templates, as they will be exported, under the preview. */
+/**
+ * Sheets ticked under Whole in Sheet templates: the whole sheet, as it will be exported, takes the
+ * place of the animated picture (and its direction or motion choice), the full width of the panel.
+ */
 function renderSheetView() {
-  const shown = [
-    ...SHEET_KEYS.filter((s) => sheetOn(s) && sheetOption(s).whole && state.composites[s]?.image).map((s) => [s, sheetLabel(s), state.composites[s].image]),
-    ...(state.extraComposites || []).filter((e) => e.sheet.whole && e.image).map((e) => [e.sheet.id, e.sheet.name || 'Sheet', e.image]),
-  ];
-  $('sheet-views').replaceChildren(...shown.map(([id, name, image]) => {
+  for (const s of SHEET_KEYS) {
+    const figure = document.querySelector(`#preview figure[data-sheet="${s}"]`);
+    if (!figure) continue;
+    figure.querySelector('.sheet-box')?.remove();
+    const image = sheetOn(s) && sheetOption(s).whole && state.composites[s]?.image;
+    figure.classList.toggle('whole', !!image);
+    if (!image) continue;
     const canvas = toCanvas(image);
-    canvas.dataset.sheet = id;
+    canvas.dataset.sheet = s;
+    canvas.className = 'whole-sheet zoomable';
+    canvas.title = `The whole sheet, as it is exported (${image.width} x ${image.height}; untick Whole in Sheet templates for the animation). Click: a close up with more options`;
     canvas.style.width = `${image.width * 2}px`; // 2x, shrunk to fit the panel by CSS
-    return el('figure', {}, [el('figcaption', { className: 'muted small', textContent: `Whole sheet: ${name}` }), el('div', { className: 'sheet-box' }, [canvas])]);
-  }));
+    canvas.addEventListener('click', () => openFocus(s));
+    figure.insertBefore(el('div', { className: 'sheet-box' }, [canvas]), figure.querySelector('figcaption'));
+  }
 }
 
 $('pause-anim').addEventListener('click', () => {
@@ -8274,23 +8292,62 @@ function windowPreview(skin, k) {
 let newSheetId = null;
 
 /** The extra sheets in the preview: the whole sheet, or why there is nothing to see yet. */
+/** The direction each added walk sheet's preview shows (its row), by sheet id. */
+const extraDirs = new Map();
+const ROW_NAMES = { '↓': 'Down', '←': 'Left', '→': 'Right', '↑': 'Up', '↙': 'Down-left', '↘': 'Down-right', '↖': 'Up-left', '↗': 'Up-right' };
+
+/** The rows of an added walk sheet as direction buttons ([arrow, name]), and the one shown first (down). */
+function extraRows(x) {
+  const f = extraFrameOf(x);
+  if (!f) return null;
+  const s = x.sheet;
+  const arrows = s.base === 'TV' && s.dir8 ? (s.onlyDiagonals ? '↙↘↖↗' : '↓←→↑↙↘↖↗') : s.base === 'RM2K' ? '↑→↓←' : '↓←→↑';
+  const labels = [...arrows].length === f.rows ? [...arrows].map((a) => [a, ROW_NAMES[a]])
+    : Array.from({ length: f.rows }, (_, k) => [String(k + 1), `Row ${k + 1}`]);
+  return { labels, start: Math.max(0, labels.findIndex(([a]) => a === '↓')) };
+}
+
 function renderExtraPreviews() {
   $('extra-previews').replaceChildren(...(state.extraComposites || []).map((x) => {
     const from = x.sheet.base === 'TV' && x.sheet.dir8 ? (x.sheet.onlyDiagonals ? 'only the diagonals: down-left, down-right, up-left, up-right' : WALK_LAYOUTS.DIR8.note)
       : WALK_LAYOUTS[x.sheet.base] ? WALK_LAYOUTS[x.sheet.base].note : `from the ${SHEET_NAMES[x.sheet.base]} parts`;
     const big = x.image && toCanvas(x.image);
+    const rows = x.image && walkLike(x.sheet.base) && !x.sheet.whole ? extraRows(x) : null;
     if (big) {
       big.title = 'Click: a close up of this sheet with more options (Layers, Colours, Visibility, Pieces, Whole image)';
-      big.classList.add('zoomable');
+      big.classList.add('zoomable', 'whole-sheet');
       big.addEventListener('click', () => openExtraFocus(x.sheet.id));
+      big.hidden = !!rows;
+    }
+    // Walk sheets (8 directions, XP, 2000) animate one direction, like the walk; Whole shows the sheet.
+    let anim = null;
+    if (rows) {
+      const f = extraFrameOf(x);
+      if (!extraDirs.has(x.sheet.id) || extraDirs.get(x.sheet.id) >= f.rows) extraDirs.set(x.sheet.id, rows.start);
+      const canvas = el('canvas', { className: 'anim-frame zoomable', width: f.w, height: f.h, title: big.title });
+      canvas.dataset.extra = x.sheet.id;
+      canvas.style.width = `${f.w * 3}px`; // like the walk: 3x
+      canvas.addEventListener('click', () => openExtraFocus(x.sheet.id));
+      const buttons = rows.labels.map(([label, name], row) => {
+        const b = el('button', { type: 'button', textContent: label, title: name });
+        b.classList.toggle('active', row === extraDirs.get(x.sheet.id));
+        b.addEventListener('click', () => {
+          extraDirs.set(x.sheet.id, row);
+          for (const o of b.parentElement.children) o.classList.toggle('active', o === b);
+        });
+        return b;
+      });
+      anim = [canvas, buttons.length > 1 ? el('span', { className: 'dir-buttons' }, buttons) : null];
     }
     const asset = x.sheet.base === 'PIC' ? ASSET_TYPES[x.sheet.asset?.type] : null;
-    const figure = el('figure', { className: 'wide' }, [
+    const figure = el('figure', { className: rows ? '' : 'wide' }, [
+      ...(anim ? [anim[0]] : []),
       x.image ? big
         : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : asset ? 'Nothing to draw yet: wear an Asset part (pictures assigned as Asset: Files → assign, Sheet: Asset).' : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
       ...(asset && x.image ? assetPreviews(x) : []),
       ...(asset ? [assetMadeOf(x)] : []),
-      el('figcaption', { textContent: x.sheet.name || 'Sheet', title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from }),
+      el('figcaption', { title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from },
+        [el('span', { className: 'sheet-label', textContent: x.sheet.name || 'Sheet' }), ...(anim?.[1] ? [' ', anim[1]] : [])]),
     ]);
     if (x.sheet.id === newSheetId) {
       newSheetId = null;
@@ -9184,7 +9241,9 @@ function drawCrop(resetSlider = false) {
   ctx.strokeStyle = '#ffd34d';
   ctx.lineWidth = 2;
   ctx.strokeRect(box.x * scale + 1, box.y * scale + 1, box.w * scale - 2, box.h * scale - 2);
-  cropping.view = { scale, box, full, out };
+  // Where the box starts (not cropped): sliding or dragging back there is not cropped either.
+  const start = cropping.source ? { w: full.width, h: full.height } : cropOutput({ w: 144 }, cropping.template());
+  cropping.view = { scale, box, full, out, initial: cropBox(null, full.width, full.height, start.w, start.h) };
   const result = $('crop-result');
   result.width = out.w;
   result.height = out.h;
@@ -9194,7 +9253,8 @@ function drawCrop(resetSlider = false) {
     $('crop-size').max = most;
     $('crop-size').value = box.w;
   }
-  $('crop-note').textContent = frameBox
+  $('crop-note').textContent = !cropping.get() ? `Not cropped: ${full.width} × ${full.height}${frameBox ? ', one frame' : ', the whole portrait'}. Drag the box or the slider to crop.`
+    : frameBox
     ? `One frame, ${full.width} × ${full.height}: every frame is cut to the box, ${box.w} × ${box.h}.`
     : `Whole portrait ${full.width} × ${full.height}; the box is ${box.w} × ${box.h}, made ${out.w} × ${out.h}${cropping.template()?.fw ? '' : ' (set Width and Height in Sheet templates to make it another size)'}.`;
 }
@@ -9209,6 +9269,9 @@ function cropOneFrame({ image, frame }) {
 
 let cropRedraw = 0;
 function setCrop(crop) {
+  const i = cropping.view?.initial;
+  if (crop && i && crop.w === i.w && (crop.reset || (crop.x === i.x && crop.y === i.y))) crop = null;
+  if (crop) delete crop.reset;
   cropping.set(crop);
   saveSettings();
   drawCrop();
@@ -9249,11 +9312,8 @@ $('crop-size').addEventListener('input', (e) => {
   if (!v) return;
   const w = Number(e.target.value);
   // Grows and shrinks around its middle.
-  setCrop({ x: Math.round(v.box.x + (v.box.w - w) / 2), y: Math.round(v.box.y + (v.box.h - (w * v.out.h) / v.out.w) / 2), w });
-});
-$('crop-reset').addEventListener('click', () => {
-  setCrop(null);
-  drawCrop(true);
+  // Back at the size it started: not cropped (the box goes back where it was).
+  setCrop({ x: Math.round(v.box.x + (v.box.w - w) / 2), y: Math.round(v.box.y + (v.box.h - (w * v.out.h) / v.out.w) / 2), w, reset: true });
 });
 
 $('restore-sheets').addEventListener('click', () => {
