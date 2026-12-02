@@ -477,6 +477,10 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .depth-preview figure.dim { opacity: 0.45; }
 .region-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 5px; vertical-align: -1px; }
 #depth-canvas.painting { cursor: crosshair; }
+/* The brush under the mouse: the pixels a click paints or erases. */
+.brush-host { position: relative; }
+.brush-ring { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #fff; outline: 1px solid #000; }
+.brush-ring.round { border-radius: 50%; }
 .depth-preview figure { margin: 0; }
 .depth-preview canvas { image-rendering: pixelated; background: repeating-conic-gradient(#0000 0 25%, #8882 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
 .export-preview-list { display: grid; gap: 14px; overflow: auto; max-height: calc(75 * var(--vh)); }

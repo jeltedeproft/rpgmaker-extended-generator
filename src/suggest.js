@@ -4,6 +4,7 @@
 
 import { DEFAULT_SIZE, SHEETS, PART_ORDER, MAIN_SLOT, SLOTS } from './format.js';
 import { fitsXp } from './xp.js';
+import { ASSET_TYPES, ENGINES, assetsOf, assetGrid } from './assets.js';
 
 /** Side of the coarse grid a shape is compared on. */
 export const PROFILE_SIZE = 12;
@@ -359,9 +360,18 @@ export function readingsOf(width, height, fileName = '') {
   if (!/^!?\$/.test(fileName) && width % 12 === 0 && height % 8 === 0) add('cut', `8 characters: cut into 8 first (4 × 2 of ${frames(4, 2)})`, 4, 2);
   // A face set: 8 square faces (96px in VX Ace, 144px in MV/MZ).
   if (width % 4 === 0 && height % 2 === 0 && width / 4 === height / 2 && width / 4 >= 48) add('cut', `A face set: cut into 8 portraits (4 × 2 of ${frames(4, 2)})`, 4, 2);
+  // Not a character: an asset (tileset, icon set, window skin...), by its name and size.
+  const assets = assetsOf(width, height, fileName);
+  for (const a of assets) {
+    const e = ASSET_TYPES[a.type].engines[a.engine];
+    const g = assetGrid(a.type, a.engine, width, height);
+    all.push({ use: 'PIC', asset: a.type, engine: a.engine, sure: a.sure, label: `Asset: ${ASSET_TYPES[a.type].label}`, cols: e.w ? 1 : g.cols, rows: e.w ? 1 : g.rows, standard: ENGINES[a.engine] });
+  }
+  all.push({ use: 'PIC', asset: null, label: 'Asset: another picture (enemy, background, picture…)', cols: 1, rows: 1, standard: '' });
   add('cut', 'Something else: cut it into pieces', 1, 1);
-  const best = guessSheet(width, height, fileName).sheet;
-  const i = all.findIndex((r) => r.use === best);
+  const sure = all.findIndex((r) => r.sure);
+  const best = sure >= 0 ? null : guessSheet(width, height, fileName).sheet;
+  const i = sure >= 0 ? sure : all.findIndex((r) => r.use === best);
   if (i > 0) all.unshift(...all.splice(i, 1));
   if (i >= 0) all[0].best = true;
   return all;

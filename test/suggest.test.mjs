@@ -163,9 +163,9 @@ test('parts with other frame sizes suggest a sheet template', async () => {
 test('a picture is offered in every way it could be read, the likeliest first', async () => {
   const { readingsOf } = await import('../src/suggest.js');
   const uses = (w, h, name) => readingsOf(w, h, name).map((r) => r.use);
-  assert.deepEqual(uses(144, 192, 'x.png'), ['TV', 'XP', 'FG', 'cut', 'cut']);
+  assert.deepEqual(uses(144, 192, 'x.png'), ['TV', 'XP', 'FG', 'cut', 'PIC', 'cut']);
   assert.equal(readingsOf(144, 192)[0].best, true);
-  assert.deepEqual(uses(576, 384, 'Actor1.png'), ['SV', 'FG', 'cut', 'cut']);
+  assert.deepEqual(uses(576, 384, 'Actor1.png'), ['SV', 'FG', 'cut', 'PIC', 'PIC', 'cut']);
   assert.ok(uses(576, 384, 'Actor1.png').includes('cut'));
   assert.deepEqual(uses(128, 192, 'xp.png')[0], 'XP');
   assert.deepEqual(uses(144, 384, 'eight.png')[0], 'DIR8');
@@ -185,4 +185,18 @@ test('readings say which standard their frame size is, and a face set is offered
   const face = readingsOf(384, 192, 'Actor1_face.png').find((r) => /face set/.test(r.label));
   assert.deepEqual([face.cols, face.rows, face.standard], [4, 2, 'VX / VX Ace']);
   assert.ok(!readingsOf(144, 192).some((r) => /RPG Maker/.test(r.label)));
+});
+
+test('assets are recognised by name and size: tilesets, icon sets, title screens', async () => {
+  const { readingsOf } = await import('../src/suggest.js');
+  const best = (w, h, n) => readingsOf(w, h, n).find((r) => r.best);
+  assert.equal(best(768, 576, 'Dungeon_A1.png').asset, 'tilesA1');
+  assert.equal(best(768, 768, 'Outside_B.png').asset, 'tilesBE');
+  assert.deepEqual([best(512, 384, 'Inside_A2.png').asset, best(512, 384, 'Inside_A2.png').engine], ['tilesA2', 'VXA']);
+  assert.equal(best(512, 640, 'IconSet.png').asset, 'iconset');
+  // By size alone: a tileset's exact size.
+  assert.equal(best(768, 576, 'foo.png').use, 'PIC');
+  // Characters stay characters; every picture can be an asset of another kind.
+  assert.equal(best(144, 192, 'Actor.png').use, 'TV');
+  assert.ok(readingsOf(300, 200, 'Slime.png').some((r) => r.use === 'PIC' && !r.asset));
 });

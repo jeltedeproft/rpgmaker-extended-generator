@@ -1537,9 +1537,30 @@ try {
     // Mirrored onto the right picture; there a right click (with Points) erases paint, no point put.
     const mirrored = await evaluate(`(() => { document.getElementById('depth-regions-mirror').click(); document.querySelector('#depth-view [data-view="right"]').click(); const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect(); const o = { clientX: r.left + r.width * 0.55, clientY: r.top + r.height * 0.3, pointerId: 1, button: 2, bubbles: true }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); return document.querySelectorAll('#depth-list tr').length; })()`);
     await sleep(300);
+    // Down frame 1, painted: Onto all alike finds frame 3 (its mirror image); the brush shows its outline.
+    const alike = await evaluate(`(() => {
+      document.querySelector('#depth-view [data-view="down"]').click();
+      document.querySelector('#depth-frame [data-frame="0"]').click();
+      document.querySelector('#depth-brush [data-brush="2"]').click();
+      const c = document.getElementById('depth-canvas'); const r = c.getBoundingClientRect();
+      const o = { clientX: r.left + r.width * 0.45, clientY: r.top + r.height * 0.6, pointerId: 1, bubbles: true };
+      c.dispatchEvent(new PointerEvent('pointermove', o));
+      const ring = c.parentElement.querySelector('.brush-ring');
+      const ringOn = !!ring && !ring.hidden && ring.offsetWidth > 0;
+      c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o));
+      document.querySelector('#depth-brush [data-brush=""]').click();
+      const b = document.getElementById('depth-regions-alike');
+      const out = [ringOn, !b.disabled, /Down frame 3/.test(b.title) && !/Left|Right|Up/.test(b.title)].join();
+      if (!b.disabled) b.click();
+      return out + ' | ' + b.title.slice(0, 160);
+    })()`);
+    check('depth paint: the brush outline shows; Onto all alike finds down frame 3, mirrored', alike.startsWith('true,true,true'), alike);
+    await evaluate(`(() => { document.querySelector('#depth-frame [data-frame="all"]').click(); return 1; })()`);
+    await sleep(300);
     await evaluate(`(() => { document.getElementById('depth-dialog').close(); document.getElementById('focus-dialog').close(); return 1; })()`);
     await sleep(1500);
     const saved = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('xgen-settings')).sheetOptions?.TV || {})`);
+    check('Onto all alike: down frame 3 painted too', /"down\|both\|2":\{"w"/.test(saved), saved.slice(0, 300));
     check('Depth points: a click on the left picture puts a point on a pixel, listed, saved; the Walk\'s diagonals use them', /"left":\[\{"x":0\.\d+,"y":0\.\d+/.test(saved) && shown === '4,2', `${saved}, ${shown}`);
     check('Depth points: the left picture its own neck line, saved', /"left\|both\|all":\{"neck":0\.7\}/.test(saved), saved);
     check('Depth points: regions painted on the left picture, saved', /"regions":\{"left\|both\|all":\{"w":\d+,"h":\d+,"rle":"0\*\d+,1\*/.test(saved), saved);
@@ -1614,6 +1635,25 @@ try {
     const both = `/Dropped zip/.test(document.getElementById('packs').textContent) && /FG_BeastEars_p01/.test(document.getElementById('packs').textContent)`;
     for (let i = 0; i < 20 && !(await evaluate(both)); i++) await sleep(500);
     check('a zip and a picture dropped together both open', await evaluate(both), await evaluate(`document.getElementById('packs').textContent.slice(0, 300)`));
+  }
+  // Not a character: a tileset (Dungeon_A1.png, 768 x 576) is offered as one, the best guess.
+  {
+    const png = await evaluate(`(async () => { const c = new OffscreenCanvas(768, 576); const x = c.getContext('2d'); x.fillStyle = '#2a5ad8'; x.fillRect(0, 0, 768, 576); x.fillStyle = '#d8a02a'; for (let i = 0; i < 16; i++) x.fillRect(i * 48 + 4, 4, 40, 40); const b = await c.convertToBlob({ type: 'image/png' }); const s = new Uint8Array(await b.arrayBuffer()); let t = ''; for (const v of s) t += String.fromCharCode(v); return btoa(t); })()`);
+    writeFileSync(join(OUT, 'Dungeon_A1.png'), Buffer.from(png, 'base64'));
+    const data = { items: [], files: [join(OUT, 'Dungeon_A1.png')], dragOperationsMask: 1 };
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await send('Input.dispatchDragEvent', { type, x: 600, y: 400, data });
+    for (let i = 0; i < 20 && !(await evaluate(`document.getElementById('use-dialog').open`)); i++) await sleep(500);
+    const first = await evaluate(`(() => { const o = document.querySelector('#use-options .use-option'); return o ? o.textContent + (o.classList.contains('best') ? ' [best]' : '') : 'no dialog'; })()`);
+    check('a tileset (Dungeon_A1.png) is offered as an Asset: Tileset A1, the best guess', /Tileset A1.*\[best\]/.test(first), first);
+    await evaluate(`(() => { document.querySelector('#use-options .use-option')?.click(); return 1; })()`);
+    await sleep(1200);
+    const form = await evaluate(`document.getElementById('assign-dialog').open + ' ' + document.getElementById('assign-sheet').value + ' ' + document.getElementById('assign-part').value`);
+    await evaluate(`(() => { document.getElementById('assign-ok')?.click(); return 1; })()`);
+    await sleep(2000);
+    const sheet = await evaluate(`(JSON.parse(localStorage.getItem('xgen-settings')).extraSheets || []).filter((x) => x.base === 'PIC').map((x) => x.asset.type + ':' + (x.asset.parts || []).join('+')).join(',')`);
+    check('assigned as an Asset part (Tileset); a Tileset A1 sheet made of it is added', form === 'true PIC Tileset' && sheet === 'tilesA1:Tileset', form + ' | ' + sheet);
+    await evaluate(`(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); return 1; })()`);
+    await sleep(500);
   }
   // The page starts with an added sheet saved (v0.3.32 stopped starting then): it can be removed and added.
   {

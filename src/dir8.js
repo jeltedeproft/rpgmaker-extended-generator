@@ -277,6 +277,16 @@ export function mirrorLabels(labels, w, h, from, to) {
   return swapSides(out);
 }
 
+/** An image flipped across (left to right). */
+export function mirrorImage(image) {
+  const out = { width: image.width, height: image.height, data: new Uint8ClampedArray(image.data.length) };
+  const w = image.width;
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < w; x++) out.data.set(image.data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4), (y * w + (w - 1 - x)) * 4);
+  }
+  return out;
+}
+
 /** The box around the drawn (not transparent) pixels of an image, or null. */
 export function opaqueBox(image) {
   let x0 = image.width, y0 = image.height, x1 = -1, y1 = -1;

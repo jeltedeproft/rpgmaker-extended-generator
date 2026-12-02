@@ -28,6 +28,14 @@ export const ASSET_TYPES = {
     engines: { MZ: { cw: 96, ch: 64, cols: 6, rows: 6 } } },
   enemy: { label: 'Enemy', folder: 'img/enemies or img/sv_enemies', note: 'one picture, any size (even widths draw sharpest)',
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
+  tilesA1: { label: 'Tileset A1 (animated water)', folder: 'img/tilesets', note: 'autotiles: water, waterfalls and their edges',
+    engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 12 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 12 } } },
+  tilesA2: { label: 'Tileset A2 (ground)', folder: 'img/tilesets', note: 'autotiles: ground, grass, roads',
+    engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 12 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 12 } } },
+  tilesA3: { label: 'Tileset A3 (buildings)', folder: 'img/tilesets', note: 'autotiles: roofs and building walls',
+    engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 8 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 8 } } },
+  tilesA4: { label: 'Tileset A4 (walls)', folder: 'img/tilesets', note: 'autotiles: wall tops and walls',
+    engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 15 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 15 } } },
   tilesBE: { label: 'Tileset B–E (upper layer)', folder: 'img/tilesets', note: '16 x 16 tiles; leave the top-left tile of B empty',
     engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 16 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 16 } } },
   tilesA5: { label: 'Tileset A5 (plain floor tiles)', folder: 'img/tilesets', note: '8 x 16 tiles',
@@ -43,6 +51,40 @@ export const ASSET_TYPES = {
   picture: { label: 'Picture (any)', folder: 'img/pictures', note: 'any size',
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
 };
+
+// File names RPG Maker gives its assets ("Dungeon_A1.png", "IconSet.png"...).
+const ASSET_NAMES = [
+  [/(^|[_ -])A1$/i, 'tilesA1'], [/(^|[_ -])A2$/i, 'tilesA2'], [/(^|[_ -])A3$/i, 'tilesA3'], [/(^|[_ -])A4$/i, 'tilesA4'], [/(^|[_ -])A5$/i, 'tilesA5'],
+  [/(^|[_ -])[B-E]$/, 'tilesBE'], [/^iconset/i, 'iconset'], [/^balloon/i, 'balloon'], [/^states$/i, 'states'], [/^weapons\d*$/i, 'weapons'], [/^window$/i, 'window'],
+];
+
+/** Whether a picture of this size is this engine's picture of a type. */
+function sizeFits(e, width, height) {
+  if (e.any) return false;
+  if (e.w) return e.w === width && e.h === height;
+  if (e.rows) return e.cw * e.cols === width && e.ch * e.rows === height;
+  return e.cw * e.cols === width && height % e.ch === 0;
+}
+
+/**
+ * The asset types a picture could be, from its file name and size: [{type, engine, sure}], the
+ * likeliest first. sure: named like one (Dungeon_A1.png) or exactly a tileset's or screen's size.
+ */
+export function assetsOf(width, height, fileName = '') {
+  const stem = fileName.split('/').pop().replace(/\.png$/i, '');
+  const engineOf = (type) => Object.entries(ASSET_TYPES[type].engines).find(([, e]) => sizeFits(e, width, height))?.[0];
+  const out = [];
+  for (const [re, type] of ASSET_NAMES) if (re.test(stem)) out.push({ type, engine: engineOf(type) || 'MZ', sure: true });
+  const named = out.length > 0;
+  const bySize = [];
+  for (const type of Object.keys(ASSET_TYPES)) {
+    if (out.some((o) => o.type === type)) continue;
+    const engine = engineOf(type);
+    // Sure by size alone: a tileset's or a screen's exact size (nothing else is that big and shaped).
+    if (engine) bySize.push({ type, engine, sure: !named && (/^tiles/.test(type) || type === 'title' || type === 'battleback') });
+  }
+  return [...out, ...bySize.filter((o) => o.sure), ...bySize.filter((o) => !o.sure)];
+}
 
 /** The grid of an asset type in an engine, for a picture of this size: {w, h, cols, rows} of its cells. */
 export function assetGrid(type, engine, width, height) {

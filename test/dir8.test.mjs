@@ -239,6 +239,10 @@ test('mirror: a frame flipped across scores high, another picture with the same 
   }
   assert.equal(mirrorScore(a, b), 1);
   assert.equal(mirrorScore(a, c), 0);
+  // The same frame (not flipped): mirrorScore of its flipped copy.
+  const { mirrorImage } = await import('../src/dir8.js');
+  assert.equal(mirrorScore(mirrorImage(a), a), 1);
+  assert.deepEqual([...mirrorImage(a).data], [...b.data]);
 });
 
 test('view: contrast ratios, readable colours, high contrast pairs', async () => {

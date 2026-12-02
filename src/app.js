@@ -13,7 +13,7 @@ import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './rec
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
 import './view.js';
-import { diagonalsOf, join8, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore } from './dir8.js';
+import { diagonalsOf, join8, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore, mirrorImage } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -533,6 +533,12 @@ async function askHowToUse(files) {
       await openAssignDialog(entry);
       $('assign-sheet').value = r.use;
       $('assign-sheet').dispatchEvent(new Event('change'));
+      // An asset: a part named after its kind (Tileset, IconSet...), and its sheet once assigned.
+      if (r.use === 'PIC') {
+        $('assign-part').value = ASSET_PART_NAMES[r.asset] || 'Picture';
+        $('assign-part').dispatchEvent(new Event('input'));
+        pendingAsset = r.asset ? { type: r.asset, engine: r.engine || 'MZ' } : null;
+      }
       updateAssignPreview();
     });
     return option;
@@ -540,6 +546,13 @@ async function askHowToUse(files) {
   $('use-dialog').returnValue = '';
   if (!$('use-dialog').open) $('use-dialog').showModal();
 }
+
+/** The part an asset is assigned as, by its type. */
+const ASSET_PART_NAMES = { tilesA1: 'Tileset', tilesA2: 'Tileset', tilesA3: 'Tileset', tilesA4: 'Tileset', tilesA5: 'Tileset', tilesBE: 'Tileset',
+  iconset: 'IconSet', faces: 'Faces', balloon: 'Balloon', states: 'States', weapons: 'Weapons', enemy: 'Enemy', window: 'Window',
+  battleback: 'Battleback', parallax: 'Parallax', title: 'Title', picture: 'Picture' };
+/** An asset picked in "How do you want to use it?": its sheet is added once it is assigned. */
+let pendingAsset = null;
 
 /** The next file to ask about, once the form for this one is done. */
 function askNext() {
@@ -3943,7 +3956,46 @@ $('paint-canvas').addEventListener('pointerdown', (e) => {
   paintAt(e);
   if (!painter.down) savePainting();
 });
-$('paint-canvas').addEventListener('pointermove', (e) => painter.down && paintAt(e));
+$('paint-canvas').addEventListener('pointermove', (e) => {
+  if (painter.tool === 'brush') showBrushRing(e, $('paint-canvas'), $('paint-canvas').width, $('paint-canvas').height, Number($('paint-size').value) || 1, true);
+  if (painter.down) paintAt(e);
+});
+for (const id of ['paint-canvas', 'depth-canvas']) $(id).addEventListener('pointerleave', () => hideBrushRing($(id)));
+
+/**
+ * The outline of the brush under the mouse, on the pixels a click paints (or erases): a square of
+ * `size` pixels (the depth paint), or round, `size` pixels from the middle (the colour paint).
+ */
+function showBrushRing(e, canvas, w, h, size, round) {
+  const host = canvas.parentElement;
+  host.classList.add('brush-host');
+  let ring = host.querySelector(':scope > .brush-ring');
+  if (!ring) host.append(ring = el('div', { className: 'brush-ring' }));
+  const r = canvas.getBoundingClientRect();
+  const hr = host.getBoundingClientRect();
+  const px = Math.floor(((e.clientX - r.left) / r.width) * w);
+  const py = Math.floor(((e.clientY - r.top) / r.height) * h);
+  if (px < 0 || py < 0 || px >= w || py >= h) {
+    ring.hidden = true;
+    return;
+  }
+  const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const cw = r.width / w;
+  const ch = r.height / h;
+  const span = round ? 2 * (size - 1) + 1 : size;
+  const x0 = round ? px - (size - 1) : px - Math.floor((size - 1) / 2);
+  const y0 = round ? py - (size - 1) : py - Math.floor((size - 1) / 2);
+  ring.hidden = false;
+  ring.classList.toggle('round', round && size > 1);
+  Object.assign(ring.style, {
+    left: `${(r.left - hr.left + x0 * cw) / zoom}px`, top: `${(r.top - hr.top + y0 * ch) / zoom}px`,
+    width: `${(span * cw) / zoom}px`, height: `${(span * ch) / zoom}px`,
+  });
+}
+function hideBrushRing(canvas) {
+  const ring = canvas.parentElement.querySelector(':scope > .brush-ring');
+  if (ring) ring.hidden = true;
+}
 $('paint-canvas').addEventListener('pointerup', () => {
   if (!painter.down) return;
   painter.down = false;
@@ -4132,8 +4184,10 @@ $('assign-dialog').addEventListener('close', () => {
   const action = $('assign-dialog').returnValue;
   const entry = assigning;
   const queue = assignQueue;
+  const asset = pendingAsset;
   assigning = null;
   assignQueue = null;
+  pendingAsset = null;
   if (!entry) return;
   if (action === 'ok') {
     const f = assignFields();
@@ -4176,6 +4230,11 @@ $('assign-dialog').addEventListener('close', () => {
     const along = mask || counterpart ? (parsed.isMask ? `, with its image ${counterpart.path.split('/').pop()}` : `, with its colour mask${counterpart ? ` ${counterpart.path.split('/').pop()}` : ''}`) : '';
     toast(`${entry.path.split('/').pop()}: ${bodyType} ${f.part}${along}.`);
     afterFilesChanged();
+    // An asset: a sheet of its kind (made of this part) to see and export it, unless there is one.
+    if (asset && f.sheet === 'PIC' && !extraSheets().some((x) => x.base === 'PIC' && x.asset?.type === asset.type)) {
+      addSheet('PIC', asset.type, asset.engine, [f.part]);
+      toast(`${entry.path.split('/').pop()}: ${bodyType} ${f.part}, an asset. Wear it to see it on the ${ASSET_TYPES[asset.type].label} sheet (added under the preview).`, 9000);
+    }
   }
   if (action === 'remove') removeFileByUser(entry);
   // One by one: on to the next file that still needs assigning.
@@ -4743,6 +4802,13 @@ $('cut-dialog').addEventListener('close', async () => {
     return;
   }
   const { file, cols, rows } = job;
+  if (cols * rows === 1) {
+    // One piece is the whole picture: assign it as it is (cutting it would only rename it).
+    toast(`${file.path.split('/').pop()} is one piece as it is: assign it, or pick more columns or rows to cut it.`, 8000);
+    if (state.library.unrecognized.includes(file)) openAssignDialog(file);
+    else if (asked) askNext();
+    return;
+  }
   const cut = { cols, rows, cells: [...job.cells] };
   (state.settings.cuts ||= {})[`${file.pack}|${file.path}`] = cut;
   saveSettings();
@@ -4794,6 +4860,11 @@ async function cutPieces(packName, path, src, cut, image = null) {
 async function applyCuts(packName, entries) {
   for (const [key, cut] of Object.entries(state.settings.cuts || {})) {
     if (!key.startsWith(`${packName}|`)) continue;
+    // Cuts into one piece (made before they were refused) only renamed the picture.
+    if (cut.cols * cut.rows === 1) {
+      delete state.settings.cuts[key];
+      continue;
+    }
     const path = key.slice(packName.length + 1);
     const entry = entries.find((e) => e.path === path);
     if (entry) await cutPieces(packName, path, entry.src, cut).catch(() => 0);
@@ -8720,6 +8791,37 @@ function depthMirrorTarget() {
   return score >= 0.4 ? { ...to, score } : null;
 }
 
+/**
+ * Every other frame (of the 4 pictures) that looks like this one, as it is (same) or flipped
+ * (mirrored): its paint can go onto all of them at once. Only for one frame (not All frames).
+ */
+function depthAlike() {
+  const walk = depthWalk();
+  if (!walk || depthEdit.frame == null) return [];
+  const key = `${depthEdit.view}|${depthEdit.frame}`;
+  if (depthEdit.alike?.walk === walk && depthEdit.alike.key === key) return depthEdit.alike.list;
+  const me = depthFrame(walk, depthEdit.view, depthEdit.frame);
+  const flipped = mirrorImage(me);
+  const list = [];
+  for (const view of DEPTH_VIEWS) {
+    for (let frame = 0; frame < 3; frame++) {
+      if (view === depthEdit.view && frame === depthEdit.frame) continue;
+      const other = depthFrame(walk, view, frame);
+      // mirrorScore(flipped, other): this frame as it is against the other.
+      const same = mirrorScore(flipped, other);
+      const mirrored = mirrorScore(me, other);
+      // The twin (down frame 1 and 3; left and right frame 1) only needs to look like it, as Mirror
+      // onto does; any other frame nearly every drawn pixel (a chibi facing left is half like it facing down).
+      const twin = (view === depthEdit.view && frame === 2 - depthEdit.frame) || (DEPTH_OPPOSITE[depthEdit.view] === view && frame === depthEdit.frame);
+      const bar = twin ? 0.4 : 0.8;
+      if (same >= bar && same >= mirrored) list.push({ view, frame, mirrored: false, score: same });
+      else if (mirrored >= bar) list.push({ view, frame, mirrored: true, score: mirrored });
+    }
+  }
+  depthEdit.alike = { walk, key, list };
+  return list;
+}
+
 function depthSize() {
   const walk = depthWalk();
   return walk ? { fw: Math.floor(walk.width / 3), fh: walk.height / 4 } : { fw: 48, fh: 48 };
@@ -8765,8 +8867,12 @@ function renderDepth() {
   const own = Object.keys(dep.scopes?.[depthScopeKey()] || {}).length;
   const where = [`the ${DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase()} picture`, depthEdit.diag == null ? 'both diagonals' : DIAGONAL_NAMES[depthEdit.diag].toLowerCase(),
     depthEdit.frame == null ? 'all frames' : `frame ${depthEdit.frame + 1}`].join(' · ');
-  $('depth-scope-note').textContent = `Settings and paint for ${where}.${depthEdit.diag != null || depthEdit.frame != null ? ' Greyed values come from Both / All frames until you change them here.' : ''}`;
-  $('depth-scope-reset').disabled = !own && !dep.regions?.[depthScopeKey()];
+  // Paint shown here but made for Both / All frames (painting here makes it this one's own).
+  const scoped = depthEdit.diag != null || depthEdit.frame != null;
+  const inheritedPaint = scoped && !dep.regions?.[depthScopeKey()] && !!depthRegion(dep, depthEdit.view, depthEdit.diag ?? 'both', depthEdit.frame ?? 'all');
+  $('depth-scope-note').textContent = `Settings and paint for ${where}.${scoped ? ' Greyed values come from Both / All frames until you change them here.' : ''}${inheritedPaint ? ' The paint shown is the one for Both / All frames: painting or Clear paint here gives this one its own.' : ''}`;
+  // Resets the settings only: the paint has Clear paint (so a reset never brings paint back).
+  $('depth-scope-reset').disabled = !own;
   $('depth-neck-n').value = Math.round(depthNeck() * 100);
   for (const b of $('depth-brush').querySelectorAll('[data-brush]')) b.classList.toggle('on', b.dataset.brush === String(depthEdit.brush ?? ''));
   $('depth-canvas').classList.toggle('painting', depthEdit.brush != null);
@@ -8783,6 +8889,13 @@ function renderDepth() {
     ? `Paint ${target} as the mirror image of this (it is this ${depthEdit.frame == null ? 'picture' : 'frame'} flipped; stretched to where it is drawn there; left and right arm & leg swap), for the diagonal on the other side. It replaces the paint there`
     : depthEdit.frame == null ? 'Pick a frame: down and up frame 1 and 3 mirror each other (all frames: on the left and the right picture)'
       : depthEdit.frame === 1 && !DEPTH_OPPOSITE[depthEdit.view] ? 'The standing frame is its own mirror image: pick frame 1 or 3' : 'The other frame does not look like this one flipped';
+  const alike = hasPaint ? depthAlike() : [];
+  const names = alike.map((a) => `${DEPTH_VIEW_NAMES[a.view]} frame ${a.frame + 1}${a.mirrored ? ' (mirrored)' : ''} ${Math.round(a.score * 100)}%`);
+  $('depth-regions-alike').disabled = !alike.length;
+  $('depth-regions-alike').textContent = `Onto all alike${alike.length ? ` (${alike.length})` : ''}`;
+  $('depth-regions-alike').title = alike.length
+    ? `Paint every frame that looks like this one as this one is painted: ${names.join(', ')}. Mirrored ones get it flipped (left and right arm & leg swap, for the diagonal on the other side). It replaces the paint there`
+    : depthEdit.frame == null ? 'Pick a frame (1, 2 or 3): its paint can go onto every frame that looks the same or flipped' : hasPaint ? 'No other frame looks like this one, as it is or flipped' : 'Paint this frame first';
   $('depth-lift-n').value = depthGet('lift');
   // The frame, big; the painted parts over it (Show depth); the points as rings.
   const canvas = $('depth-canvas');
@@ -9024,6 +9137,11 @@ $('depth-canvas').addEventListener('pointerdown', (e) => {
   depthChanged();
 });
 $('depth-canvas').addEventListener('pointermove', (e) => {
+  if (depthEdit.brush != null) {
+    const { fw, fh } = depthSize();
+    const size = Math.max(1, Math.min(8, Math.round(Number($('depth-brush-size').value) || 1)));
+    showBrushRing(e, $('depth-canvas'), fw, fh, size, false);
+  }
   if (depthEdit.painting) {
     paintRegion(e);
     return;
@@ -9142,6 +9260,21 @@ $('depth-regions-mirror').addEventListener('click', () => {
   const diag = depthEdit.diag == null ? 'both' : depthEdit.diag ^ 1;
   storeDepthLabels(mirrorLabels(depthLabels(), fw, fh, box(depthEdit.view, depthEdit.frame), box(to.view, to.frame)), `${to.view}|${diag}|${to.frame ?? 'all'}`);
 });
+$('depth-regions-alike').addEventListener('click', () => {
+  const walk = depthWalk();
+  if (!walk) return;
+  const { fw, fh } = depthSize();
+  const labels = depthLabels();
+  const box = (view, col) => drawnBounds(depthFrame(walk, view, col ?? 1)) || { x: 0, y: 0, w: fw, h: fh };
+  const diag = depthEdit.diag == null ? 'both' : depthEdit.diag;
+  for (const a of depthAlike()) {
+    const out = a.mirrored ? mirrorLabels(labels, fw, fh, box(depthEdit.view, depthEdit.frame), box(a.view, a.frame)) : labels;
+    // Flipped, the diagonal is the one on the other side (down-left onto down-right).
+    const d = a.mirrored && diag !== 'both' ? diag ^ 1 : diag;
+    (depthEdit.depth.regions ||= {})[`${a.view}|${d}|${a.frame}`] = regionStore(out, fw, fh) || { w: fw, h: fh, rle: `0*${fw * fh}` };
+  }
+  depthChanged();
+});
 $('depth-lift-n').addEventListener('change', () => {
   depthSet('lift', Math.min(4, Math.max(0, Math.round(Number($('depth-lift-n').value) || 0))));
   depthChanged();
@@ -9155,7 +9288,6 @@ $('depth-neck-on').addEventListener('change', () => {
 });
 $('depth-scope-reset').addEventListener('click', () => {
   delete depthEdit.depth.scopes?.[depthScopeKey()];
-  delete depthEdit.depth.regions?.[depthScopeKey()];
   depthChanged();
 });
 $('depth-show').addEventListener('change', renderDepth);
@@ -9324,12 +9456,12 @@ $('restore-sheets').addEventListener('click', () => {
   sheetsChanged();
   renderTemplates();
 });
-function addSheet(base = 'TV', assetType = null) {
+function addSheet(base = 'TV', assetType = null, engine = 'MZ', parts = null) {
   tidyExtraSheets();
   const list = (state.settings.extraSheets ||= []);
   const id = newSheetKey();
   const name = assetType ? ASSET_TYPES[assetType].label.replace(/ \(.*\)$/, '') : base === 'TV' ? newSheetName() : WALK_LAYOUTS[base].label;
-  list.push({ id, base, name, ...(assetType ? { asset: { type: assetType, from: 'MZ', to: 'MZ' } } : {}) });
+  list.push({ id, base, name, ...(assetType ? { asset: { type: assetType, from: engine, to: engine, ...(parts ? { parts } : {}) } } : {}) });
   newSheetId = id;
   sheetsChanged();
   renderTemplates();
