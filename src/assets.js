@@ -28,11 +28,11 @@ export const ASSET_TYPES = {
     engines: { MZ: { cw: 96, ch: 64, cols: 6, rows: 6 } } },
   enemy: { label: 'Enemy', folder: 'img/enemies or img/sv_enemies', note: 'one picture, any size (even widths draw sharpest)',
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
-  tilesA1: { label: 'Tileset A1 (animated water)', folder: 'img/tilesets', note: 'autotiles: water, waterfalls and their edges',
+  tilesA1: { label: 'Tileset A1 (animated water)', folder: 'img/tilesets', note: 'autotiles: water, waterfalls and their edges', blocks: [2, 3],
     engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 12 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 12 } } },
-  tilesA2: { label: 'Tileset A2 (ground)', folder: 'img/tilesets', note: 'autotiles: ground, grass, roads',
+  tilesA2: { label: 'Tileset A2 (ground)', folder: 'img/tilesets', note: 'autotiles: ground, grass, roads', blocks: [2, 3],
     engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 12 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 12 } } },
-  tilesA3: { label: 'Tileset A3 (buildings)', folder: 'img/tilesets', note: 'autotiles: roofs and building walls',
+  tilesA3: { label: 'Tileset A3 (buildings)', folder: 'img/tilesets', note: 'autotiles: roofs and building walls', blocks: [2, 2],
     engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 8 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 8 } } },
   tilesA4: { label: 'Tileset A4 (walls)', folder: 'img/tilesets', note: 'autotiles: wall tops and walls',
     engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 15 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 15 } } },
@@ -93,6 +93,22 @@ export function assetGrid(type, engine, width, height) {
   if (e.w) return { w: e.w, h: e.h, cols: 1, rows: 1 };
   const cols = Math.max(1, Math.min(e.cols, Math.floor(width / e.cw) || 1));
   return { w: e.cw, h: e.ch, cols, rows: Math.max(1, Math.floor(height / e.ch) || 1) };
+}
+
+/**
+ * A tileset's autotiles (A1 to A3): blocks of 2 x 3 tiles (2 x 2 in A3), 8 across and 4 down:
+ * {w, h, cols, rows} in pixels and blocks, or null for other types and sizes. A1's strong lines
+ * (block columns) part its animated water (3 frames side by side) from the block after it (still
+ * water or a waterfall), and the left half from the right.
+ */
+export function assetBlocks(type, engine, width, height) {
+  const t = ASSET_TYPES[type];
+  const e = t?.engines?.[engine];
+  if (!t?.blocks || !e || e.any || e.w) return null;
+  const w = e.cw * t.blocks[0];
+  const h = e.ch * t.blocks[1];
+  if (!width || !height || width % w || height % h) return null;
+  return { w, h, cols: width / w, rows: height / h, strong: type === 'tilesA1' ? [3, 4, 7] : [] };
 }
 
 /** A picture resized for pixel art: grown by whole pixels (nearest), then shrunk by averaging. */

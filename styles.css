@@ -391,6 +391,10 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 #split-gap { width: 52px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 5px; }
 .credit { border-top: 1px solid var(--line); padding: 8px 0; display: grid; gap: 4px; }
 .credit-pack { font-weight: 600; }
+.credit-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.credit-head .small-button { margin: 0 0 0 auto; }
+#credit-list { max-height: calc(58 * var(--vh)); overflow: auto; padding-right: 6px; }
+.packs-list { max-height: calc(24 * var(--vh)); overflow: auto; }
 .credit input { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
 .credit-text { white-space: pre-wrap; max-height: 180px; overflow: auto; font-size: 11px; background: var(--hover); padding: 6px; border-radius: 6px; margin: 4px 0 0; }
 /* The assign dialog keeps one size: every box that changes with the file has a fixed size. */
@@ -460,7 +464,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .depth-preview figure { cursor: pointer; border-radius: 6px; padding: 3px; border: 2px solid transparent; }
 .depth-preview figure.on { border-color: var(--accent); }
 .depth-tools .tpl-num { width: 52px; }
-.files-credits { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 6px; }
+.files-credits { margin-top: 4px; }
 .files-credits h4 { margin: 4px 0; }
 .depth-list-wrap { max-height: 220px; overflow: auto; max-width: 336px; }
 .depth-list { border-collapse: collapse; font-size: 12px; }

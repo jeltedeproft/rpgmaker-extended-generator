@@ -2,7 +2,7 @@
 
 import { makeSetup, applySetup, isSetup } from './setup.js';
 import { SHEET_KEYS, SLOTS, DEFAULT_SETTINGS, PART_ORDER, SHEETS, SLOT_BY_ID, REQUIRED_PARTS, ALL_BODIES } from './format.js';
-import { ASSET_TYPES, ENGINES, assetGrid, convertAsset, loopEdges } from './assets.js';
+import { ASSET_TYPES, ENGINES, assetGrid, assetBlocks, assetsOf, convertAsset, loopEdges } from './assets.js';
 import { createLibrary, addPack, removePack, removeFile, restoreFile, variantLabel, variantsForPart, TEXT_FILE_RE, assignFile, buildPartName, parsePartPath, unassignFile, libraryFiles, addFilesToPack, maskPairs, fitMasks, fixWrongSheets, attachWaitingMasks, imageOfMask, restoreToAssign, assignCounterpart, isPairedMask, assignmentBodies, suggestedBody, newBodyName } from './parse.js';
 import { colourMean, matchAdjust, createCustomGradient, gradientsToImage, preferredCategories, recommendColours, adjustGradient, createAdjustedGradient, customGradientToJson, customGradientFromJson, createSourceAdjust, SOURCE_SAMPLE, uniqueGradients } from './gradients.js';
 import {
@@ -547,6 +547,22 @@ async function askHowToUse(files) {
   if (!$('use-dialog').open) $('use-dialog').showModal();
 }
 
+/** A picture just assigned as an Asset: worn straight away, so its sheet shows it. */
+function wearAssigned(entry, part, label) {
+  const name = entry.path.split('/').pop();
+  const v = libraryFiles(state.library).find((x) => x.pack === entry.pack && x.path === entry.path && x.role === 'image')?.variant;
+  if (!v || !state.character || (v.bodyType !== state.character.bodyType && state.character.bodyType !== ALL_BODIES)) {
+    toast(`${name}: ${v?.bodyType || ''} ${part}, an asset. Wear it to see it on the ${label} sheet (under the preview).`, 9000);
+    return;
+  }
+  state.character.parts[v.part] = v.id;
+  state.selectedPart = v.part;
+  withBusy(`Drawing ${name}`, async () => {
+    await ensureVariants(variantsToDecode(state.character, state.library));
+    renderAll();
+  }).then(() => toast(`${name}: worn as ${v.part}. It is on the ${label} sheet under the preview; click it for a close up.`, 9000));
+}
+
 /** The part an asset is assigned as, by its type. */
 const ASSET_PART_NAMES = { tilesA1: 'Tileset', tilesA2: 'Tileset', tilesA3: 'Tileset', tilesA4: 'Tileset', tilesA5: 'Tileset', tilesBE: 'Tileset',
   iconset: 'IconSet', faces: 'Faces', balloon: 'Balloon', states: 'States', weapons: 'Weapons', enemy: 'Enemy', window: 'Window',
@@ -854,7 +870,27 @@ function renderSidebar() {
   renderSets();
   const openPacks = el('button', { type: 'button', className: 'packs-head', textContent: 'Packs and Files', title: 'The packs and files you opened: take one out, or forget them all' });
   openPacks.addEventListener('click', () => openFilesDialog('packs'));
-  $('packs').replaceChildren(openPacks, ...lib.packs.map((p) => el('div', { textContent: `• ${p.name} (${p.fileCount} files)` })));
+  $('packs').replaceChildren(openPacks, el('div', { className: 'packs-list' }, listedPacks().map((p) => el('div', { textContent: `• ${p.pack.name} (${filesText(p.count)})`, title: p.pack.name }))));
+}
+
+const filesText = (n) => `${n} file${n === 1 ? '' : 's'}`;
+
+/**
+ * The packs to list, in the order opened: {pack, count, removed}. count: its files less the ones
+ * deleted; removed: the ones under Removed. A pack whose files are all deleted is left out.
+ */
+function listedPacks() {
+  const lib = state.library;
+  const counts = new Map(lib.packs.map((p) => [p.name, { removed: 0, deleted: 0, files: new Set() }]));
+  for (const f of libraryFiles(lib)) if (!f.variant.removed) counts.get(f.pack)?.files.add(f.path);
+  for (const u of lib.unrecognized) counts.get(u.pack)?.files.add(u.path);
+  const tally = (pack, deleted) => { const c = counts.get(pack); if (c) c[deleted ? 'deleted' : 'removed']++; };
+  for (const r of lib.removed) tally(r.pack, r.deleted);
+  for (const v of lib.variants.values()) if (v.removed) tally(v.pack, v.deleted);
+  return lib.packs.map((pack) => {
+    const c = counts.get(pack.name);
+    return { pack, count: Math.max(0, pack.fileCount - c.deleted), removed: c.removed, gone: !c.files.size && !c.removed && c.deleted > 0 };
+  }).filter((p) => !p.gone);
 }
 
 /** The part editor's tabs: [id, label, what's in it]. "All" shows everything on one long page. */
@@ -2427,22 +2463,7 @@ async function renderPreview() {
     try {
       // 8 directions: the walk sheet, with the diagonals drawn the same way under it (or only the
       // diagonals, as a sheet of their own next to the walk).
-      return finishExtra(x, (() => {
-        if (x.base === 'TV' && x.dir8) {
-          const settings = extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 });
-          const walk = composeSheet('TV', state.character, state.library, byId, settings).image;
-          return walk && withDiagonals(walk, x, byId, settings);
-        }
-        // RPG Maker XP: the walk sheet, as 4 x 4 frames.
-        const other = WALK_LAYOUTS[x.base];
-        if (other) {
-          const { image } = composeSheet('TV', state.character, state.library, byId, extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 }));
-          return image && other.fromWalk(image);
-        }
-        if (x.base === 'FG' && x.crop) return croppedPortrait(x.crop, x, byId).image;
-        if (x.base === 'PIC') return assetImage(x, composeSheet('PIC', assetCharacter(x), state.library, byId, { ...state.settings, templates: {} }).image);
-        return composeSheet(x.base, state.character, state.library, byId, extraSettings(x)).image;
-      })());
+      return finishExtra(x, extraImage(x, state.character, byId));
     } catch (err) {
       console.error(err);
       problems.push(`${x.name || 'Sheet'}: could not be drawn (${err.message})`);
@@ -2487,42 +2508,62 @@ async function renderPreview() {
   if (!$('taller-panel').contains(document.activeElement)) renderTaller();
 }
 
-/** Credits: every pack the character uses, the parts taken from it, and the pack's readme. */
+/**
+ * Files → Packs: every pack opened, top to bottom (the ones the character uses first), each with
+ * its file count, its author / licence line for the credits, its readmes and Take out.
+ */
 let lastCredits = '';
 function renderCredits() {
   const credits = creditsFor(state.character, state.library);
+  $('copy-credits').disabled = !credits.length;
+  if ($('credits').hidden) return;
   const notes = (state.settings.packCredits ||= {});
-  // Rebuild only when the list changes, so open readmes and half-typed notes survive redraws.
-  const signature = JSON.stringify(credits);
+  const used = new Map(credits.map((c) => [c.pack, c]));
+  const query = $('files-search').value.trim().toLowerCase();
+  const packs = listedPacks().filter((p) => !query || p.pack.name.toLowerCase().includes(query))
+    .sort((a, b) => used.has(b.pack.name) - used.has(a.pack.name));
+  // Rebuild only when the list changes, so open readmes and half-typed lines survive redraws.
+  const signature = JSON.stringify([credits, packs.map((p) => [p.pack.name, p.count, p.removed]), query]);
   if (signature === lastCredits) return;
   lastCredits = signature;
-  $('copy-credits').disabled = !credits.length;
-  if (!credits.length) {
-    $('credit-list').replaceChildren(el('p', { className: 'muted small', textContent: 'No parts selected.' }));
-    return;
-  }
-  $('credit-list').replaceChildren(...credits.map((c) => {
-    const pack = state.library.packs.find((p) => p.name === c.pack);
-    const note = el('input', { type: 'text', value: notes[c.pack] || '', placeholder: 'Author / licence, e.g. "by Someone, CC-BY 4.0"' });
-    note.addEventListener('change', () => {
-      notes[c.pack] = note.value;
-      saveSettings();
+  const forgetAll = el('button', { type: 'button', className: 'small-button', textContent: 'Forget all',
+    title: 'Every pack, what you assigned or removed in them, your Gallery, sets, randomize rules and sheet templates. Undo brings the last four back' });
+  forgetAll.addEventListener('click', () => forgetEverything());
+  $('credit-list').replaceChildren(...packs.map(({ pack, count, removed }) => {
+    const c = used.get(pack.name);
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Take out', title: pack.folderKey ? 'Take it out and forget the folder (and what you assigned in it)' : 'Take its parts out' });
+    remove.addEventListener('click', async () => {
+      if (pack.folderKey) await forgetAndUnload(pack.folderKey);
+      else {
+        forgetPackSettings(pack.name);
+        unloadPack(pack.name);
+      }
+      renderRecentFolders();
+      renderFiles();
+      toast(`Took "${pack.name}" out.`);
     });
-    const what = [c.parts.join(', '), c.colours ? 'colours' : ''].filter(Boolean).join('; ');
+    const note = el('input', { type: 'text', value: notes[pack.name] || '', placeholder: 'Author / licence for the credits, e.g. "by Someone, CC-BY 4.0"' });
+    note.addEventListener('input', () => { notes[pack.name] = note.value; });
+    note.addEventListener('change', () => saveSettings());
+    const what = c ? [c.parts.join(', '), c.colours ? 'colours' : ''].filter(Boolean).join('; ') : '';
     const block = el('div', { className: 'credit' }, [
-      el('div', { className: 'credit-pack', textContent: c.pack }),
-      el('div', { className: 'muted small', textContent: what }),
+      el('div', { className: 'credit-head' }, [
+        el('span', { className: 'credit-pack', textContent: pack.name }),
+        el('span', { className: 'muted small', textContent: `${filesText(count)}${removed ? `, ${removed} removed` : ''}${pack.folderKey ? ' · remembered folder' : ''}` }),
+        remove,
+      ]),
+      el('div', { className: 'muted small', textContent: c ? `This character uses: ${what}` : 'Not used by this character' }),
       note,
     ]);
-    for (const t of pack?.textContents || []) {
+    for (const t of pack.textContents || []) {
       block.append(el('details', { className: 'small' }, [
         el('summary', { textContent: t.path.split('/').pop() }),
         el('pre', { className: 'credit-text', textContent: t.text }),
       ]));
     }
-    if (!pack?.textContents?.length) block.append(el('div', { className: 'muted small', textContent: 'No readme or credits file in this pack.' }));
+    if (!pack.textContents?.length) block.append(el('div', { className: 'muted small', textContent: 'No readme or credits file in this pack.' }));
     return block;
-  }));
+  }), ...(state.library.packs.length ? [forgetAll] : [el('p', { className: 'muted', textContent: 'No packs open.' })]));
 }
 
 function currentCreditsText() {
@@ -2591,7 +2632,8 @@ function renderLayers() {
   const isHidden = (item) => !!state.character.hidden?.[item] || state.character.sheetParts?.[item]?.[sheet] === HIDDEN || !!state.character.hiddenOn?.[sheet]?.[item];
   // Only the images that have something on them (no Battler when nothing is drawn there).
   for (const o of $('layer-sheet').options) {
-    o.hidden = o.value !== sheet && !layersForSheet(o.value, state.character, state.library).length;
+    o.hidden = o.value !== sheet && !layersForSheet(o.value, state.character, state.library).length
+      && !(o.value === 'PIC' && [...state.library.variants.values()].some(isAsset));
   }
   $('layer-show-all').hidden = !hiddenOrCut().length;
   const custom = !!state.character.drawOrder?.[sheet];
@@ -3360,7 +3402,10 @@ let assignRanked = [];
 function renderPartChips() {
   const typed = $('assign-part').value.trim().toLowerCase();
   const suggested = [...new Set(assignRanked.map((r) => r.part))];
-  const all = [...new Set([...suggested, ...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])];
+  // An asset: the asset parts (Tileset, IconSet...), not the character's.
+  const all = $('assign-sheet').value === 'PIC'
+    ? [...new Set([...[...state.library.variants.values()].filter(isAsset).map((v) => v.part), ...Object.values(ASSET_PART_NAMES)])]
+    : [...new Set([...suggested, ...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])];
   const exact = all.some((p) => p.toLowerCase() === typed);
   const shown = exact || !typed ? all : all.filter((p) => p.toLowerCase().includes(typed));
   $('assign-part-chips').replaceChildren(...shown.map((p) => {
@@ -3429,6 +3474,13 @@ async function renderSuggestions(entry, fill = false) {
   const sheet = other ? 'TV' : $('assign-sheet').value;
   const pixels = other && assigningPixels ? other.toWalk(assigningPixels) : assigningPixels;
   box.replaceChildren();
+  if (sheet === 'PIC') {
+    assignRanked = [];
+    const kind = pendingAsset || (assigningPixels && assetsOf(assigningPixels.width, assigningPixels.height, entry.path)[0]);
+    box.append(el('span', { className: 'muted', textContent: `An asset${kind ? `: ${ASSET_TYPES[kind.type].label}` : ''}. Drawn as it is, on a sheet of its own under the preview, and kept in its colours.` }));
+    renderPartChips();
+    return;
+  }
   if (assigningGuess) box.append(el('span', { className: 'muted', textContent: `Suggested image: ${SHEET_NAMES[assigningGuess.sheet] || 'Variation icon'} (${assigningGuess.why}).` }));
   const fileName = entry.path.split('/').pop();
   // The file name, or else its folders' names ("Female Brows/Female Brow 10.png" is eyebrows).
@@ -3523,7 +3575,10 @@ $('assign-part').addEventListener('input', () => {
   suggestSlot();
   renderPartChips();
 });
-$('assign-sheet').addEventListener('change', () => assigning && renderSuggestions(assigning));
+$('assign-sheet').addEventListener('change', () => {
+  if (assigning) renderSuggestions(assigning);
+  renderPartChips();
+});
 
 /** Parts whose variant was taken away (reassigned) are taken off the character. */
 function dropMissingParts() {
@@ -3643,6 +3698,9 @@ function remember(entry, value) {
 
 // ---------- colour masks made by the generator, for parts drawn without one ----------
 
+/** An Asset part: only pictures assigned as Asset (tilesets, icons, window skins...). */
+const isAsset = (variant) => variant.layers.length > 0 && variant.layers.every((l) => l.sheet === 'PIC');
+
 /** A picture that can't be recoloured: no colour mask and no slot (not painted VX Ace either). */
 const unmasked = (l) => l.base && !l.base.cells && !l.slotId && (!l.mask || l.mask.auto);
 
@@ -3650,8 +3708,9 @@ const unmasked = (l) => l.base && !l.base.cells && !l.slotId && (!l.mask || l.ma
 function autoMaskPlan(variant) {
   const saved = state.settings.autoMasks?.[variant.id];
   if (saved !== undefined) return saved || null; // false: removed by you
-  // Recolour all (on unless turned off): every part without a colour mask gets one.
-  return state.settings.recolourAll !== false ? { count: 'auto', slots: null, automatic: true } : null;
+  // Recolour all (on unless turned off): every part without a colour mask gets one. Not assets
+  // (tilesets, icons, window skins...): they keep their colours unless made recolourable.
+  return state.settings.recolourAll !== false && !isAsset(variant) ? { count: 'auto', slots: null, automatic: true } : null;
 }
 
 /** Recolour all on or off: parts without a colour mask get one made by the generator, or not. */
@@ -3702,7 +3761,7 @@ function makeAutoMask(variant) {
     .then((pictures) => (plan.count === 'auto' ? colourGroups(pictures, MAX_GROUPS, AUTO_SPREAD, true) : colourGroups(pictures, plan.count))));
   variant.autoSlots = async () => {
     const g = await variant.autoGroups();
-    return plan.slots ? g.map((_, i) => plan.slots[i] ?? null) : defaultGroupSlots(variant.part, g.length, g);
+    return plan.slots ? g.map((_, i) => plan.slots[i] ?? null) : defaultGroupSlots(variant.part, g.length, g, isAsset(variant));
   };
   for (const l of layers) {
     l.mask = {
@@ -4155,6 +4214,7 @@ function deleteRemoved(file) {
     }
     saveSettings();
     renderFiles();
+    renderSidebar();
   };
   setDeleted(true);
   toast(`Deleted ${name} from the Removed list. It stays out of the generator; forgetting the folder brings it back.`, 8000, { label: 'Undo', run: () => setDeleted(false) });
@@ -4231,9 +4291,10 @@ $('assign-dialog').addEventListener('close', () => {
     toast(`${entry.path.split('/').pop()}: ${bodyType} ${f.part}${along}.`);
     afterFilesChanged();
     // An asset: a sheet of its kind (made of this part) to see and export it, unless there is one.
-    if (asset && f.sheet === 'PIC' && !extraSheets().some((x) => x.base === 'PIC' && x.asset?.type === asset.type)) {
-      addSheet('PIC', asset.type, asset.engine, [f.part]);
-      toast(`${entry.path.split('/').pop()}: ${bodyType} ${f.part}, an asset. Wear it to see it on the ${ASSET_TYPES[asset.type].label} sheet (added under the preview).`, 9000);
+    if (f.sheet === 'PIC') {
+      const kind = asset || (assigningPixels && assetsOf(assigningPixels.width, assigningPixels.height, entry.path)[0]) || { type: 'picture', engine: 'MZ' };
+      if (!extraSheets().some((x) => x.base === 'PIC' && x.asset?.type === kind.type)) addSheet('PIC', kind.type, kind.engine, [f.part]);
+      wearAssigned(entry, f.part, ASSET_TYPES[kind.type].label);
     }
   }
   if (action === 'remove') removeFileByUser(entry);
@@ -4326,7 +4387,7 @@ function fileCard(file, observer) {
 
 const TAB_LABELS = { packs: 'Packs', queue: 'To assign', odd: 'Odd names', hand: 'Assigned by you', all: 'All files', removed: 'Removed', folders: 'Folders' };
 const TAB_NOTES = {
-  packs: 'The packs you opened: folders, dropped files and zips. Take one out, or forget them all. The files on your computer are never touched.',
+  packs: 'The packs you opened (folders, dropped files and zips), the ones this character uses first. Give any of them an author or licence line for the credits, take one out, or forget them all. The files on your computer are never touched.',
   queue: 'Files the generator could not read from their name. Assign them one by one, or pick one.',
   odd: 'Files with unusual names, read by guessing. Reassign any that were guessed wrong.',
   hand: 'Files you assigned. Reassign or unassign them if one went wrong.',
@@ -4352,31 +4413,13 @@ function renderFiles() {
     b.textContent = tab in counts ? `${TAB_LABELS[tab]} (${counts[tab]})` : TAB_LABELS[tab];
   }
   $('credits').hidden = filesTab !== 'packs';
+  $('files-list').hidden = filesTab === 'packs';
   if (filesTab === 'packs') {
     $('files-start').hidden = true;
     $('files-more').hidden = true;
+    $('files-masks').hidden = true;
     $('files-note').textContent = TAB_NOTES.packs;
-    const packs = state.library.packs.filter((p) => !query || p.name.toLowerCase().includes(query));
-    const forgetAll = el('button', { type: 'button', className: 'small-button', textContent: 'Forget all',
-      title: 'Every pack, what you assigned or removed in them, your Gallery, sets, randomize rules and sheet templates. Undo brings the last four back' });
-    forgetAll.addEventListener('click', () => forgetEverything());
-    $('files-list').replaceChildren(
-      ...packs.map((p) => {
-        const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Take out', title: p.folderKey ? 'Take it out and forget the folder (and what you assigned in it)' : 'Take its parts out' });
-        remove.addEventListener('click', async () => {
-          if (p.folderKey) await forgetAndUnload(p.folderKey);
-          else {
-            forgetPackSettings(p.name);
-            unloadPack(p.name);
-          }
-          renderRecentFolders();
-          renderFiles();
-          toast(`Took "${p.name}" out.`);
-        });
-        return el('div', { className: 'file-row' }, [el('span', { textContent: `${p.name} (${p.fileCount} file${p.fileCount === 1 ? '' : 's'})${p.folderKey ? ' · remembered folder' : ''}` }), remove]);
-      }),
-      ...(state.library.packs.length ? [forgetAll] : [el('p', { className: 'muted', textContent: 'No packs open.' })]),
-    );
+    renderCredits();
     return;
   }
   if (filesTab === 'folders') {
@@ -4720,11 +4763,14 @@ async function openCutDialog(file) {
   }
   const name = file.path.split('/').pop();
   const saved = state.settings.cuts?.[`${file.pack}|${file.path}`];
-  const [cols, rows] = saved ? [saved.cols, saved.rows] : guessGrid(image.width, image.height, name);
+  const blocks = assetsOf(image.width, image.height, name).filter((a) => a.sure).map((a) => assetBlocks(a.type, a.engine, image.width, image.height)).find(Boolean);
+  const [cols, rows] = saved ? [saved.cols, saved.rows] : blocks ? [blocks.cols, blocks.rows] : guessGrid(image.width, image.height, name);
   cutting = { file, image, cols, rows, cells: null };
   setCutGrid(cols, rows, saved?.cells);
   $('cut-title').textContent = `Cut ${name} (${image.width} x ${image.height})`;
-  $('cut-presets').replaceChildren(...CUT_PRESETS.map(([c, r, label]) => {
+  const tiles = assetsOf(image.width, image.height, name).map((a) => assetBlocks(a.type, a.engine, image.width, image.height)).find(Boolean);
+  const presets = tiles ? [[tiles.cols, tiles.rows, `Autotiles of a tileset (${tiles.cols} x ${tiles.rows})`], ...CUT_PRESETS] : CUT_PRESETS;
+  $('cut-presets').replaceChildren(...presets.map(([c, r, label]) => {
     const b = el('button', { type: 'button', className: 'small-button', textContent: label });
     b.addEventListener('click', () => setCutGrid(c, r));
     return b;
@@ -4774,6 +4820,9 @@ function drawCut() {
     }
   }
   const n = cells.size;
+  const all = n === cols * rows;
+  $('cut-all').textContent = all ? 'Leave every piece out' : 'Take every piece';
+  $('cut-all').title = all ? 'Every piece is taken: leave them all out, then click the ones to take' : 'Take every piece, also the empty ones';
   $('cut-ok').textContent = `Cut out ${n} piece${n === 1 ? '' : 's'}`;
   $('cut-ok').disabled = !n;
   const one = cellRect(image.width, image.height, cols, rows, 0, 0);
@@ -4791,7 +4840,10 @@ $('cut-canvas').addEventListener('click', (e) => {
   drawCut();
 });
 for (const id of ['cut-cols', 'cut-rows']) $(id).addEventListener('change', () => setCutGrid(Number($('cut-cols').value), Number($('cut-rows').value)));
-$('cut-all').addEventListener('click', () => setCutGrid(cutting.cols, cutting.rows, Array.from({ length: cutting.cols * cutting.rows }, (_, i) => `${i % cutting.cols},${Math.floor(i / cutting.cols)}`)));
+$('cut-all').addEventListener('click', () => {
+  const every = Array.from({ length: cutting.cols * cutting.rows }, (_, i) => `${i % cutting.cols},${Math.floor(i / cutting.cols)}`);
+  setCutGrid(cutting.cols, cutting.rows, cutting.cells.size === every.length ? [] : every);
+});
 $('cut-dialog').addEventListener('close', async () => {
   const job = cutting;
   cutting = null;
@@ -7501,8 +7553,10 @@ function extraFrameOf(x) {
   const img = x?.image;
   if (!img) return null;
   if (x.sheet.base === 'PIC') {
-    const g = assetGrid(x.sheet.asset?.type, x.sheet.asset?.to || x.sheet.asset?.from || 'MZ', img.width, img.height);
-    return { w: g.w, h: g.h, cols: g.cols, rows: g.rows };
+    const engine = x.sheet.asset?.to || x.sheet.asset?.from || 'MZ';
+    // A tileset's autotiles (A1 to A3), else its cells.
+    const g = assetBlocks(x.sheet.asset?.type, engine, img.width, img.height) || assetGrid(x.sheet.asset?.type, engine, img.width, img.height);
+    return { w: g.w, h: g.h, cols: g.cols, rows: g.rows, strong: g.strong };
   }
   const kind = x.sheet.base === 'TV' && x.sheet.dir8 ? [3, x.sheet.onlyDiagonals ? 4 : 8] : { XP: [4, 4], RM2K: [3, 4] }[x.sheet.base] || [SHEETS[x.sheet.base]?.frame?.cols || 1, SHEETS[x.sheet.base]?.frame?.rows || 1];
   const cols = x.sheet.cols > 0 ? x.sheet.cols : kind[0];
@@ -7522,14 +7576,14 @@ function wornAssetParts() {
 }
 
 /** The character as an asset sheet draws it: only the Asset parts it is made of (all when not set). */
-function assetCharacter(x) {
+function assetCharacter(x, character = state.character) {
   const chosen = x.asset?.parts;
-  if (!chosen) return state.character;
-  const parts = Object.fromEntries(Object.entries(state.character.parts).filter(([key, id]) => {
+  if (!chosen) return character;
+  const parts = Object.fromEntries(Object.entries(character.parts).filter(([key, id]) => {
     const v = state.library.variants.get(id);
     return !v?.layers.some((l) => l.sheet === 'PIC') || chosen.includes(partOfKey(key));
   }));
-  return { ...state.character, parts };
+  return { ...character, parts };
 }
 
 /**
@@ -7543,6 +7597,26 @@ function assetImage(x, image) {
   if (a.to && a.to !== (a.from || 'MZ')) out = convertAsset(out, a.type, a.from || 'MZ', a.to) || out;
   if (a.type === 'parallax' && a.loop) out = loopEdges(out, a.loop);
   return out;
+}
+
+/** An added sheet's picture, before it is finished (1 direction, cropped), for a character. */
+function extraImage(x, character, byId) {
+  // 8 directions: the walk sheet, with the diagonals drawn the same way under it (or only the
+  // diagonals, as a sheet of their own next to the walk).
+  if (x.base === 'TV' && x.dir8) {
+    const settings = extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 });
+    const walk = composeSheet('TV', character, state.library, byId, settings).image;
+    return walk && withDiagonals(walk, x, byId, settings);
+  }
+  // RPG Maker XP: the walk sheet, as 4 x 4 frames.
+  const other = WALK_LAYOUTS[x.base];
+  if (other) {
+    const { image } = composeSheet('TV', character, state.library, byId, extraSettings({ ...x, base: 'TV', cols: 3, rows: 4 }));
+    return image && other.fromWalk(image);
+  }
+  if (x.base === 'FG' && x.crop) return croppedPortrait(x.crop, x, byId).image;
+  if (x.base === 'PIC') return assetImage(x, composeSheet('PIC', assetCharacter(x, character), state.library, byId, { ...state.settings, templates: {} }).image);
+  return composeSheet(x.base, character, state.library, byId, extraSettings(x)).image;
 }
 
 /** Sheets drawn in 4 directions, a row each (the walk, XP, RPG Maker 2000): they can be 1. */
@@ -7582,6 +7656,12 @@ function drawExtraFocus(canvas, x) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(toCanvas(img), P * z, P * z, img.width * z, img.height * z);
   drawFrameLines(ctx, P, z, img, extraFrameOf(x));
+  // The picked part's outline, as on the standard sheets.
+  const key = focusKey();
+  if (!key || state.settings.focusOutline === false || (x.sheet.base === 'FG' && x.sheet.crop)) return;
+  const alone = finishExtra(x.sheet, extraImage(x.sheet, aloneCharacter(key), gradientsById())).image;
+  if (!alone || alone.width !== img.width || alone.height !== img.height) return;
+  strokeOutline(ctx, canvas, alone, { x: 0, y: 0, w: img.width, h: img.height }, P, z);
 }
 
 /** The edge of a picture, its frame grid and (when big enough and ticked) its pixel grid. */
@@ -7598,6 +7678,12 @@ function drawFrameLines(ctx, P, z, img, frame) {
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  if (frame?.strong?.length) {
+    ctx.strokeStyle = 'rgba(255, 214, 64, 0.7)';
+    ctx.beginPath();
+    for (const c of frame.strong) { ctx.moveTo((P + c * frame.w) * z + 0.5, P * z); ctx.lineTo((P + c * frame.w) * z + 0.5, (P + img.height) * z); }
+    ctx.stroke();
+  }
   if ($('focus-grid').checked && z >= 3) {
     ctx.strokeStyle = 'rgba(128, 128, 128, 0.3)';
     ctx.beginPath();
@@ -7688,7 +7774,14 @@ $('focus-dirs').addEventListener('click', (e) => {
   for (const b of $('dir-buttons').children) b.classList.toggle('active', b.dataset.dir === dir);
   drawFocus();
 });
-$('focus-grid').addEventListener('change', () => drawFocus());
+$('focus-grid').addEventListener('change', () => {
+  // The pixel grid shows from 3x: zoom in to it.
+  if ($('focus-grid').checked && focusZoom < 3) {
+    focusUserZoom = 3;
+    toast('Zoomed in to 3x: the pixel grid shows from 3x up.');
+  }
+  drawFocus();
+});
 $('focus-outline').addEventListener('change', () => {
   state.settings.focusOutline = $('focus-outline').checked ? undefined : false;
   saveSettings();
@@ -7788,15 +7881,23 @@ function drawFocus() {
   const key = focusKey();
   $('focus-note').classList.toggle('warn', !key);
   if (!key || state.settings.focusOutline === false) return;
-  // The picked part alone: everything else hidden. Its outline glows.
+  const alone = composeSheet(sheet, aloneCharacter(key), state.library, gradientsById(), state.settings).image;
+  if (!alone || alone.width !== c.image.width || alone.height !== c.image.height) return;
+  strokeOutline(ctx, canvas, alone, r, P, focusZoom);
+}
+
+/** The character with only this part (and its item) shown: what the close up outlines. */
+function aloneCharacter(key) {
   const hidden = Object.fromEntries(wornKeys().filter((k) => k !== key && itemOfKey(k) !== key && k !== itemOfKey(key)).map((k) => [k, true]));
   for (const k of Object.keys(state.character.parts)) if (k !== key && k !== itemOfKey(key) && !(k in hidden)) hidden[k] = true;
-  const alone = composeSheet(sheet, { ...state.character, hidden }, state.library, gradientsById(), state.settings).image;
-  if (!alone || alone.width !== c.image.width || alone.height !== c.image.height) return;
+  return { ...state.character, hidden };
+}
+
+/** The picked part's outline in the close up: r (x, y, w, h) of the picture alone, drawn at zoom z after P pixels. */
+function strokeOutline(ctx, canvas, alone, r, P, z) {
   // The outline follows the part's pixel edges at any zoom: a thin line, the same on screen however
   // big the pixels are, with a soft glow.
   const solid = (x, y) => x >= 0 && y >= 0 && x < r.w && y < r.h && alone.data[((r.y + y) * alone.width + r.x + x) * 4 + 3] > 40;
-  const z = focusZoom;
   const path = new Path2D();
   for (let y = 0; y < r.h; y++) {
     for (let x = 0; x < r.w; x++) {
@@ -8144,11 +8245,31 @@ function assetEngines(asset) {
     s.addEventListener('change', () => set(s.value));
     return s;
   };
-  return el('div', { className: 'tpl-engines' }, [
+  return el('div', { className: 'tpl-engines', title: 'An asset has no directions: the engine its parts are drawn for, and the engine to export it for' }, [
+    el('span', { className: 'muted small', textContent: 'Engine' }),
     pick(a.from || 'MZ', 'Made for: the engine your Asset parts are drawn for (their cell size)', (v) => asset.set({ from: v })),
     el('span', { className: 'muted', textContent: '→' }),
     pick(a.to || 'MZ', 'Export for: the engine to make it for. Another engine: every cell resized to its size and laid out in its grid', (v) => asset.set({ to: v })),
   ]);
+}
+
+/**
+ * An asset sheet's kind (Tileset A1, IconSet...): its grid of cells and its engines. Its name
+ * follows while it is still the kind's name. Which Asset parts it is made of: under its picture.
+ */
+function assetTypeSelect(asset) {
+  const a = asset.get();
+  const s = el('select', { title: 'What kind of asset this sheet is: its grid of cells and the engines it can be made for. Which Asset parts it is made of: tick them under its picture in the preview' },
+    Object.entries(ASSET_TYPES).map(([k, t]) => el('option', { value: k, textContent: `Asset: ${t.label}`, selected: k === a.type })));
+  s.addEventListener('change', () => {
+    const engines = ASSET_TYPES[s.value].engines;
+    const first = Object.keys(engines)[0];
+    const x = extraSheets().find((e) => e.asset === a);
+    const nameOfKind = (k) => ASSET_TYPES[k]?.label.replace(/ \(.*\)$/, '');
+    if (x && (!x.name || x.name === nameOfKind(a.type))) x.name = nameOfKind(s.value);
+    asset.set({ type: s.value, from: engines[a.from] ? a.from : first, to: engines[a.to] ? a.to : first });
+  });
+  return s;
 }
 
 /** "Sheet 3": the first number no added sheet is called yet. */
@@ -8528,7 +8649,7 @@ function renderTemplates() {
     return i;
   };
   const partsSelect = (value, onChange, xp = false) => {
-    const select = el('select', { title: 'Which parts it is made of. XP: the walk sheet as 4 x 4 frames (stand, step, stand, other step)' }, [
+    const select = el('select', { title: value === 'XP' ? 'Which parts it is made of. XP: the walk sheet as 4 x 4 frames (stand, step, stand, other step)' : 'Which parts it is made of (a sheet can be made of another sheet\'s parts)' }, [
       ...SHEET_KEYS.map((s) => el('option', { value: s, textContent: `${SHEET_NAMES[s]} parts`, selected: s === value })),
       // RPG Maker XP and 2000/2003: added with Add a sheet (suggested when your files are in them).
       ...(xp && WALK_LAYOUTS[value] && value !== 'DIR8' ? [el('option', { value, textContent: WALK_LAYOUTS[value].label, selected: true })] : []),
@@ -8562,8 +8683,8 @@ function renderTemplates() {
     // Sheets not made of walk parts face one way: 1, or 2 with a mirrored copy under it.
     const o = dir8?.get() || {};
     const walky = walkLike(base);
-    const choices = base === 'TV' ? [['1', '1 direction'], ['4', '4 directions'], ['8', '8 directions'], ['diagonals', '8 directions (diagonals only)']]
-      : walky ? [['1', '1 direction'], ['4', '4 directions']] : [['1', '1 direction'], ['2', '2 directions (mirrored)']];
+    const choices = base === 'TV' ? [['1', '1: facing down'], ['4', '4: down, left, right, up'], ['8', '8: the 4 and the diagonals'], ['diagonals', 'The 4 diagonals only']]
+      : walky ? [['1', '1: facing down'], ['4', '4: down, left, right, up']] : [['1', 'As drawn'], ['2', 'And mirrored (2)']];
     const value = walky ? (o.one ? '1' : !o.dir8 || base !== 'TV' ? '4' : o.onlyDiagonals ? 'diagonals' : '8') : o.mirror2 ? '2' : '1';
     const directions = el('select', { className: 'tpl-directions',
       title: walky ? '1: only facing down. 8: the diagonals (down-left, down-right, up-left, up-right) under the 4 walk directions. Diagonals only: just the 4 diagonals'
@@ -8582,7 +8703,7 @@ function renderTemplates() {
     // An asset: its cells come from its type and engine (greyed); made for / exported for an engine.
     if (asset) {
       for (const n of numbers) { n.disabled = true; n.value = ''; n.title = `Set by the asset type and engine: ${ASSET_TYPES[asset.get().type]?.note || ''}`; }
-      return [tick, nameBox, partsSelect(base, onBase, xp), ...numbers, assetEngines(asset), whole, el('div', { className: 'tpl-actions' }, actions)];
+      return [tick, nameBox, assetTypeSelect(asset), ...numbers, assetEngines(asset), whole, el('div', { className: 'tpl-actions' }, actions)];
     }
     return [tick, nameBox, partsSelect(base, onBase, xp), ...numbers, directions, whole, el('div', { className: 'tpl-actions' }, actions)];
   };
@@ -8593,7 +8714,7 @@ function renderTemplates() {
     ['Width', 'Frame width. Empty: automatic, the body\'s size (greyed). Parts with other frame sizes are placed frame by frame, centred and standing on the bottom'],
     ['Height', 'Frame height. Empty: automatic (greyed)'], ['Columns', 'Frames across. Empty: the standard grid (greyed). A portrait with columns and rows repeats the face in every cell'],
     ['Rows', 'Frames down. Empty: the standard grid (greyed)'],
-    ['Directions', 'Walk sheets: 1 (facing down), 4, or 8 with the diagonals (fine-tuned with 8-dir depth in the close up of the walk). Portraits, damage and battlers: 1, or 2 with a mirrored copy'],
+    ['Directions', 'Which ways the character faces on the sheet. Walk sheets: 1 (only facing down), 4 (down, left, right and up, one row each, as RPG Maker uses them) or 8 (those 4, then the 4 diagonals under them). Portraits, damage and battlers: as drawn, or with a mirrored copy under it (facing the other way). Assets have no directions: this column shows the engine they are made for and the one to export for'],
     ['Whole', 'Show the whole sheet under the preview, as it will be exported (walk and battler sheets: a portrait or damage picture already shows whole)'],
     ['', 'Crop: cut a face out of a big portrait, or every frame of a sheet to the same box'],
   ].map(([text, title]) => el('span', { className: 'tpl-head', textContent: text, title }));

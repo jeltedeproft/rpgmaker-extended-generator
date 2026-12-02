@@ -200,3 +200,16 @@ test('assets are recognised by name and size: tilesets, icon sets, title screens
   assert.equal(best(144, 192, 'Actor.png').use, 'TV');
   assert.ok(readingsOf(300, 200, 'Slime.png').some((r) => r.use === 'PIC' && !r.asset));
 });
+
+test('a tileset A1 to A3 is read as its autotiles: 8 x 4 blocks of 2 x 3 tiles (2 x 2 in A3)', async () => {
+  const { assetBlocks } = await import('../src/assets.js');
+  const { readingsOf } = await import('../src/suggest.js');
+  assert.deepEqual(assetBlocks('tilesA1', 'MZ', 768, 576), { w: 96, h: 144, cols: 8, rows: 4, strong: [3, 4, 7] });
+  assert.deepEqual(assetBlocks('tilesA2', 'VXA', 512, 384), { w: 64, h: 96, cols: 8, rows: 4, strong: [] });
+  assert.deepEqual(assetBlocks('tilesA3', 'MZ', 768, 384), { w: 96, h: 96, cols: 8, rows: 4, strong: [] });
+  // Other kinds, and sizes that are no tileset, have no autotiles.
+  assert.equal(assetBlocks('tilesBE', 'MZ', 768, 768), null);
+  assert.equal(assetBlocks('tilesA1', 'MZ', 700, 576), null);
+  const a1 = readingsOf(768, 576, 'Dungeon_A1.png').find((r) => r.asset === 'tilesA1');
+  assert.deepEqual([a1.cols, a1.rows], [8, 4]);
+});

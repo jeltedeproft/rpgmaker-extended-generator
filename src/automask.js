@@ -196,9 +196,9 @@ export function skinLike(rgb) {
  * outlines and white (eye whites, shines) keep their drawn colours, unless that is all there is,
  * and on skin parts (body, face) a colour that can't be skin (blue, green...) is the eyes.
  */
-export function defaultGroupSlots(part, count, groups = null) {
-  const main = MAIN_SLOT[part] || 'clothing';
-  const own = SLOTS.filter((s) => s.part === part).map((s) => s.id);
+export function defaultGroupSlots(part, count, groups = null, asset = false) {
+  const main = asset ? 'asset' : MAIN_SLOT[part] || 'clothing';
+  const own = SLOTS.filter((s) => s.part === (asset ? 'Asset' : part)).map((s) => s.id);
   const list = [...new Set([main, ...own, ...(SECOND_SLOT[main] || [])])];
   const keep = Array.from({ length: count }, (_, i) => !!groups?.[i] && outlineOrWhite(groups[i].rgb));
   if (keep.every(Boolean)) keep.fill(false);

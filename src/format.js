@@ -58,6 +58,11 @@ export const SLOTS = [
   { id: 'underwear', m: null, rgb: 0x4f413c, label: 'Undergarment', part: 'Body' },
   { id: 'tail', m: null, rgb: 0xe6d6bd, label: 'Tail', part: 'Tail' },
   { id: 'wing', m: null, rgb: 0xa7d6d6, label: 'Wing', part: 'Wing' },
+  // Asset parts (tilesets, icons, window skins...) made recolourable: slots of their own.
+  { id: 'asset', m: null, rgb: 0x6b8e23, label: 'Asset main', part: 'Asset' },
+  { id: 'assetSub1', m: null, rgb: 0x8b4f9e, label: 'Asset sub 1', part: 'Asset' },
+  { id: 'assetSub2', m: null, rgb: 0x2f9e8b, label: 'Asset sub 2', part: 'Asset' },
+  { id: 'assetSub3', m: null, rgb: 0x9e6b2f, label: 'Asset sub 3', part: 'Asset' },
 ];
 
 /**

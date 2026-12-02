@@ -1654,6 +1654,46 @@ try {
     check('assigned as an Asset part (Tileset); a Tileset A1 sheet made of it is added', form === 'true PIC Tileset' && sheet === 'tilesA1:Tileset', form + ' | ' + sheet);
     await evaluate(`(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); return 1; })()`);
     await sleep(500);
+    // Worn straight away, in its own colours (Recolour all leaves assets as drawn).
+    const worn = await evaluate(`(async () => { for (let i = 0; i < 30; i++) { const c = [...document.querySelectorAll('#extra-previews canvas.whole-sheet')].find((x) => x.width === 768); if (c) return [...c.getContext('2d').getImageData(2, 60, 1, 1).data].slice(0, 3).join(); await new Promise((r) => setTimeout(r, 300)); } return 'not shown'; })()`);
+    check('the tileset is worn straight away and keeps its colours', worn === '42,90,216', worn);
+    // Layers: Asset stays in the list on another picture.
+    const keep = await evaluate(`(() => { const s = document.getElementById('layer-sheet'); s.value = 'SV'; s.dispatchEvent(new Event('change')); const on = !s.querySelector('option[value="PIC"]').hidden; s.value = 'FG'; s.dispatchEvent(new Event('change')); return on; })()`);
+    check('Layers keeps Asset in its list while the Battler is shown', keep);
+    // Sheet templates: the asset sheet's kind can be changed.
+    const kind = await evaluate(`(() => { document.getElementById('open-templates').click(); const s = [...document.querySelectorAll('#template-grid select')].find((x) => [...x.options].some((o) => o.selected && o.textContent.startsWith('Asset: Tileset A1'))); document.getElementById('templates-dialog').close(); return s ? (s.disabled ? 'disabled' : s.options.length + ' kinds') : 'none'; })()`);
+    check('Sheet templates: an asset sheet\'s kind can be changed', /kinds/.test(kind), kind);
+    // Cut: a tileset is cut into its autotiles; Take every piece turns into Leave every piece out.
+    const cut = await evaluate(`(async () => {
+      document.getElementById('open-files').click(); await new Promise((r) => setTimeout(r, 300));
+      document.querySelector('#files-tabs [data-tab="all"]').click();
+      const q = document.getElementById('files-search'); q.value = 'Dungeon_A1'; q.dispatchEvent(new Event('input'));
+      await new Promise((r) => setTimeout(r, 300));
+      const b = [...document.querySelectorAll('#files-list .file-card button')].find((x) => x.textContent === 'Cut…');
+      if (!b) return 'no Cut button';
+      b.click(); await new Promise((r) => setTimeout(r, 800));
+      const grid = document.getElementById('cut-cols').value + 'x' + document.getElementById('cut-rows').value;
+      const preset = [...document.querySelectorAll('#cut-presets button')].some((x) => x.textContent.startsWith('Autotiles'));
+      const all = document.getElementById('cut-all'); const before = all.textContent; all.click();
+      const out = [grid, preset, before, all.textContent, document.getElementById('cut-ok').textContent].join('|');
+      document.getElementById('cut-dialog').close(); q.value = ''; q.dispatchEvent(new Event('input'));
+      return out;
+    })()`);
+    check('Cut: a tileset is cut into its autotiles (8 x 4); every piece can be left out and taken again', cut === '8x4|true|Leave every piece out|Take every piece|Cut out 0 pieces', cut);
+    // Packs: every pack, top to bottom, each with its credits line.
+    const packs = await evaluate(`(async () => {
+      document.querySelector('#files-tabs [data-tab="packs"]').click(); await new Promise((r) => setTimeout(r, 300));
+      const rows = document.querySelectorAll('#credit-list .credit');
+      const lines = document.querySelectorAll('#credit-list .credit input[type="text"]').length;
+      const side = document.querySelectorAll('#packs .packs-list div').length;
+      const unused = [...rows].some((r) => r.textContent.includes('Not used by this character'));
+      document.getElementById('files-dialog').close();
+      return [rows.length, lines, side, unused].join();
+    })()`);
+    const [rows, lines, side] = packs.split(',').map(Number);
+    check('Packs: every pack listed with its own credits line (also the ones not used)', rows > 1 && rows === lines && rows === side && packs.endsWith('true'), packs);
+    await evaluate(`(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); return 1; })()`);
+    await sleep(500);
   }
   // The page starts with an added sheet saved (v0.3.32 stopped starting then): it can be removed and added.
   {

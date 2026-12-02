@@ -4,7 +4,7 @@
 
 import { DEFAULT_SIZE, SHEETS, PART_ORDER, MAIN_SLOT, SLOTS } from './format.js';
 import { fitsXp } from './xp.js';
-import { ASSET_TYPES, ENGINES, assetsOf, assetGrid } from './assets.js';
+import { ASSET_TYPES, ENGINES, assetsOf, assetGrid, assetBlocks } from './assets.js';
 
 /** Side of the coarse grid a shape is compared on. */
 export const PROFILE_SIZE = 12;
@@ -364,7 +364,8 @@ export function readingsOf(width, height, fileName = '') {
   const assets = assetsOf(width, height, fileName);
   for (const a of assets) {
     const e = ASSET_TYPES[a.type].engines[a.engine];
-    const g = assetGrid(a.type, a.engine, width, height);
+    // A tileset's lines show its autotiles (A1 to A3), else its cells.
+    const g = assetBlocks(a.type, a.engine, width, height) || assetGrid(a.type, a.engine, width, height);
     all.push({ use: 'PIC', asset: a.type, engine: a.engine, sure: a.sure, label: `Asset: ${ASSET_TYPES[a.type].label}`, cols: e.w ? 1 : g.cols, rows: e.w ? 1 : g.rows, standard: ENGINES[a.engine] });
   }
   all.push({ use: 'PIC', asset: null, label: 'Asset: another picture (enemy, background, picture…)', cols: 1, rows: 1, standard: '' });
