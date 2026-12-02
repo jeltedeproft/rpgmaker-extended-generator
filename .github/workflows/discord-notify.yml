@@ -3,15 +3,14 @@
 # gives one post with all of them).
 # The webhook URL lives in the repository secret DISCORD_WEBHOOK (never in this file: the repo is public).
 # Put [skip notify] in a commit message to leave that commit out of the post.
-# Started when the "pages build and deployment" workflow has published (GitHub stopped sending the
-# page_build event on 2026-12-02), or by hand (Actions -> Run workflow), optionally for a range of
-# commits: "from" (left out) to "to".
+# Started by a push to main: it waits until Pages has published that commit (GitHub stopped sending
+# the page_build event on 2026-12-02, and its Pages workflow can't start others). Or by hand
+# (Actions -> Run workflow), optionally for a range of commits: "from" (left out) to "to".
 name: Discord update notice
 
 on:
-  workflow_run:
-    workflows: ["pages build and deployment"]
-    types: [completed]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       from:
@@ -27,7 +26,6 @@ permissions:
 
 jobs:
   notify:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,15 +37,26 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ inputs.to || github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ inputs.to || github.sha }}
           FROM: ${{ inputs.from }}
           SITE: https://jeltedeproft.github.io/rpgmaker-extended-generator/
         run: |
-          # The commit the previous successful publish was made from (or the one given).
+          # The commit the previous successful publish was made from (or the one given), read before
+          # this one is published.
           prev="$FROM"
           if [ -z "$prev" ]; then
             prev=$(gh api "repos/$REPO/pages/builds" \
               --jq "[.[] | select(.status == \"built\" and .commit != \"$SHA\")][0].commit // empty" || true)
+            # A push: post once the site has it (up to 15 minutes); a newer push posts instead.
+            latest=""
+            for i in $(seq 1 90); do
+              latest=$(gh api "repos/$REPO/pages/builds/latest" --jq '.status + " " + .commit' || true)
+              [ "$latest" = "built $SHA" ] && break
+              head=$(gh api "repos/$REPO/commits/main" --jq .sha || true)
+              if [ -n "$head" ] && [ "$head" != "$SHA" ]; then echo "Newer push: it posts"; exit 0; fi
+              sleep 10
+            done
+            [ "$latest" = "built $SHA" ] || { echo "Not published"; exit 1; }
           fi
           if [ -n "$prev" ] && gh api "repos/$REPO/compare/$prev...$SHA" --jq '[.commits[].commit.message]' > messages.json; then
             echo "Commits since $prev: $(jq length messages.json)"
