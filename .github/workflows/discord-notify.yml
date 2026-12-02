@@ -3,10 +3,23 @@
 # gives one post with all of them).
 # The webhook URL lives in the repository secret DISCORD_WEBHOOK (never in this file: the repo is public).
 # Put [skip notify] in a commit message to leave that commit out of the post.
+# Started when the "pages build and deployment" workflow has published (GitHub stopped sending the
+# page_build event on 2026-12-02), or by hand (Actions -> Run workflow), optionally for a range of
+# commits: "from" (left out) to "to".
 name: Discord update notice
 
 on:
-  page_build:
+  workflow_run:
+    workflows: ["pages build and deployment"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Post the commits after this one (empty: since the previous publish)'
+        required: false
+      to:
+        description: 'Up to and with this commit (empty: the latest on main)'
+        required: false
 
 permissions:
   contents: read
@@ -14,7 +27,7 @@ permissions:
 
 jobs:
   notify:
-    if: github.event.build.status == 'built'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,12 +39,16 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.event.build.commit }}
+          SHA: ${{ inputs.to || github.event.workflow_run.head_sha || github.sha }}
+          FROM: ${{ inputs.from }}
           SITE: https://jeltedeproft.github.io/rpgmaker-extended-generator/
         run: |
-          # The commit the previous successful publish was made from.
-          prev=$(gh api "repos/$REPO/pages/builds" \
-            --jq "[.[] | select(.status == \"built\" and .commit != \"$SHA\")][0].commit // empty" || true)
+          # The commit the previous successful publish was made from (or the one given).
+          prev="$FROM"
+          if [ -z "$prev" ]; then
+            prev=$(gh api "repos/$REPO/pages/builds" \
+              --jq "[.[] | select(.status == \"built\" and .commit != \"$SHA\")][0].commit // empty" || true)
+          fi
           if [ -n "$prev" ] && gh api "repos/$REPO/compare/$prev...$SHA" --jq '[.commits[].commit.message]' > messages.json; then
             echo "Commits since $prev: $(jq length messages.json)"
           else
