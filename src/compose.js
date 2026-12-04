@@ -2,7 +2,7 @@
 
 import { normalizeStretch, isStretched, stretchFrames } from './stretch.js';
 import { DRAW_ORDER, DEFAULT_SIZE, SHEETS } from './format.js';
-import { createImage, recolorLayer, blendOver, blendFrames, transformFrames, frameCentres, gridCentres, isTransformed, swapFrameRows } from './recolor.js';
+import { createImage, recolorLayer, blendOver, blendFrames, transformFrames, frameCentres, gridCentres, isTransformed, swapFrameRows, majorityPixel } from './recolor.js';
 import { islandLabels, keepIsland, decodeMask, maskPicture } from './islands.js';
 import { solidOf, insideOutline, applyClip, growRegion } from './clip.js';
 import { VX_ORDER, cellOf, paintedIndex, followedSlot } from './vxace.js';
@@ -109,7 +109,8 @@ export function itemOnSheet(character, key, variant, sheet, library) {
  */
 export function partOffset(character, key, sheet) {
   const o = character.offsets?.[key]?.[sheet === 'FG' ? 'face' : 'sprite'];
-  const own = { x: o?.x || 0, y: o?.y || 0, rot: o?.rot || 0, scale: o?.scale || 100, scaleY: o?.scaleY || o?.scale || 100, flipX: !!o?.flipX, flipY: !!o?.flipY };
+  // scale: the width (its own, or the size); scaleY: the height (its own, or the size).
+  const own = { x: o?.x || 0, y: o?.y || 0, rot: o?.rot || 0, scale: o?.scaleX || o?.scale || 100, scaleY: o?.scaleY || o?.scale || 100, flipX: !!o?.flipX, flipY: !!o?.flipY };
   if (itemOfKey(key) === key) return own;
   // A piece moves with its item, plus its own offset.
   const item = partOffset(character, itemOfKey(key), sheet);
@@ -765,7 +766,7 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
     const fitted = fitRoom(image, frame, layout.room, layout.inner);
     if (layout.fit) {
       const inner = { ...frame, w: layout.inner.w, h: layout.inner.h };
-      return { image: fitInto(fitted.image, fitted.frame, inner), problems, frame: sheet === 'FG' ? null : inner };
+      return { image: fitInto(fitted.image, fitted.frame, inner, !!settings?.smoothPixels), problems, frame: sheet === 'FG' ? null : inner };
     }
     return { image: fitted.image, problems, frame: fitted.frame };
   }
@@ -824,9 +825,10 @@ export function tallerFrames(image, frame, neck, stretch, { width = 100, necks =
  * "Fit into RPG Maker's size": every frame shrunk (keeping its proportions, all by the same
  * amount) into frames of the inner size, standing on the bottom and centred, so a sheet with parts
  * that stick out still has RPG Maker's frame size (portrait 144px, walk 48px, battler 64px).
- * Each pixel becomes the average of the pixels it covers. Frames that already fit stay as they are.
+ * Each pixel becomes the average of the pixels it covers, or with smooth (pixel-perfect) the one
+ * colour covering most of them. Frames that already fit stay as they are.
  */
-export function fitInto(image, frame, inner) {
+export function fitInto(image, frame, inner, smooth = false) {
   const s = Math.min(1, inner.w / frame.w, inner.h / frame.h);
   const out = createImage(inner.w * frame.cols, inner.h * frame.rows);
   const w = Math.max(1, Math.round(frame.w * s));
@@ -842,6 +844,13 @@ export function fitInto(image, frame, inner) {
         for (let x = 0; x < w; x++) {
           const x0 = (x * frame.w) / w;
           const x1 = ((x + 1) * frame.w) / w;
+          if (smooth) {
+            const fx = col * frame.w;
+            const fy = row * frame.h;
+            const si = majorityPixel(src, image.width, fx + x0, fy + y0, fx + x1, fy + y1, fx, fy, fx + frame.w, fy + frame.h);
+            if (si >= 0) out.data.set(src.subarray(si, si + 4), ((row * inner.h + oy + y) * out.width + col * inner.w + ox + x) * 4);
+            continue;
+          }
           // Area average, with colours weighted by how solid they are.
           let r = 0; let g = 0; let b = 0; let a = 0; let area = 0;
           for (let sy = Math.floor(y0); sy < Math.ceil(y1); sy++) {

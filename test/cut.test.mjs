@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guessGrid, cellRect, cutPath, cropImage, hasPixels, drawnBounds } from '../src/cut.js';
+import { guessGrid, cellRect, cutPath, cutSource, cropImage, hasPixels, drawnBounds } from '../src/cut.js';
 
 test('the grid of a finished sheet is guessed from its size and name', () => {
   assert.deepEqual(guessGrid(576, 384, 'Actor1.png'), [4, 2]); // 8 characters of 3 x 4 frames of 48px
@@ -19,6 +19,11 @@ test('cut pieces are named after the sheet and their place', () => {
   assert.equal(cutPath('chars/Actor1.png', 4, 2, 2, 1), 'chars/Actor1 (row 2, col 3).png');
   assert.equal(cutPath('Actor1.png', 1, 4, 0, 3), 'Actor1 (row 4).png');
   assert.equal(cutPath('Actor1.png', 3, 1, 1, 0), 'Actor1 (col 2).png');
+  // A piece cut again keeps one bracket; old names with a bracket per cut are joined.
+  assert.equal(cutPath('a/Dungeon_A1 (row 1, col 1).png', 2, 1, 0, 0), 'a/Dungeon_A1 (row 1, col 1 > col 1).png');
+  assert.equal(cutPath('Dungeon_A1 (row 1, col 1) (col 1) (col 1).png', 1, 2, 0, 1), 'Dungeon_A1 (row 1, col 1 > col 1 > col 1 > row 2).png');
+  assert.equal(cutPath('Hero (blue).png', 2, 1, 1, 0), 'Hero (blue) (col 2).png');
+  assert.equal(cutSource('a/Dungeon_A1 (row 1, col 1 > col 1).png'), 'Dungeon_A1.png');
 });
 
 test('a cell is cropped out, and an empty one is known', () => {

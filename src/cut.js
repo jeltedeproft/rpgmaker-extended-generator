@@ -33,12 +33,35 @@ export function cellRect(width, height, cols, rows, col, row) {
   return { x, y, w: Math.round(((col + 1) * width) / cols) - x, h: Math.round(((row + 1) * height) / rows) - y };
 }
 
-/** The file name of a cut piece: "Actor1 (row 2, col 3).png", in the folder of the sheet. */
+/** A cut piece's place: "(row 2, col 3)", "(row 2 > col 1)" for a piece cut from a piece. */
+const PLACE = /^(?:row \d+(?:, col \d+)?|col \d+)(?: > (?:row \d+(?:, col \d+)?|col \d+))*$/;
+
+/**
+ * The file name of a cut piece: "Actor1 (row 2, col 3).png", in the folder of the sheet. A piece
+ * cut again keeps one bracket: "Actor1 (row 2, col 3 > col 1).png" (older names with a bracket
+ * per cut are joined the same way).
+ */
 export function cutPath(path, cols, rows, col, row) {
-  const dir = path.slice(0, path.lastIndexOf('/') + 1);
-  const stem = path.slice(dir.length).replace(/\.png$/i, '');
+  const { dir, stem, places } = cutPlaces(path);
   const where = rows > 1 && cols > 1 ? `row ${row + 1}, col ${col + 1}` : rows > 1 ? `row ${row + 1}` : `col ${col + 1}`;
-  return `${dir}${stem} (${where}).png`;
+  return `${dir}${stem} (${[...places, where].join(' > ')}).png`;
+}
+
+/** A file name split into its folder, the sheet's own name and the places it was cut at. */
+function cutPlaces(path) {
+  const dir = path.slice(0, path.lastIndexOf('/') + 1);
+  let stem = path.slice(dir.length).replace(/\.png$/i, '');
+  const places = [];
+  for (let m; (m = /^(.*) \(([^()]*)\)$/.exec(stem)) && PLACE.test(m[2]);) {
+    places.unshift(m[2]);
+    stem = m[1];
+  }
+  return { dir, stem, places };
+}
+
+/** The name of the sheet a piece was first cut from: "Actor1.png" for "Actor1 (row 2 > col 1).png". */
+export function cutSource(path) {
+  return `${cutPlaces(path).stem}.png`;
 }
 
 /** Copies one rectangle out of a picture ({width, height, data}). */

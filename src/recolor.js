@@ -265,6 +265,41 @@ function smoothed(image) {
   return smoothCache.get(image);
 }
 
+/**
+ * Pixel-perfect shrinking: the one colour covering most of a source box (x0..x1, y0..y1, in
+ * pixels, may be fractional), so a shrunk picture keeps its own colours instead of blended ones.
+ * Returns the index of a source pixel holding it, or -1 when the box is mostly see-through.
+ * Only pixels inside the bounds (bx0..bx1, by0..by1, end excluded) count.
+ */
+export function majorityPixel(data, width, x0, y0, x1, y1, bx0, by0, bx1, by1) {
+  const weights = new Map();
+  let clear = 0;
+  let best = -1;
+  let bestWeight = 0;
+  for (let sy = Math.max(by0, Math.floor(y0)); sy < Math.min(by1, Math.ceil(y1)); sy++) {
+    const wy = Math.min(sy + 1, y1) - Math.max(sy, y0);
+    for (let sx = Math.max(bx0, Math.floor(x0)); sx < Math.min(bx1, Math.ceil(x1)); sx++) {
+      const wgt = wy * (Math.min(sx + 1, x1) - Math.max(sx, x0));
+      if (wgt <= 0) continue;
+      const i = (sy * width + sx) * 4;
+      if (data[i + 3] < 128) {
+        clear += wgt;
+        continue;
+      }
+      const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      const total = (weights.get(key) || 0) + wgt;
+      weights.set(key, total);
+      if (total > bestWeight) {
+        bestWeight = total;
+        best = i;
+      }
+    }
+  }
+  let solid = 0;
+  for (const v of weights.values()) solid += v;
+  return solid >= clear ? best : -1;
+}
+
 /** A transform that changes nothing. */
 export const NO_TRANSFORM = Object.freeze({ rot: 0, scale: 100, flipX: false, flipY: false });
 
@@ -327,7 +362,12 @@ export function transformFrames(image, transform, frame = null, centres = frameC
       const my = t.flipY ? -1 : 1;
       // Smooth: turned (not by a quarter) or enlarged pixel art is sampled from its 4x Scale2x
       // picture (like RotSprite), so edges stay clean lines instead of jagged blocks.
-      const smooth = t.smooth && ((t.rot || 0) % 90 !== 0 || (t.scale ?? 100) > 100 || (t.scaleY ?? 100) > 100);
+      const sx100 = t.scale ?? 100;
+      const sy100 = t.scaleY ?? sx100;
+      // Made smaller (and not bigger either way): each pixel takes the colour covering most of
+      // what it shrinks from, so thin lines and the palette survive.
+      const shrink = t.smooth && sx100 <= 100 && sy100 <= 100 && (sx100 < 100 || sy100 < 100);
+      const smooth = !shrink && t.smooth && ((t.rot || 0) % 90 !== 0 || sx100 > 100 || sy100 > 100);
       if (smooth) up ||= smoothed(image);
       for (let y = fy; y < fy + fh; y++) {
         for (let x = fx; x < fx + fw; x++) {
@@ -340,6 +380,11 @@ export function transformFrames(image, transform, frame = null, centres = frameC
           const sy = Math.round(v);
           if (sx < fx || sx >= fx + fw || sy < fy || sy >= fy + fh) continue;
           const di = (y * image.width + x) * 4;
+          if (shrink) {
+            const si = majorityPixel(s, image.width, u + 0.5 - k / 2, v + 0.5 - ky / 2, u + 0.5 + k / 2, v + 0.5 + ky / 2, fx, fy, fx + fw, fy + fh);
+            if (si >= 0) out.data.set(s.subarray(si, si + 4), di);
+            continue;
+          }
           if (smooth) {
             const ux = Math.min(sx * 4 + 3, Math.max(sx * 4, Math.floor((u + 0.5) * 4)));
             const uy = Math.min(sy * 4 + 3, Math.max(sy * 4, Math.floor((v + 0.5) * 4)));

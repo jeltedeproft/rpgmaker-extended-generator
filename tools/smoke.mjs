@@ -521,6 +521,36 @@ try {
     check('taller sprites make the walk frames taller', await evaluate(`document.getElementById('walk-canvas').height > 48 && document.getElementById('walk-canvas').width === 48`), await evaluate(`document.getElementById('walk-canvas').height`));
     await evaluate(`document.getElementById('taller-toggle').click()`);
     await sleep(900);
+    // Selected part: one row for the close up's picture; width on its own; Linked copies the turn
+    // to the portrait (x and y stay); Squash and Stretch only on the sprites.
+    {
+      const out = await evaluate(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        [...document.querySelectorAll('#part-list button')].find((x) => x.textContent.startsWith('Body')).click();
+        await wait(300);
+        document.getElementById('walk-canvas').click();
+        await wait(800);
+        const shown = (id) => getComputedStyle(document.getElementById(id)).display !== 'none';
+        const rows = [shown('off-face-row'), shown('off-sprite-row'), shown('focus-taller')].join();
+        const before = document.getElementById('walk-canvas').toDataURL();
+        const w = document.getElementById('off-sprite-scalex'); w.value = 150; w.dispatchEvent(new Event('input'));
+        await wait(800);
+        const wide = document.getElementById('walk-canvas').toDataURL() !== before && document.getElementById('off-sprite-scaley').value === '100';
+        document.getElementById('off-same').click();
+        const t = document.getElementById('off-sprite-rot'); t.value = 20; t.dispatchEvent(new Event('input'));
+        const linked = document.getElementById('off-face-rot').value === '20' && document.getElementById('off-face-scalex').value === '150' && document.getElementById('off-face-x').value === '0';
+        document.getElementById('off-reset').click();
+        document.getElementById('focus-dialog').close();
+        await wait(300);
+        document.getElementById('face-canvas').click();
+        await wait(800);
+        const face = [shown('off-face-row'), shown('off-sprite-row'), shown('focus-taller')].join();
+        document.getElementById('focus-dialog').close();
+        return [rows, wide, linked, face].join('|');
+      })()`);
+      check('Selected part: one row per close up, width on its own, Linked copies to the portrait, Squash and Stretch only on sprites', out === 'false,true,true|true|true|true,false,false', out);
+      await sleep(500);
+    }
     // Export: Walk as an animated GIF, then everything for Unite.
     await evaluate(`(() => { document.getElementById('export-images').click(); document.querySelector('#export-format [data-format="gif"]').click(); document.querySelector('#export-buttons [data-export="TV"]').click(); return document.querySelector('#export-buttons [data-export="all"]').classList.contains('on'); })()`);
     check('picking Walk turns All off', await evaluate(`!document.querySelector('#export-buttons [data-export="all"]').classList.contains('on') && document.querySelector('#export-buttons [data-export="TV"]').classList.contains('on')`));
@@ -572,11 +602,21 @@ try {
   await sleep(300);
   const stand1 = await evaluate(walkSig('walk-canvas'));
   await sleep(800);
-  check('stand still shows one frame', stand1 === await evaluate(walkSig('walk-canvas')));
-  await click('#stand-anim');
+  check('neutral pause shows one frame', stand1 === await evaluate(walkSig('walk-canvas')));
+  // Next frame: from the neutral pose it steps on and stays paused.
+  await click('#step-next');
+  await sleep(300);
+  const step1 = await evaluate(walkSig('walk-canvas'));
+  await sleep(800);
+  check('next frame steps on and keeps the animations paused', step1 !== stand1 && step1 === await evaluate(walkSig('walk-canvas')) && await evaluate(`document.getElementById('pause-anim').textContent.includes('Play')`));
+  await click('#pause-anim');
   await click('#walk-all');
+  await click('#sv-all-check');
   await sleep(500);
-  check('all walk directions shown', await evaluate(`(() => { const c = document.getElementById('walk-all-canvas'); return !c.parentElement.hidden && c.width === 4 * document.getElementById('walk-canvas').width; })()`));
+  check('all walk directions shown in the walk place', await evaluate(`(() => { const c = document.getElementById('walk-all-canvas'); return !c.parentElement.hidden && c.width === 4 * document.getElementById('walk-canvas').width && getComputedStyle(document.getElementById('walk-canvas').closest('figure')).display === 'none'; })()`));
+  check('all battler motions shown in the battler place', await evaluate(`(() => document.querySelectorAll('#sv-all canvas').length === 18 && getComputedStyle(document.getElementById('sv-canvas').closest('figure')).display === 'none' && document.getElementById('sv-all-canvas') === null)()`));
+  check('every whole-image preview has the same tooltip', await evaluate(`(() => new Set(['face-canvas', 'walk-canvas', 'walk-all-canvas', 'sv-canvas', 'damage-canvas'].map((id) => document.getElementById(id).title).concat([...document.querySelectorAll('#sv-all canvas, #extra-previews canvas')].map((c) => c.title))).size === 1)()`));
+  await click('#sv-all-check');
   await evaluate(`(() => { const b = document.querySelector('#template-grid .tpl-whole[data-sheet="TV"]'); if (!b.checked) b.click(); return 1; })()`);
   await sleep(500);
   // View → Accessibility: high contrast yellow on black; unreadable colours offer a way out; reset.

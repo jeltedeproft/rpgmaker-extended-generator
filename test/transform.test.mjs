@@ -126,6 +126,21 @@ test('smooth transforms sample the Scale2x picture; a plain flip stays exact', a
   assert.deepEqual([...flipped.data], [...transformFrames(img, { flipX: true }).data]);
 });
 
+test('pixel-perfect smoothing shrinks to the colours drawn, not blends of them', async () => {
+  const { transformFrames, createImage } = await import('../src/recolor.js');
+  const { fitInto } = await import('../src/compose.js');
+  const img = createImage(16, 16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) img.data.set(x % 2 ? [255, 0, 0, 255] : [0, 0, 255, 255], (y * 16 + x) * 4);
+  const colours = (i) => new Set([...Array(i.width * i.height).keys()].filter((p) => i.data[p * 4 + 3]).map((p) => [...i.data.subarray(p * 4, p * 4 + 3)].join()));
+  const shrunk = transformFrames(img, { scale: 50, smooth: true });
+  for (const c of colours(shrunk)) assert.ok(c === '255,0,0' || c === '0,0,255', c);
+  const fitSmooth = fitInto(img, { w: 16, h: 16, cols: 1, rows: 1 }, { w: 8, h: 8 }, true);
+  for (const c of colours(fitSmooth)) assert.ok(c === '255,0,0' || c === '0,0,255', c);
+  assert.equal(colours(fitSmooth).size > 0, true);
+  // Without smoothing, Fit averages (purple).
+  assert.ok(colours(fitInto(img, { w: 16, h: 16, cols: 1, rows: 1 }, { w: 8, h: 8 })).has('128,0,128'));
+});
+
 test('make room grows sprite frames so an enlarged part is not cut off', async () => {
   const { roomNeeded } = await import('../src/compose.js');
   const frame = { w: 48, h: 48, cols: 3, rows: 4 };
@@ -237,4 +252,16 @@ test('taller sprites: a frame can have its own neck line, and the body can get w
   const alpha = (x, y) => narrow.data[(y * narrow.width + x) * 4 + 3];
   assert.deepEqual([0, 1, 2, 3].map((x) => alpha(x, 0)), [255, 255, 255, 255]);
   assert.deepEqual([0, 1, 2, 3].map((x) => alpha(x, narrow.height - 1)), [0, 255, 255, 0]);
+});
+
+test('a part has a width and a height of its own, besides its size', async () => {
+  const { partOffset } = await import('../src/compose.js');
+  const { shiftShape } = await import('../src/character.js');
+  const o = (shape) => partOffset({ offsets: { Hat: { sprite: shape } } }, 'Hat', 'TV');
+  assert.deepEqual([o({ scale: 120 }).scale, o({ scale: 120 }).scaleY], [120, 120]);
+  assert.deepEqual([o({ scale: 120, scaleX: 150 }).scale, o({ scale: 120, scaleX: 150 }).scaleY], [150, 120]);
+  // Moved together: the other part's width grows by as much; its height follows its size.
+  const moved = shiftShape({ scale: 100 }, { scale: 100 }, { scale: 100, scaleX: 130 });
+  assert.equal(moved.scaleX, 130);
+  assert.equal(moved.scaleY, undefined);
 });

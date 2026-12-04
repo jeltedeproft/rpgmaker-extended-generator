@@ -147,25 +147,30 @@
       <div id="offsets" class="offsets" data-tab="focus" hidden>
         <div id="piece-preview" class="piece-preview" hidden></div>
         <h3>Position</h3>
-        <div class="offset-grid">
-          <span>Portrait</span>
-          <label>x <input type="number" id="off-face-x" step="1" value="0"></label>
-          <label>y <input type="number" id="off-face-y" step="1" value="0"></label>
-          <label>turn <input type="number" id="off-face-rot" step="5" value="0" title="Degrees, clockwise"></label>
-          <label>size <input type="number" id="off-face-scale" min="10" max="400" step="5" value="100" title="Percent of the original size"> %</label>
-          <label title="Squash or stretch: the height on its own, in percent (follows size until you change it)">height <input type="number" id="off-face-scaley" min="10" max="400" step="5" value="100"> %</label>
-          <label title="Mirror left to right"><input type="checkbox" id="off-face-flipx"> mirror</label>
-          <label title="Upside down"><input type="checkbox" id="off-face-flipy"> flip</label>
-          <span>Sprites</span>
-          <label>x <input type="number" id="off-sprite-x" step="1" value="0"></label>
-          <label>y <input type="number" id="off-sprite-y" step="1" value="0"></label>
-          <label>turn <input type="number" id="off-sprite-rot" step="5" value="0" title="Degrees, clockwise"></label>
-          <label>size <input type="number" id="off-sprite-scale" min="10" max="400" step="5" value="100" title="Percent of the original size"> %</label>
-          <label title="Squash or stretch: the height on its own, in percent (follows size until you change it)">height <input type="number" id="off-sprite-scaley" min="10" max="400" step="5" value="100"> %</label>
-          <label title="Mirror left to right"><input type="checkbox" id="off-sprite-flipx"> mirror</label>
-          <label title="Upside down"><input type="checkbox" id="off-sprite-flipy"> flip</label>
+        <div class="offset-grid off-row" id="off-face-row">
+          <label title="Move left (minus) or right (plus), in pixels"><span>x</span> <input type="number" id="off-face-x" step="1" value="0"></label>
+          <label title="Move up (minus) or down (plus), in pixels"><span>y</span> <input type="number" id="off-face-y" step="1" value="0"></label>
+          <label title="Rotate by degree clockwise"><span>turn</span> <input type="number" id="off-face-rot" step="5" value="0"></label>
+          <label title="Increase or decrease size by percent of the original"><span>size</span> <input type="number" id="off-face-scale" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Width will follow size until changed here"><span>width</span> <input type="number" id="off-face-scalex" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Height will follow size until changed here"><span>height</span> <input type="number" id="off-face-scaley" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Mirror left to right"><span></span> <input type="checkbox" id="off-face-flipx"> mirror</label>
+          <label title="Upside down"><span></span> <input type="checkbox" id="off-face-flipy"> flip</label>
         </div>
-        <label class="opacity-row" title="How see-through the part is: 100 is solid, 0 invisible">opacity <input type="number" id="off-opacity" min="0" max="100" step="5" value="100"> %</label>
+        <div class="offset-grid off-row" id="off-sprite-row">
+          <label title="Move left (minus) or right (plus), in pixels"><span>x</span> <input type="number" id="off-sprite-x" step="1" value="0"></label>
+          <label title="Move up (minus) or down (plus), in pixels"><span>y</span> <input type="number" id="off-sprite-y" step="1" value="0"></label>
+          <label title="Rotate by degree clockwise"><span>turn</span> <input type="number" id="off-sprite-rot" step="5" value="0"></label>
+          <label title="Increase or decrease size by percent of the original"><span>size</span> <input type="number" id="off-sprite-scale" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Width will follow size until changed here"><span>width</span> <input type="number" id="off-sprite-scalex" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Height will follow size until changed here"><span>height</span> <input type="number" id="off-sprite-scaley" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Mirror left to right"><span></span> <input type="checkbox" id="off-sprite-flipx"> mirror</label>
+          <label title="Upside down"><span></span> <input type="checkbox" id="off-sprite-flipy"> flip</label>
+        </div>
+        <div class="offset-grid off-row off-common">
+          <label title="Transparency of the part. 100 is solid and 0 is invisible."><span>opacity</span> <input type="number" id="off-opacity" min="0" max="100" step="5" value="100"> %</label>
+          <label class="off-same" title="Changes are copied to this part on the other images too (the portrait and the sprites): turn, size, width, height, mirror and flip. x and y stay apart, as the portrait is drawn much bigger than the sprites."><input type="checkbox" id="off-same"> Linked: same on portrait and sprites</label>
+        </div>
         <p id="move-group-note" class="muted small" hidden></p>
         <div id="link-box" class="link-box" hidden>
           <div class="layer-head">
@@ -189,11 +194,10 @@
             <select id="cell-group"></select>
             <select id="cell-frame"></select>
           </div>
-          <div class="offset-grid">
-            <span>Extra</span>
-            <label>x <input type="number" id="cell-x" step="1" value="0"></label>
-            <label>y <input type="number" id="cell-y" step="1" value="0"></label>
-            <label>turn <input type="number" id="cell-rot" step="5" value="0" title="Degrees, clockwise"></label>
+          <div class="offset-grid off-row" title="Moved and turned more on the image and frames picked above, on top of the selected part's own position">
+            <label title="Move left (minus) or right (plus), in pixels"><span>x</span> <input type="number" id="cell-x" step="1" value="0"></label>
+            <label title="Move up (minus) or down (plus), in pixels"><span>y</span> <input type="number" id="cell-y" step="1" value="0"></label>
+            <label title="Rotate by degree clockwise"><span>turn</span> <input type="number" id="cell-rot" step="5" value="0"></label>
           </div>
           <p id="cell-note" class="muted small"></p>
         </div>
@@ -203,7 +207,7 @@
       </div>
       <div id="clip-box" class="offsets" data-tab="focus" hidden>
         <h3>Visibility</h3>
-        <div class="layer-head" title="Each picture, and each frame of a sprite sheet, can be clipped its own way. What you set for a picture or frame goes over what is set for all pictures">
+        <div class="layer-head" title="Each image and each frame in an image can be clipped differently.">
           <span class="small">For</span>
           <select id="clip-sheet">
             <option value="">all pictures</option>
@@ -215,8 +219,8 @@
           <select id="clip-group" hidden></select>
           <select id="clip-frame" hidden></select>
         </div>
-        <div class="layer-head">
-          <span class="small">Show this part</span>
+        <div class="layer-head" title="Where the selected part shows: everywhere, or only inside, over or outside another part (e.g. hair hidden under a hood)">
+          <span class="small">Show part</span>
           <select id="clip-mode">
             <option value="=" hidden>as for all pictures</option>
             <option value="">everywhere</option>
@@ -234,24 +238,24 @@
       <div id="pieces" class="offsets" data-tab="focus" hidden>
         <h3>Pieces</h3>
         <div class="layer-head">
-          <button id="split-item" class="small-button" title="Cut this part where transparent gaps separate it, e.g. into a left and a right eye">Split into pieces</button>
+          <button id="split-item" class="small-button" title="Split this part into multiple parts where transparent gaps separate it (E.g. Split two eyes into left and right eyes)">Split into pieces</button>
           <button id="unsplit-item" class="small-button" hidden>Join the pieces again</button>
           <label class="small">bridge gaps up to <input type="number" id="split-gap" min="0" max="8" step="1" value="0"> px</label>
-          <label class="lock small" title="Also a piece per frame: the walk's Down 1, Down 2... each on its own. Many pieces: the battler has 54 frames"><input type="checkbox" id="split-frames"> one piece per frame too</label>
+          <label class="lock small" title="Also separate by frame instead of just by image"><input type="checkbox" id="split-frames"> One piece per frame</label>
         </div>
         <p class="muted small">Each picture gets its own pieces: Beard - Portrait, Beard - Walk 1, Beard - Walk 2... To cut a piece out by hand, open the close up, Extract, From: the part's picture, and pick it: Split off as a piece.</p>
         <p id="pieces-status" class="note small"></p>
         <div id="pieces-list" class="pieces-list"></div>
       </div>
       <div class="colour-options" id="colour-options" data-tab="colours" hidden>
-        <label class="lock" title="Only for packs whose gradients run dark to light. The generator's own run light to dark."><input type="checkbox" id="flip-gradient"> Flip gradient direction (for packs whose gradients run dark → light)</label>
+        <label class="lock" title="Only for gradients that run dark to light. PixMix's own gradients run light to dark."><input type="checkbox" id="flip-gradient"> Flip gradient direction</label>
       </div>
       <div id="slots" class="slots" data-tab="colours"></div>
       </div>
       <aside id="layers" class="layer-panel">
         <div class="layer-panel-head">
           <h3>Layers</h3>
-          <select id="layer-sheet" title="The image whose draw order is shown">
+          <select id="layer-sheet" title="Select an image to change the layers">
             <option value="FG">Portrait</option>
             <option value="TV">Walk</option>
             <option value="TVD">Damage</option>
@@ -259,7 +263,7 @@
             <option value="PIC">Asset</option>
           </select>
         </div>
-        <p id="layer-note" class="muted small">One row per part, the top one drawn on top: drag it up or down. A part with several layers folds them under ▸ (Eyes 1, Eyes 2…). Tick parts to move them together with the selected one, 👁 hides a part, a name picks it.</p>
+        <p id="layer-note" class="muted small">The upper most layers are drawn on top of all other layers below. Drag them up or down to rearrange. A layer can have several sub-layers within them. Tick check mark boxes to move multiple layers together. Layers can be hidden to see what is underneath.</p>
         <ol id="layer-list" class="layer-list"></ol>
         <button id="layer-reset" class="small-button" disabled>Reset to the standard order</button>
         <button id="layer-show-all" class="small-button" hidden title="Shows every hidden part, every part cut off by another (hair under a hood) and every part hidden on one image, whole again">Show everything again</button>
@@ -271,7 +275,7 @@
       <div class="preview-grid">
         <figure data-sheet="FG">
           <canvas id="face-canvas" width="144" height="144"></canvas>
-          <figcaption title="The face picture (img/faces)"><span class="sheet-label">Portrait</span></figcaption>
+          <figcaption><span class="sheet-label">Portrait</span></figcaption>
         </figure>
         <figure data-sheet="TV">
           <canvas id="walk-canvas" width="48" height="48"></canvas>
@@ -281,6 +285,10 @@
             </span>
           </figcaption>
         </figure>
+        <figure class="wide" id="walk-all-figure" hidden>
+          <canvas id="walk-all-canvas" width="192" height="48"></canvas>
+          <figcaption><span class="sheet-label">Walk</span> down, left, right, up</figcaption>
+        </figure>
         <figure data-sheet="SV">
           <canvas id="sv-canvas" width="64" height="64"></canvas>
           <figcaption><span class="sheet-label">Battler</span> <select id="sv-motion"></select></figcaption>
@@ -289,17 +297,20 @@
           <canvas id="damage-canvas" width="144" height="48"></canvas>
           <figcaption><span class="sheet-label">Damage</span></figcaption>
         </figure>
-        <figure class="wide" hidden>
-          <canvas id="walk-all-canvas" width="192" height="48"></canvas>
-          <figcaption>Walk: down, left, right, up</figcaption>
+        <figure class="wide" id="sv-all-figure" hidden>
+          <div id="sv-all" class="sv-all"></div>
+          <figcaption><span class="sheet-label">Battler</span> every motion</figcaption>
         </figure>
       </div>
       <div id="extra-previews" class="preview-grid extra-previews"></div>
       <div class="preview-controls">
-        <button id="pause-anim" class="small-button" title="Stop the walk and battler animations">⏸ Pause</button>
-        <button id="stand-anim" class="small-button" title="Show the standing pose (the middle frame) instead of animating">Stand still</button>
-        <label class="lock"><input type="checkbox" id="walk-all"> All walk directions</label>
-        <label class="lock" title="What the pictures (previews, part tiles, files) are drawn on. A light or coloured background shows small and dark parts that blend into the dark one.">Background
+        <button id="pause-anim" class="small-button" title="Pause animations on the current frame.">⏸ Pause</button>
+        <button id="step-back" class="small-button" title="The frame before (pauses the animations, or keeps them paused)">⏮</button>
+        <button id="step-next" class="small-button" title="The next frame (pauses the animations, or keeps them paused)">⏭</button>
+        <button id="stand-anim" class="small-button" title="Show the neutral pose (middle frame) instead of animating.">Neutral pause</button>
+        <label class="lock" title="The walk shows all four directions side by side, in place of the one direction"><input type="checkbox" id="walk-all"> All walk directions</label>
+        <label class="lock" title="The battler shows all its motions at once, in place of the one motion"><input type="checkbox" id="sv-all-check"> All battler motions</label>
+        <label class="lock" title="The background whole images and parts are displayed over.">Background
           <select id="pic-bg">
             <option value="">Checks</option>
             <option value="light">Light checks</option>
@@ -311,12 +322,12 @@
             <option value="custom">Your own colour…</option>
           </select>
           <input type="color" id="pic-bg-colour" value="#3a6ea5" hidden title="The background colour"></label>
-        <label class="lock" title="Sprite frames grow so moved, enlarged and turned parts fit instead of being cut off at the frame's edge, by just what they need. The feet stay on the bottom of the frame (the engine stands the frame's bottom on the tile), the sides grow alike and the rest goes on top. Every frame keeps one size, so sheets still divide into RPG Maker's grid: walk sheets 3 x 4 frames (saved with the $ prefix, one character per file), battlers 9 x 6. Portraits stay 144px.">
-          <input type="checkbox" id="make-room"> Make room: bigger frames so nothing is cut off</label>
-        <label class="lock" title="Nothing is cut off, and the sheets keep the standard size: when moved, enlarged or turned parts stick out, the whole picture is shrunk (all frames alike, proportions kept) until it fits the frame: the body's frame size, RPG Maker's 144px portraits, 48px walk frames, 64px battler frames, or your sheet template. Touch it up under Whole image.">
-          <input type="checkbox" id="fit-frame"> Fit into the standard size: shrink what sticks out instead of cutting it off</label>
-        <label class="lock" title="Parts turned by an angle or made bigger are drawn from a smoothed 4x picture (Scale2x, like RotSprite) instead of blowing up square pixels.">
-          <input type="checkbox" id="smooth-pixels"> Pixel-art smoothing for turned and enlarged parts</label>
+        <label class="lock" title="The whole picture's boundaries are expanded to show what would otherwise clip through their edge. The picture is anchored to the bottom (RPG Maker stands a frame's bottom on the tile) and expands from the top and sides by only what it needs, whilst every frame keeps one size, so the sheet keeps its layout: walk sheets 3 x 4 frames (saved with the $ prefix, one character per file), battlers 9 x 6. Portraits stay 144px.">
+          <input type="checkbox" id="make-room"> Expand boundaries</label>
+        <label class="lock" title="Nothing is cut off, and the sheets keep the standard size. When moved, enlarged or turned parts clip the boundaries, the whole picture and its frames are shrunk proportionally until it fits within them: the body's frame size, RPG Maker's 144px portraits, 48px walk frames, 64px battler frames, or your sheet template. Touch it up under Whole image.">
+          <input type="checkbox" id="fit-frame"> Fit within boundaries</label>
+        <label class="lock" title="Whole images or individual parts turned at an angle, made larger or made smaller are smoothed down to be pixel-perfect: turned and enlarged pixel art is drawn from a smoothed 4x picture (Scale2x, like RotSprite) instead of blowing up square pixels, and shrunk pixel art keeps its own colours (each pixel takes the colour covering most of it) instead of blurred ones.">
+          <input type="checkbox" id="smooth-pixels"> Pixel-perfect smoothing</label>
       </div>
     </section>
   </main>
@@ -428,32 +439,32 @@
           <button type="button" data-dir="0" title="Down">↓</button><button type="button" data-dir="1" title="Left">←</button><button type="button" data-dir="2" title="Right">→</button><button type="button" data-dir="3" title="Up">↑</button>
         </span>
         <span class="focus-zoom">
-          <button type="button" id="focus-zoom-out" class="small-button" title="Zoom out (or Ctrl + mouse wheel)">−</button>
-          <button type="button" id="focus-zoom-fit" class="small-button" title="Fit the window">Fit</button>
-          <button type="button" id="focus-zoom-in" class="small-button" title="Zoom in (or Ctrl + mouse wheel)">+</button>
+          <button type="button" id="focus-zoom-out" class="small-button" title="Zoom out (Ctrl + mouse wheel)">−</button>
+          <button type="button" id="focus-zoom-fit" class="small-button" title="Fit to the close-up boundaries">Fit</button>
+          <button type="button" id="focus-zoom-in" class="small-button" title="Zoom in (Ctrl + mouse wheel)">+</button>
         </span>
-        <label class="lock small" title="The grid of the frame, one square per pixel, when it is big enough"><input type="checkbox" id="focus-grid"> pixel grid</label>
-        <label class="lock small" title="An outline around the picked part"><input type="checkbox" id="focus-outline" checked> outline</label>
-        <input type="color" id="focus-outline-colour" value="#ffd640" title="The outline's colour">
+        <label class="lock small" title="Show a one square pixel grid over the image"><input type="checkbox" id="focus-grid"> pixel grid</label>
+        <label class="lock small" title="Show an outline around the selected part"><input type="checkbox" id="focus-outline" checked> outline</label>
+        <input type="color" id="focus-outline-colour" value="#ffd640" title="Choose the outline's colour">
         <button type="button" id="focus-depth" class="small-button" hidden title="8-dir depth: how deep things are on each picture (points and painted parts), for turning them into the diagonals of 8 directions">8-dir depth…</button>
-        <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Extract mode: take a piece out of this picture (e.g. the eyes or the head of a finished character) to use as a part, by colours, pixels and areas">Extract</button>
+        <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Select chosen pieces (by area, colour, or pixels) from a whole image (e.g. a single layer image) to use as a new part">Extract</button>
         <button value="close" class="small-button">Close</button>
       </div>
-      <p id="focus-note" class="muted small">Pick a part under Layers: it glows. Drag it with the mouse, or move it with the arrow keys (Shift: 10 pixels). Mouse wheel: scroll; Ctrl + wheel: zoom; hold the middle button (or right button) and drag: pan. Layers also changes the draw order and hides parts; Colours recolours the picked part; Visibility does Clip Content; Squash/Stretch shows its lines to drag.</p>
+      <p id="focus-note" class="muted small">When you select a layer, the outline shows around it. Click and drag with your mouse or click and press the arrow keys to move parts on a layer. Pressing shift whilst moving moves it by 10 pixels rather than 1. Use the mouse wheel up and down to scroll the image, use Ctrl + mouse wheel up and down to zoom in or out. Hold the middle, or right mouse button to pan around.</p>
       <div class="focus-body">
         <div class="focus-stage"><canvas id="focus-canvas" width="0" height="0" tabindex="0"></canvas></div>
         <div class="focus-side">
           <details open id="focus-layers"><summary>Layers</summary></details>
-          <div id="focus-taller" class="focus-taller"><button type="button" id="taller-toggle" class="taller-toggle" aria-pressed="false" title="Bigger or smaller: Set frames along stretch lines to make each band wider or narrower, or wider and narrower. Works with layered generator parts and single layered completed images.">Squash/Stretch</button><div id="taller-panel" class="taller-panel"></div></div>
           <details id="focus-colours"><summary>Colours</summary></details>
-          <details id="focus-visibility"><summary title="Show the picked part only inside (or outside) another part, e.g. hair under a hood; Clip Content: parts that only show inside this one">Visibility</summary></details>
-          <details id="focus-pieces"><summary title="Split the picked part where transparent gaps separate it (a left and a right eye). To cut a piece by hand: Extract, pick it, Split off as a piece">Pieces</summary>
+          <details id="focus-visibility"><summary>Visibility</summary></details>
+          <details id="focus-pieces"><summary>Pieces</summary>
             <div id="focus-pieces-split"></div>
-            <div class="focus-sub" title="The part or piece picked: also drag it in the picture, or move it with the arrow keys (Shift: 10 pixels)">The picked part</div>
+            <div class="focus-sub" title="Click and drag with your mouse or click and press the arrow keys to move the part. Pressing shift whilst moving moves it by 10 pixels rather than 1.">Selected part</div>
             <div id="focus-position"></div>
+            <details id="focus-taller" class="focus-taller"><summary>Squash and Stretch</summary><button type="button" id="taller-toggle" class="taller-toggle" aria-pressed="false" title="Bigger or smaller: Set frames along stretch lines to make each band wider or narrower, or wider and narrower. Works with layered generator parts and single layered completed images.">Squash/Stretch</button><div id="taller-panel" class="taller-panel"></div></details>
           </details>
           <details id="image-transform">
-            <summary title="Move, resize, turn, mirror or flip the whole image (sprites frame by frame, around each frame's middle; the export too), or the picked part">Whole image <span id="image-transform-mark" class="muted small"></span></summary>
+            <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
             <div class="layer-head">
               <select id="image-sheet">
                 <option value="FG">Portrait</option>
@@ -464,9 +475,9 @@
               <button id="image-reset" class="small-button">Reset this image</button>
             </div>
             <div class="offset-grid image-grid">
-              <label>x <input type="number" id="image-x" step="1" value="0"></label>
-              <label>y <input type="number" id="image-y" step="1" value="0"></label>
-              <label>turn <input type="number" id="image-rot" step="5" value="0" title="Degrees, clockwise"></label>
+              <label title="Move left (minus) or right (plus), in pixels">x <input type="number" id="image-x" step="1" value="0"></label>
+              <label title="Move up (minus) or down (plus), in pixels">y <input type="number" id="image-y" step="1" value="0"></label>
+              <label title="Rotate by degree clockwise">turn <input type="number" id="image-rot" step="5" value="0"></label>
               <label title="Width and height together: both grow or shrink by the same share">size <input type="number" id="image-size" min="10" max="400" step="5" value="100"> %</label>
               <label>width <input type="number" id="image-scale" min="10" max="400" step="5" value="100" title="Percent of the original width"> %</label>
               <label>height <input type="number" id="image-scaley" min="10" max="400" step="5" value="100" title="Percent of the original height"> %</label>

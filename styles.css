@@ -245,6 +245,12 @@ select.match-colour { font-size: 12px; padding: 3px 6px; }
 .offset-grid.image-grid label { white-space: nowrap; }
 .offset-grid.image-grid input[type="number"] { width: 50px; padding: 3px 4px; }
 .offset-grid input[type="checkbox"] { width: auto; padding: 0; margin: 0 4px 0 0; vertical-align: middle; }
+/* Position of the selected part: three even columns, the names lined up before their boxes. */
+.offset-grid.off-row { grid-template-columns: repeat(3, max-content); gap: 6px 10px; margin-bottom: 6px; }
+.off-row label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.off-row label > span:first-child { width: 3.4em; text-align: right; color: var(--muted); }
+.off-row input[type="number"] { width: 52px; padding: 3px 4px; }
+.off-row.off-common .off-same { grid-column: 1 / -1; white-space: normal; }
 .small-button { margin-top: 8px; padding: 3px 9px; font-size: 12px; }
 .recent { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
 .recent .forget { padding: 2px 7px; font-size: 12px; color: var(--muted); }
@@ -300,6 +306,12 @@ figure canvas {
 #sv-canvas { width: 144px; height: auto; }
 #damage-canvas { width: 288px; height: auto; grid-column: 1 / -1; }
 .preview-grid figure.wide { grid-column: 1 / -1; }
+.preview-grid figure.instead { display: none; }
+#walk-all-canvas { width: 384px; height: auto; }
+.sv-all { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; width: 100%; }
+.sv-all figure { gap: 2px; }
+.sv-all canvas { width: 64px; height: auto; cursor: zoom-in; }
+.sv-all figcaption { font-size: 11px; }
 figcaption { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .dir-buttons button { padding: 0 6px; font-size: 12px; }
 .dir-buttons button.active { background: var(--hover); font-weight: 700; }
@@ -690,9 +702,12 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .focus-side .offsets > h3, .focus-side .offsets > p.muted, .focus-side .offsets .link-box > p.muted, .focus-side .offsets .cell-box > p.muted { display: none; }
 .focus-sub { font-weight: 600; font-size: 12px; margin: 10px 0 4px; border-top: 1px solid var(--line); padding-top: 8px; }
 /* Only the row of the picture in the close up: the portrait's, or the sprites'. */
-.focus-side #offsets[data-only="sprite"] > .offset-grid:first-of-type > :nth-child(-n+8),
-.focus-side #offsets[data-only="face"] > .offset-grid:first-of-type > :nth-child(n+9),
+.focus-side #offsets[data-only="sprite"] #off-face-row,
+.focus-side #offsets[data-only="face"] #off-sprite-row,
 .focus-side #offsets[data-only="face"] > .cell-box { display: none; }
+/* Squash and Stretch: only for the walk, damage and battler. */
+.focus-taller.unavailable { display: none; }
+.focus-taller > summary { font-weight: 600; font-size: 12px; cursor: pointer; margin: 10px 0 4px; border-top: 1px solid var(--line); padding-top: 8px; }
 #cover-box > span:first-child { flex-basis: 100%; }
 .focus-side .layer-panel h3, .focus-side .layer-panel > p.muted { display: none; }
 #focus-note { display: none; }

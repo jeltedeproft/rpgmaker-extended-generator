@@ -114,7 +114,15 @@ export function shiftShape(shape, before, after) {
     scale: clamp(s.scale + a.scale - b.scale, 10, 400),
     flipX: a.flipX !== b.flipX ? !s.flipX : s.flipX,
     flipY: a.flipY !== b.flipY ? !s.flipY : s.flipY,
+    // Width and height on their own: changed by as much (kept only when they differ from the size).
+    ...own('scaleX'),
+    ...own('scaleY'),
   };
+  function own(f) {
+    const size = clamp(s.scale + a.scale - b.scale, 10, 400);
+    const v = clamp((s[f] || s.scale) + (a[f] || a.scale) - (b[f] || b.scale), 10, 400);
+    return v !== size ? { [f]: v } : {};
+  }
 }
 
 /**

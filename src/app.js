@@ -24,7 +24,7 @@ import { guessSheet, shapeProfile, rankWithName, partsInName, partsInPath, maskC
 import { PAINTED_SLOTS, PAINTED_FOLLOWS, paintedIndex, cellOf, cellCount, averageColour, styleOf, ofStyle } from './vxace.js';
 import { groupLayers, topRun, moveBlock, stepBlock } from './layers.js';
 import { encodeGif } from './gif.js';
-import { CUT_PRESETS, guessGrid, cellRect, cutPath, cropImage, hasPixels, drawnBounds } from './cut.js';
+import { CUT_PRESETS, guessGrid, cellRect, cutPath, cutSource, cropImage, hasPixels, drawnBounds } from './cut.js';
 import { codeOf, emptyEdits, hasEdits, encodeEdits, decodeEdits, paintLine, paintColour, applyEdits } from './maskpaint.js';
 import { colourGroups, makeMask, defaultGroupSlots, MAX_GROUPS, AUTO_SPREAD, iconMask, iconSilhouette, iconPart, isCloseUp, closeUpMask } from './automask.js';
 import { lookalikePairs, pairLayers, findLookalikes, compareVariants, differenceImage, LOOKALIKE_RATIO, folderKeys, sameFolder, digestBytes, sameFileDuplicates } from './lookalike.js';
@@ -1486,7 +1486,7 @@ function renderCovers(worn) {
       renderPreview();
     });
     const notWorn = !worn.includes(other);
-    return el('label', { className: 'lock move-chip' + (notWorn ? ' not-worn' : ''), title: `${other} only shows inside the outline of ${key}${notWorn ? ' (not worn now: it is cut off once you put it on)' : ''}` }, [box, ` ${other}`]);
+    return el('label', { className: 'lock move-chip' + (notWorn ? ' not-worn' : ''), title: `${other} only shows inside the outline of ${key}` }, [box, ` ${other}`]);
   }));
 }
 
@@ -1702,8 +1702,10 @@ function renderOffsets() {
   const hasFace = sheets.has('FG');
   // Assets move like sprites (the sprites row).
   const hasSprite = ['TV', 'TVD', 'SV', 'PIC'].some((s) => sheets.has(s));
-  for (const id of [...SHAPE_FIELDS, 'scaley'].map((f) => `off-face-${f}`)) $(id).disabled = !hasFace;
-  for (const id of [...SHAPE_FIELDS, 'scaley'].map((f) => `off-sprite-${f}`)) $(id).disabled = !hasSprite;
+  for (const id of [...SHAPE_FIELDS, 'scalex', 'scaley'].map((f) => `off-face-${f}`)) $(id).disabled = !hasFace;
+  for (const id of [...SHAPE_FIELDS, 'scalex', 'scaley'].map((f) => `off-sprite-${f}`)) $(id).disabled = !hasSprite;
+  $('off-same').checked = !!o.same;
+  $('off-same').disabled = !hasFace || !hasSprite;
   $('offsets-note').textContent = !hasSprite
     ? 'This part only appears on the portrait, so it has no sprite position.'
     : !hasFace
@@ -1718,6 +1720,7 @@ function renderOffsets() {
   $('off-sprite-rot').value = o.sprite?.rot || 0;
   for (const p of ['face', 'sprite']) {
     $(`off-${p}-scale`).value = o[p]?.scale || 100;
+    $(`off-${p}-scalex`).value = o[p]?.scaleX || o[p]?.scale || 100;
     $(`off-${p}-scaley`).value = o[p]?.scaleY || o[p]?.scale || 100;
     $(`off-${p}-flipx`).checked = !!o[p]?.flipX;
     $(`off-${p}-flipy`).checked = !!o[p]?.flipY;
@@ -1766,6 +1769,36 @@ async function renderPiecePreview() {
 
 const SHAPE_FIELDS = ['x', 'y', 'rot', 'scale', 'flipx', 'flipy'];
 
+/**
+ * Linked (the same on the portrait and the sprites): copies the turn, size, width, height, mirror
+ * and flip of one image's row ("face" or "sprite") to the other; x and y stay apart.
+ */
+function linkShapes(o, from) {
+  const to = from === 'face' ? 'sprite' : 'face';
+  const { rot, scale, scaleX, scaleY, flipX, flipY } = o[from];
+  o[to] = { x: o[to]?.x || 0, y: o[to]?.y || 0, rot, scale, flipX, flipY, ...(scaleX ? { scaleX } : {}), ...(scaleY ? { scaleY } : {}) };
+  $(`off-${to}-rot`).value = rot;
+  $(`off-${to}-scale`).value = scale;
+  $(`off-${to}-scalex`).value = scaleX || scale;
+  $(`off-${to}-scaley`).value = scaleY || scale;
+  $(`off-${to}-flipx`).checked = flipX;
+  $(`off-${to}-flipy`).checked = flipY;
+}
+$('off-same').addEventListener('change', () => {
+  const offsets = (state.character.offsets ||= {});
+  const o = (offsets[state.selectedPart] ||= {});
+  if (!$('off-same').checked) {
+    delete o.same;
+    return;
+  }
+  o.same = true;
+  o.face ||= readShape('off-face');
+  o.sprite ||= readShape('off-sprite');
+  linkShapes(o, $('offsets').dataset.only === 'face' ? 'face' : 'sprite');
+  syncPartner(state.selectedPart);
+  renderPreview();
+});
+
 /** Reads one row of position fields (prefix "off-face", "off-sprite" or "image"). */
 function readShape(prefix, range = 64) {
   const num = (f, lo, hi, fallback) => Math.max(lo, Math.min(hi, Math.round(Number($(`${prefix}-${f}`).value) || fallback)));
@@ -1773,8 +1806,11 @@ function readShape(prefix, range = 64) {
     x: num('x', -range, range, 0), y: num('y', -range, range, 0), rot: num('rot', -180, 180, 0),
     scale: num('scale', 10, 400, 100), flipX: $(`${prefix}-flipx`).checked, flipY: $(`${prefix}-flipy`).checked,
   };
-  // A part's height on its own (squashed or stretched): kept only when it differs from its size.
+  // A part's width and height on their own (squashed or stretched): kept only when they differ
+  // from its size.
   if (prefix.startsWith('off-')) {
+    const w = num('scalex', 10, 400, shape.scale);
+    if (w !== shape.scale) shape.scaleX = w;
     const h = num('scaley', 10, 400, shape.scale);
     if (h !== shape.scale) shape.scaleY = h;
   }
@@ -2049,7 +2085,11 @@ function updateOffset(e) {
   // Size changed while the height still follows it: the height goes along.
   const sized = /^off-(face|sprite)-scale$/.exec(e?.target?.id || '');
   if (sized && !before[sized[1]]?.scaleY) $(`off-${sized[1]}-scaley`).value = $(`off-${sized[1]}-scale`).value;
+  if (sized && !before[sized[1]]?.scaleX) $(`off-${sized[1]}-scalex`).value = $(`off-${sized[1]}-scale`).value;
   offsets[key] = { ...before, face: readShape('off-face'), sprite: readShape('off-sprite') };
+  // Linked: the other image's row gets the same turn, size, mirror and flip.
+  const changed = /^off-(face|sprite)-/.exec(e?.target?.id || '')?.[1];
+  if (offsets[key].same && changed) linkShapes(offsets[key], changed);
   syncPartner(key);
   // Parts moved together get the same change.
   if (moveGroup.has(key)) {
@@ -2229,7 +2269,7 @@ function renderSlots() {
       renderSlots();
       renderPreview();
     });
-    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts keep the shared colours' }, [own, ' Own colours for this item']));
+    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour from a colour slot' }, [own, ' Own colour for this part']));
   } else {
     const coloured = Object.keys(state.character.colors).length || Object.keys(state.character.itemColors || {}).length;
     const reset = el('button', { className: 'small-button', textContent: 'Back to source colours', disabled: !coloured,
@@ -2284,7 +2324,7 @@ function renderSlots() {
       ]),
     ]);
     const source = el('button', { className: 'swatch add source' + (slotColour(slot.id) ? '' : ' selected'), textContent: 'Source',
-      title: 'The colours the part is drawn in, no gradient' });
+      title: 'The original colours with no gradient' });
     source.addEventListener('click', () => {
       setSlotColour(slot.id, null);
       renderSlots();
@@ -2313,7 +2353,7 @@ function renderSlots() {
     add.addEventListener('click', () => openGradientDialog(slot));
     const current = gradients.find((g) => g.id === slotColour(slot.id));
     const adjust = el('button', { className: 'swatch add', textContent: 'Hue · saturation · brightness…',
-      title: current ? `Shift the hue, saturation or brightness of "${current.label}"` : 'Shift the hue, saturation or brightness of the colours this part is drawn in' });
+      title: 'Shift the hue, saturation or brightness of the selected gradient' });
     adjust.addEventListener('click', () => openAdjustDialog(slot, current || null));
     wrap.append(el('div', { className: 'swatches', style: 'margin-top:5px' }, [add, adjust, ...matchPicker(slot, current), ...gradientTools(slot, current)]));
     return wrap;
@@ -2324,9 +2364,9 @@ function renderSlots() {
 function gradientTools(slot, current) {
   const tools = [];
   if (current && current.id !== ADJUSTING_ID) {
-    const copy = el('button', { className: 'swatch add', textContent: 'Duplicate', title: `Copy "${current.label}" into Your colours, to change the copy (Hue · saturation · brightness) and keep the original` });
+    const copy = el('button', { className: 'swatch add', textContent: 'Duplicate', title: 'Copy selected gradient into "Your colours" and to use and modify without affecting the original' });
     copy.addEventListener('click', () => duplicateGradient(slot, current));
-    const del = el('button', { className: 'swatch add', textContent: 'Delete', title: `Take "${current.label}" out of the colour lists (and off this character). "Reset colours to default" brings it back` });
+    const del = el('button', { className: 'swatch add', textContent: 'Delete', title: 'Remove selected gradient from the colour lists (and from use). Reset colours to default will restore it.' });
     del.addEventListener('click', () => deleteGradient(current));
     tools.push(copy, del);
   }
@@ -2659,7 +2699,7 @@ function renderLayers() {
     renderSidebar();
     renderEditor();
   };
-  // The eye hides on this image only (Visibility: Show this part nowhere hides it everywhere).
+  // The eye hides on this image only (Visibility: Show part nowhere hides it everywhere).
   const setHidden = (item, hide) => {
     if (hide) ((state.character.hiddenOn ||= {})[sheet] ||= {})[item] = true;
     else {
@@ -2758,7 +2798,7 @@ function renderLayers() {
         renderAll();
       });
     }
-    const row = el('li', { className: 'layer-row layer-group' + (item === selectedItem ? ' selected' : '') + (isHidden(item) ? ' is-hidden' : ''), title: 'Drag up or down to change the draw order' }, [
+    const row = el('li', { className: 'layer-row layer-group' + (item === selectedItem ? ' selected' : '') + (isHidden(item) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order' }, [
       el('span', { className: 'grip', textContent: '⋮⋮' }), fold, tickFor(item), thumb, pick, scissors, eyeFor(item, isHidden(item)), stepButtons(block),
     ]);
     row.dataset.item = item;
@@ -2802,7 +2842,7 @@ function renderLayers() {
         // A piece of one layer: its row is that layer (no "Layer 1" under it).
         const one = layersOf(draw.item) === 1;
         const pieceRow = el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) || (one && layerHidden(id)) ? ' is-hidden' : ''),
-          title: one ? 'Drag up or down to change the draw order of this piece only' : '' }, [
+          title: one ? 'Drag up or down, or click the arrows to change the layering order of this piece only' : '' }, [
           el('span', { className: 'grip', textContent: one ? '⋮⋮' : '' }), tickFor(draw.item), drawnThumb(sheet, draw.item, null, true), pname,
           ...(one ? [!block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body)' }) : '',
             layerEye(id, pieceLabel(draw.item)), stepButtons([id])] : [eyeFor(draw.item, isHidden(draw.item))]),
@@ -2820,7 +2860,7 @@ function renderLayers() {
         title: `${draw.layer.base?.path || draw.layer.key}${piece ? ` (piece ${draw.item.split('#').pop()})` : ''}` });
       name.addEventListener('click', () => pickItem(draw.item));
       const apart = !block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body)' }) : '';
-      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up or down to change the draw order of this layer only' }, [
+      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order of this layer only' }, [
         el('span', { className: 'grip', textContent: '⋮⋮' }), piece && !split ? tickFor(draw.item) : el('span', { className: 'layer-tick-space' }), sub, name, apart,
         layerEye(id, split ? `${pieceLabel(draw.item)}, layer ${k}` : label), stepButtons([id]),
       ]);
@@ -3896,8 +3936,8 @@ function paintMaskButton() {
   if (!paintable(variant).length) return null;
   const painted = paintable(variant).some((l) => l.paint);
   const b = el('button', {
-    type: 'button', className: 'small-button paint-mask', textContent: painted ? 'Paint the colour mask… (painted)' : 'Paint the colour mask…',
-    title: 'Say by hand which colour slot each bit of this part uses: make a mask for a part that has none, or fix one that took the wrong colours',
+    type: 'button', className: 'small-button paint-mask', textContent: painted ? 'Paint a colour mask… (painted)' : 'Paint a colour mask…',
+    title: 'Create your own colour mask for this part to fix incorrect colour masks or make a custom one',
   });
   b.addEventListener('click', () => openPainter(variant));
   return b;
@@ -4902,7 +4942,7 @@ async function cutPieces(packName, path, src, cut, image = null) {
     const canvas = new OffscreenCanvas(piece.width, piece.height);
     canvas.getContext('2d').putImageData(new ImageData(piece.data, piece.width, piece.height), 0, 0);
     const blob = await canvas.convertToBlob({ type: 'image/png' });
-    lib.unrecognized.push({ pack: packName, path: piecePath, src: blob, reason: `Cut from ${path.split('/').pop()}` });
+    lib.unrecognized.push({ pack: packName, path: piecePath, src: blob, reason: `Cut from ${cutSource(path)}` });
     added++;
   }
   return added;
@@ -5751,6 +5791,8 @@ $('gallery-save').addEventListener('click', () => {
 // ---------- animation ----------
 
 const PATTERN = [0, 1, 2, 1];
+/** The one tooltip of every whole-image preview. */
+const PREVIEW_TIP = 'Click for a Close-up with more options: Move, turn, squash/stretch whole images and individual pieces. You can also set up your 8 directional sprites, and extract elements from single layer whole images or parts to make new ones.';
 let tick = 0;
 /** The animation grid of a composed sheet (a whole-sheet "frame" when it doesn't split). */
 function frameOf(sheet, image, frame) {
@@ -5777,9 +5819,9 @@ function animate() {
     const row = Math.min(state.walkDir, f.rows - 1);
     wctx.drawImage(walk.canvas, animationColumn(f.cols) * f.w, row * f.h, f.w, f.h, 0, 0, f.w, f.h);
   }
-  // All four directions side by side.
+  // All four directions side by side (in the walk's place).
   const all = $('walk-all-canvas');
-  if (!all.parentElement.hidden && walk) {
+  if (!$('walk-all-figure').hidden && walk) {
     const f = walk.frame;
     if (all.width !== f.w * f.rows || all.height !== f.h) {
       all.width = f.w * f.rows;
@@ -5792,19 +5834,37 @@ function animate() {
     }
   }
 
-  const sctx = $('sv-canvas').getContext('2d');
   const sv = state.composites.SV;
-  sctx.clearRect(0, 0, $('sv-canvas').width, $('sv-canvas').height);
-  if (sv) {
+  // RPG Maker's battler: 18 motions of 3 frames, in 2 blocks of 9 columns.
+  const drawMotion = (canvas, m) => {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!sv) return;
     const f = sv.frame;
-    const m = state.svMotion;
-    if (f.cols === 9 && f.rows === 6) {
-      // RPG Maker's battler: 18 motions of 3 frames, in 2 blocks of 9 columns.
-      const col = Math.floor(m / 6) * 3 + animationColumn(3);
-      sctx.drawImage(sv.canvas, col * f.w, (m % 6) * f.h, f.w, f.h, 0, 0, f.w, f.h);
-    } else {
-      sctx.drawImage(sv.canvas, animationColumn(f.cols) * f.w, (m % f.rows) * f.h, f.w, f.h, 0, 0, f.w, f.h);
+    if (canvas.width !== f.w || canvas.height !== f.h) {
+      canvas.width = f.w;
+      canvas.height = f.h;
     }
+    if (f.cols === 9 && f.rows === 6) {
+      const col = Math.floor(m / 6) * 3 + animationColumn(3);
+      ctx.drawImage(sv.canvas, col * f.w, (m % 6) * f.h, f.w, f.h, 0, 0, f.w, f.h);
+    } else {
+      ctx.drawImage(sv.canvas, animationColumn(f.cols) * f.w, (m % f.rows) * f.h, f.w, f.h, 0, 0, f.w, f.h);
+    }
+  };
+  drawMotion($('sv-canvas'), state.svMotion);
+  if (!$('sv-all-figure').hidden) {
+    const f = sv?.frame;
+    const count = !f ? 0 : f.cols === 9 && f.rows === 6 ? SV_MOTIONS.length : f.rows;
+    const box = $('sv-all');
+    if (box.childElementCount !== count) {
+      box.replaceChildren(...Array.from({ length: count }, (_, m) => {
+        const canvas = el('canvas', { className: 'zoomable', title: PREVIEW_TIP });
+        canvas.addEventListener('click', () => openFocus('SV'));
+        return el('figure', {}, [canvas, el('figcaption', { textContent: count === SV_MOTIONS.length ? SV_MOTIONS[m] : `Row ${m + 1}` })]);
+      }));
+    }
+    box.querySelectorAll('canvas').forEach((c, m) => drawMotion(c, m));
   }
   // Added walk sheets (8 directions...) not shown whole: one direction, walking.
   for (const canvas of document.querySelectorAll('#extra-previews canvas.anim-frame')) {
@@ -5834,25 +5894,60 @@ function renderSheetView() {
     const canvas = toCanvas(image);
     canvas.dataset.sheet = s;
     canvas.className = 'whole-sheet zoomable';
-    canvas.title = `The whole sheet, as it is exported (${image.width} x ${image.height}; untick Whole in Sheet templates for the animation). Click: a close up with more options`;
+    canvas.title = PREVIEW_TIP;
     canvas.style.width = `${image.width * 2}px`; // 2x, shrunk to fit the panel by CSS
     canvas.addEventListener('click', () => openFocus(s));
     figure.insertBefore(el('div', { className: 'sheet-box' }, [canvas]), figure.querySelector('figcaption'));
   }
+  showAllPreviews();
 }
 
-$('pause-anim').addEventListener('click', () => {
-  state.paused = !state.paused;
+function showPauses() {
   $('pause-anim').textContent = state.paused ? '▶ Play' : '⏸ Pause';
   $('pause-anim').classList.toggle('active', state.paused);
+  $('stand-anim').classList.toggle('active', state.standing);
+}
+$('pause-anim').addEventListener('click', () => {
+  state.paused = !state.paused;
+  showPauses();
 });
 $('stand-anim').addEventListener('click', () => {
   state.standing = !state.standing;
-  $('stand-anim').classList.toggle('active', state.standing);
+  showPauses();
 });
-$('walk-all').addEventListener('change', (e) => {
-  $('walk-all-canvas').parentElement.hidden = !e.target.checked;
-});
+/**
+ * One frame on or back. The animations stay paused (or pause on this frame); from the neutral
+ * pose they step on from its middle frame.
+ */
+function stepFrame(by) {
+  if (state.standing) {
+    state.standing = false;
+    tick = 1; // the middle frame of RPG Maker's 0, 1, 2, 1
+  }
+  state.paused = true;
+  tick = (tick + by + 12) % 12;
+  showPauses();
+  animate();
+}
+$('step-next').addEventListener('click', () => stepFrame(1));
+$('step-back').addEventListener('click', () => stepFrame(-1));
+/** All walk directions / all battler motions: shown in the place of the one direction / motion. */
+function showAllPreviews() {
+  // A sheet shown whole (Sheet templates) stays whole.
+  const whole = (s) => document.querySelector(`#preview figure[data-sheet="${s}"]`).classList.contains('whole');
+  const walkAll = $('walk-all').checked && !whole('TV');
+  const svAll = $('sv-all-check').checked && !whole('SV');
+  $('walk-all-figure').hidden = !walkAll;
+  $('sv-all-figure').hidden = !svAll;
+  document.querySelector('#preview figure[data-sheet="TV"]').classList.toggle('instead', walkAll);
+  document.querySelector('#preview figure[data-sheet="SV"]').classList.toggle('instead', svAll);
+  // Next to the walk or battler's place (before the battler when the walk is replaced).
+  const sv = document.querySelector('#preview figure[data-sheet="SV"]');
+  sv.after($('sv-all-figure'));
+  animate();
+}
+$('walk-all').addEventListener('change', showAllPreviews);
+$('sv-all-check').addEventListener('change', showAllPreviews);
 
 // ---------- custom gradients ----------
 
@@ -5946,7 +6041,7 @@ function showLivePreview(dialog, box) {
 }
 
 /**
- * "Match the colour of…": the worn parts to match this slot's colours to. Picking one opens the
+ * "Harmonise colours with…": the worn parts to match this slot's colours to. Picking one opens the
  * hue, saturation and brightness window already moved towards that part's colours.
  */
 function matchPicker(slot, current) {
@@ -5954,8 +6049,8 @@ function matchPicker(slot, current) {
   if (!own) return [];
   const others = Object.entries(state.character.parts).filter(([key, id]) => id && key !== own.key && state.library.variants.has(id) && !key.includes(' #'));
   if (!others.length) return [];
-  const select = el('select', { className: 'match-colour', title: `Make the ${slot.label.toLowerCase()} colour closer to another part's colours (harmonise): you can fine-tune it after` }, [
-    el('option', { value: '', textContent: 'Match the colour of…' }),
+  const select = el('select', { className: 'match-colour', title: 'Automatically harmonise with the colours of a chosen target and optionally fine-tune it.' }, [
+    el('option', { value: '', textContent: 'Harmonise colours with…' }),
     ...others.map(([key]) => el('option', { value: key, textContent: key })),
   ]);
   select.addEventListener('change', async () => {
@@ -6459,7 +6554,7 @@ $('lock-part').addEventListener('change', (e) => {
   renderSidebar();
 });
 
-for (const f of [...SHAPE_FIELDS, 'scaley']) for (const p of ['face', 'sprite']) $(`off-${p}-${f}`).addEventListener('input', updateOffset);
+for (const f of [...SHAPE_FIELDS, 'scalex', 'scaley']) for (const p of ['face', 'sprite']) $(`off-${p}-${f}`).addEventListener('input', updateOffset);
 for (const id of ['cell-x', 'cell-y', 'cell-rot']) $(id).addEventListener('input', updateCellOffset);
 $('cell-sheet').addEventListener('change', () => {
   $('cell-group').value = 0;
@@ -6756,6 +6851,7 @@ function renderTaller() {
   if (!state.character) return;
   const box = $('taller-panel');
   const sheet = $('layer-sheet').value;
+  $('focus-taller').classList.toggle('unavailable', !TALLER_SHEETS.includes(sheet));
   if (!TALLER_SHEETS.includes(sheet)) {
     $('taller-toggle').disabled = true;
     $('taller-toggle').classList.remove('active');
@@ -7763,8 +7859,9 @@ $('focus-dialog').addEventListener('close', () => {
   focusHomes.clear();
 });
 
-for (const [id, sheet] of [['face-canvas', 'FG'], ['walk-canvas', 'TV'], ['sv-canvas', 'SV'], ['damage-canvas', 'TVD']]) {
-  $(id).title = 'Click: a close up with more options: Layers, Colours, Visibility, Pieces (split, cut out), Whole image (move, turn, squash), Squash/Stretch, and 8-dir depth on the walk. Move parts there with the mouse or the arrow keys';
+for (const [id, sheet] of [['face-canvas', 'FG'], ['walk-canvas', 'TV'], ['walk-all-canvas', 'TV'], ['sv-canvas', 'SV'], ['damage-canvas', 'TVD']]) {
+  $(id).title = PREVIEW_TIP;
+  $(id).classList.add('zoomable');
   $(id).addEventListener('click', () => openFocus(sheet));
 }
 $('focus-dirs').addEventListener('click', (e) => {
@@ -8506,7 +8603,7 @@ function renderExtraPreviews() {
     const big = x.image && toCanvas(x.image);
     const rows = x.image && walkLike(x.sheet.base) && !x.sheet.whole ? extraRows(x) : null;
     if (big) {
-      big.title = 'Click: a close up of this sheet with more options (Layers, Colours, Visibility, Pieces, Whole image)';
+      big.title = PREVIEW_TIP;
       big.classList.add('zoomable', 'whole-sheet');
       big.addEventListener('click', () => openExtraFocus(x.sheet.id));
       big.hidden = !!rows;
