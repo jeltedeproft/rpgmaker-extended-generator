@@ -13,6 +13,8 @@
 //   boxes: [{x, y, w, h, sx, sy}] areas made bigger or smaller (percent) around their middle,
 //          e.g. the eyes
 //   width: percent of the width of what is below the first line across (around the middle)
+//   Every percent can differ per frame: topAt, leftAt, widthAt on the spec, scaleAt on a line,
+//   sxAt and syAt on a box, each {"col,row": percent} (see specAt).
 // Older characters kept {neck, stretch, width, necks}; normalizeStretch reads both.
 
 import { createImage } from './recolor.js';
@@ -25,26 +27,55 @@ export function normalizeStretch(t) {
   if (t.rows || t.cols || t.boxes) {
     return {
       top: t.top ?? 100,
-      rows: (t.rows || []).map((r) => ({ y: r.y, scale: r.scale ?? 100, bend: r.bend || [], at: r.at || {} })),
+      rows: (t.rows || []).map((r) => ({ y: r.y, scale: r.scale ?? 100, bend: r.bend || [], at: r.at || {}, scaleAt: r.scaleAt || {} })),
       left: t.left ?? 100,
-      cols: (t.cols || []).map((c) => ({ x: c.x, scale: c.scale ?? 100 })),
-      boxes: (t.boxes || []).map((b) => ({ ...b, sx: b.sx ?? 100, sy: b.sy ?? 100 })),
+      cols: (t.cols || []).map((c) => ({ x: c.x, scale: c.scale ?? 100, scaleAt: c.scaleAt || {} })),
+      boxes: (t.boxes || []).map((b) => ({ ...b, sx: b.sx ?? 100, sy: b.sy ?? 100, sxAt: b.sxAt || {}, syAt: b.syAt || {} })),
       width: t.width ?? 100,
+      topAt: t.topAt || {}, leftAt: t.leftAt || {}, widthAt: t.widthAt || {},
     };
   }
   return {
     top: 100,
-    rows: t.neck == null ? [] : [{ y: t.neck, scale: t.stretch ?? 100, bend: [], at: { ...(t.necks || {}) } }],
-    left: 100, cols: [], boxes: [], width: t.width ?? 100,
+    rows: t.neck == null ? [] : [{ y: t.neck, scale: t.stretch ?? 100, bend: [], at: { ...(t.necks || {}) }, scaleAt: {} }],
+    left: 100, cols: [], boxes: [], width: t.width ?? 100, topAt: {}, leftAt: {}, widthAt: {},
   };
 }
 
-/** Whether a spec changes anything. */
+/** A percent of the spec (or of one of its lines or boxes) in one frame: its own there, else the one for all. */
+export const percentAt = (obj, field, key) => obj[`${field}At`]?.[key] ?? obj[field];
+
+/** The spec as it is in one frame ("col,row"): every percent that frame's own, where it has one. */
+export function specAt(spec, key) {
+  return {
+    ...spec,
+    top: percentAt(spec, 'top', key),
+    left: percentAt(spec, 'left', key),
+    width: percentAt(spec, 'width', key),
+    rows: spec.rows.map((r) => ({ ...r, scale: percentAt(r, 'scale', key) })),
+    cols: spec.cols.map((c) => ({ ...c, scale: percentAt(c, 'scale', key) })),
+    boxes: spec.boxes.map((b) => ({ ...b, sx: percentAt(b, 'sx', key), sy: percentAt(b, 'sy', key) })),
+  };
+}
+
+/** The frames ("col,row") with a percent of their own. */
+function ownFrames(spec) {
+  const keys = new Set();
+  const add = (m) => { for (const k of Object.keys(m || {})) keys.add(k); };
+  add(spec.topAt); add(spec.leftAt); add(spec.widthAt);
+  for (const r of spec.rows) add(r.scaleAt);
+  for (const c of spec.cols) add(c.scaleAt);
+  for (const b of spec.boxes) { add(b.sxAt); add(b.syAt); }
+  return [...keys];
+}
+
+/** Whether a spec changes anything (in any frame). */
 export function isStretched(spec) {
   if (!spec) return false;
-  return spec.top !== 100 || spec.left !== 100 || spec.width !== 100
-    || spec.rows.some((r) => r.scale !== 100) || spec.cols.some((c) => c.scale !== 100)
-    || spec.boxes.some((b) => b.sx !== 100 || b.sy !== 100);
+  const changes = (s) => s.top !== 100 || s.left !== 100 || s.width !== 100
+    || s.rows.some((r) => r.scale !== 100) || s.cols.some((c) => c.scale !== 100)
+    || s.boxes.some((b) => b.sx !== 100 || b.sy !== 100);
+  return changes(spec) || ownFrames(spec).some((k) => changes(specAt(spec, k)));
 }
 
 /** Where a line across is in a frame ("col,row") at column x: its own place there, bent. */
@@ -142,7 +173,8 @@ function applyBoxes(img, boxes, shift) {
 }
 
 /** One frame through the whole spec. shift: where the frame's (0, 0) is in the spec's frame. */
-function stretchOne(img, spec, key, shift) {
+function stretchOne(img, all, key, shift) {
+  const spec = specAt(all, key);
   let cur = spec.boxes.length ? applyBoxes(img, spec.boxes, shift) : img;
   const w = cur.width;
   const h = cur.height;

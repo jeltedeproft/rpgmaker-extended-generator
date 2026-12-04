@@ -137,14 +137,18 @@ export function sheetTransformOf(character, sheet) {
 
 /**
  * Per-frame offsets of an item on a sprite sheet, on top of its sprite offset: Map "col,row" ->
- * {x, y, rot}. Stored as offsets[key].cells[sheet]["col,row"]; a piece adds its item's.
+ * {x, y, rot, sx, sy} (sx, sy: that frame's width and height in percent, squashed or stretched).
+ * Stored as offsets[key].cells[sheet]["col,row"]; a piece adds its item's.
  */
 export function cellOffsets(character, key, sheet) {
   const result = new Map();
   for (const k of itemOfKey(key) === key ? [key] : [itemOfKey(key), key]) {
     for (const [cell, o] of Object.entries(character.offsets?.[k]?.cells?.[sheet] || {})) {
-      const prev = result.get(cell) || { x: 0, y: 0, rot: 0 };
-      result.set(cell, { x: prev.x + (o.x || 0), y: prev.y + (o.y || 0), rot: prev.rot + (o.rot || 0) });
+      const prev = result.get(cell) || { x: 0, y: 0, rot: 0, sx: 100, sy: 100 };
+      result.set(cell, {
+        x: prev.x + (o.x || 0), y: prev.y + (o.y || 0), rot: prev.rot + (o.rot || 0),
+        sx: (prev.sx * (o.sx || 100)) / 100, sy: (prev.sy * (o.sy || 100)) / 100,
+      });
     }
   }
   return result;
@@ -694,7 +698,7 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
   for (const p of placed) if (p.offset.flipX && p.frame) p.image = mirrorRows(sheet, p.image, frame);
   const centres = new Map();
   for (const p of placed) {
-    const cellTurns = [...p.cells.values()].some((c) => c.rot);
+    const cellTurns = [...p.cells.values()].some((c) => c.rot || c.sx !== 100 || c.sy !== 100);
     if (!isTransformed(p.offset) && !cellTurns) continue;
     const key = `${p.item}|${!!p.frame}`;
     if (!centres.has(key)) {
@@ -702,8 +706,17 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
       centres.set(key, frameCentres(own.map((q) => q.image), p.frame));
     }
     const smooth = !!settings?.smoothPixels;
+    // A frame turned, squashed or stretched on its own: on top of the part's.
     const transform = cellTurns
-      ? (fx, fy) => ({ ...p.offset, smooth, rot: p.offset.rot + (p.cells.get(`${fx / p.frame.w},${fy / p.frame.h}`)?.rot || 0) })
+      ? (fx, fy) => {
+        const c = p.cells.get(`${fx / p.frame.w},${fy / p.frame.h}`);
+        if (!c) return { ...p.offset, smooth };
+        const w = p.offset.scale ?? 100;
+        const h = p.offset.scaleY ?? w;
+        const sw = Math.round((w * c.sx) / 100);
+        const sh = Math.round((h * c.sy) / 100);
+        return { ...p.offset, smooth, rot: p.offset.rot + (c.rot || 0), scale: sw, ...(sh !== sw ? { scaleY: sh } : { scaleY: undefined }) };
+      }
       : { ...p.offset, smooth };
     p.image = transformFrames(p.image, transform, p.frame, centres.get(key));
   }

@@ -6,12 +6,31 @@
 export const SETUP_FORMAT = 'rpgmaker-xgen-setup';
 
 /** Option settings a setup carries as they are. */
-const OPTIONS = ['sheetOptions', 'extraSheets', 'fitFrame', 'flipGradient', 'syncColours', 'splitEverything', 'recolourAll', 'makeRoom', 'smoothPixels', 'partStyle', 'noShift'];
+const OPTIONS = ['sheetOptions', 'extraSheets', 'fitFrame', 'flipGradient', 'syncColours', 'splitEverything', 'splitParts', 'recolourAll', 'makeRoom', 'smoothPixels', 'partStyle', 'noShift'];
+/** Of the options, the sheet rules (added sheets and how sheets are made); the rest are "options". */
+const SHEET_OPTIONS = ['sheetOptions', 'extraSheets'];
 
 /** Settings keyed "<folder>|<file path>": stored per file path, so they fit any folder name. */
 const BY_FILE = ['assignments', 'organizedFiles', 'cuts'];
 /** Settings keyed "<folder>/<part id>": stored per part id without the folder (painted masks: "<part id>|sheet|layer"). */
-const BY_PART = ['autoMasks', 'removedParts', 'maskEdits'];
+const BY_PART = ['autoMasks', 'removedParts', 'maskEdits', 'lookalikes'];
+
+/**
+ * What a setup can hold, each included or left out on its own: [key, label, the settings it holds].
+ * Sets, characters and folders are picked one by one besides these.
+ */
+export const SETUP_PARTS = [
+  ['files', 'How files are read: part categories, body and asset types of your files', ['assignments', 'organizedFiles']],
+  ['cuts', 'Cut sheets', ['cuts']],
+  ['masks', 'Colour masks, made and painted', ['autoMasks', 'maskEdits']],
+  ['removed', 'Removed and hidden parts', ['removedParts', 'lookalikes']],
+  ['bodies', 'Body types you made or removed', ['createdBodies', 'removedBodies']],
+  ['sheets', 'Sheet rules: sheet sizes and added sheets', ['templates', ...SHEET_OPTIONS]],
+  ['rules', 'Randomize rules', ['randomRules']],
+  ['colours', 'Your colours, and colours you deleted', ['customGradients', 'hiddenGradients']],
+  ['options', 'Options', OPTIONS.filter((k) => !SHEET_OPTIONS.includes(k))],
+];
+const ALL_PARTS = SETUP_PARTS.map(([key]) => key);
 
 /** Keys of one folder with the folder taken off ("Pack|a/b.png" -> "a/b.png"). */
 function ownKeys(map, pack, sep) {
@@ -23,18 +42,23 @@ function ownKeys(map, pack, sep) {
  * The setup for the given folders: what is set for their files and parts, plus the general
  * settings. `customGradients` are the user's own colours (JSON form, see customGradientToJson);
  * `characters` premade characters to share ({name, text}: a saved character file).
+ * `include` lists the SETUP_PARTS keys to hold (all when left out); `sets` the names of the sets
+ * to hold (all when left out). What is left out is not in the file, so loading it keeps yours.
  */
-export function makeSetup(settings, packs, customGradients = [], { name = 'My setup', author = '', note = '', characters = [] } = {}) {
+export function makeSetup(settings, packs, customGradients = [], { name = 'My setup', author = '', note = '', characters = [], include = ALL_PARTS, sets } = {}) {
   const setup = { format: SETUP_FORMAT, version: 1, name, author, note };
-  for (const key of BY_FILE) setup[key] = Object.assign({}, ...packs.map((p) => ownKeys(settings[key], p, '|')));
-  for (const key of BY_PART) setup[key] = Object.assign({}, ...packs.map((p) => ownKeys(settings[key], p, '/')));
+  const held = new Set(SETUP_PARTS.filter(([key]) => include.includes(key)).flatMap(([, , keys]) => keys));
+  for (const key of BY_FILE) if (held.has(key)) setup[key] = Object.assign({}, ...packs.map((p) => ownKeys(settings[key], p, '|')));
+  for (const key of BY_PART) if (held.has(key)) setup[key] = Object.assign({}, ...packs.map((p) => ownKeys(settings[key], p, '/')));
   setup.credits = packs.map((p) => settings.packCredits?.[p]).filter(Boolean).join('\n\n');
-  setup.createdBodies = settings.createdBodies || [];
-  setup.templates = settings.templates || {};
-  setup.randomRules = settings.randomRules || null;
-  setup.sets = settings.sets || [];
-  setup.options = Object.fromEntries(OPTIONS.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]]));
-  setup.customGradients = customGradients;
+  if (held.has('createdBodies')) setup.createdBodies = settings.createdBodies || [];
+  if (held.has('removedBodies') && settings.removedBodies?.length) setup.removedBodies = settings.removedBodies;
+  if (held.has('templates')) setup.templates = settings.templates || {};
+  if (held.has('randomRules')) setup.randomRules = settings.randomRules || null;
+  setup.sets = (settings.sets || []).filter((s) => !sets || sets.includes(s.name));
+  setup.options = Object.fromEntries(OPTIONS.filter((k) => held.has(k) && settings[k] !== undefined).map((k) => [k, settings[k]]));
+  if (held.has('customGradients')) setup.customGradients = customGradients;
+  if (held.has('hiddenGradients') && settings.hiddenGradients?.length) setup.hiddenGradients = settings.hiddenGradients;
   setup.characters = characters.map(({ name: n, text }) => ({ name: n, text }));
   return setup;
 }
@@ -71,6 +95,8 @@ export function applySetup(settings, setup, packs) {
     if (setup.credits && !next.packCredits?.[pack]) (next.packCredits ||= {})[pack] = setup.credits;
   }
   next.createdBodies = [...new Set([...(next.createdBodies || []), ...(setup.createdBodies || [])])];
+  if (setup.removedBodies?.length) next.removedBodies = [...new Set([...(next.removedBodies || []), ...setup.removedBodies])];
+  if (setup.hiddenGradients?.length) next.hiddenGradients = [...new Set([...(next.hiddenGradients || []), ...setup.hiddenGradients])];
   if (setup.templates && Object.keys(setup.templates).length) next.templates = { ...(next.templates || {}), ...setup.templates };
   if (setup.randomRules) next.randomRules = setup.randomRules;
   const names = new Set((setup.sets || []).map((s) => s.name));

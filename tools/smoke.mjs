@@ -194,7 +194,7 @@ try {
     await evaluate(`document.getElementById('setup-list').textContent.slice(0, 200)`));
   await evaluate(`document.getElementById('gallery-dialog').close()`);
   check('Rules holds the sheet templates, Files the look-alikes', await evaluate(`document.querySelector('#rules-menu .menu-list').contains(document.getElementById('open-templates')) && document.querySelector('#files-menu .menu-list').contains(document.getElementById('open-alikes'))`));
-  check('the Load menu holds pack, character, set, setup and sample kit', await evaluate(`['folder-input', 'files-input', 'load-character', 'import-sets', 'import-setup', 'sample-kit'].every(id => document.querySelector('#load-menu .menu-list').contains(document.getElementById(id)))`));
+  check('one Load pack menu: a folder, files or archives (characters, sets, setups too), sample kit', await evaluate(`['folder-input', 'files-input', 'sample-kit'].every(id => document.querySelector('#load-menu .menu-list').contains(document.getElementById(id))) && !document.getElementById('load-character') && !document.getElementById('import-setup') && !document.getElementById('import-sets') && document.getElementById('load-menu-button').textContent.startsWith('Load pack')`));
   await click('#open-sets');
   await sleep(300);
   check('the sets are in the Gallery, with Export', await evaluate(`document.getElementById('gallery-dialog').open && !document.getElementById('gallery-sets').hidden && !!document.querySelector('#gallery-sets #export-sets')`));
@@ -325,7 +325,7 @@ try {
       ['json-sets.json', JSON.stringify({ format: 'rpgmaker-xgen-sets', version: 1, sets: [{ name: 'Json set', parts: {}, colors: {} }] })]];
     for (const [n, t] of files) writeFileSync(join(OUT, n), t);
     const root = (await send('DOM.getDocument')).result.root.nodeId;
-    const input = (await send('DOM.querySelector', { nodeId: root, selector: '#load-character' })).result.nodeId;
+    const input = (await send('DOM.querySelector', { nodeId: root, selector: '#files-input' })).result.nodeId;
     await send('DOM.setFileInputFiles', { nodeId: input, files: files.map(([n]) => join(OUT, n)) });
     await sleep(2500);
     check('several JSON files: a choice with pictures', await evaluate(`document.getElementById('json-dialog').open && document.querySelectorAll('#json-list .json-row').length === 3 && [...document.querySelectorAll('#json-list canvas')].filter(c => c.width > 0).length >= 4`));
@@ -457,7 +457,7 @@ try {
     const setup = { format: 'rpgmaker-xgen-setup', version: 1, name: 'Smoke setup', sets: [{ name: 'From setup', parts: {}, colors: {} }], options: {}, assignments: {} };
     writeFileSync(join(OUT, 'smoke.setup.json'), JSON.stringify(setup));
     const root = (await send('DOM.getDocument')).result.root.nodeId;
-    const input = (await send('DOM.querySelector', { nodeId: root, selector: '#import-setup' })).result.nodeId;
+    const input = (await send('DOM.querySelector', { nodeId: root, selector: '#files-input' })).result.nodeId;
     await send('DOM.setFileInputFiles', { nodeId: input, files: [join(OUT, 'smoke.setup.json')] });
     await sleep(1500);
     check('a setup file can be imported', await evaluate(`/Using the setup "Smoke setup"/.test(document.getElementById('toast').textContent) && [...document.querySelectorAll('#set-list .set-apply')].some(b => b.textContent === 'From setup')`),
@@ -516,10 +516,12 @@ try {
     check('fit into RPG Maker size keeps 48px frames and changes the picture', await evaluate(`document.getElementById('walk-canvas').width === 48`) && (await evaluate(walkSigOf('walk-canvas'))) !== roomless);
     await toggle('fit-frame', false);
     // Taller sprites: the walk frames grow, the head stays.
-    await evaluate(`(() => { const s = document.getElementById('layer-sheet'); s.value = 'TV'; s.dispatchEvent(new Event('change')); document.getElementById('taller-toggle').click(); })()`);
+    // Squash and Stretch: no on/off; a line across with 150% below it.
+    await evaluate(`(() => { const s = document.getElementById('layer-sheet'); s.value = 'TV'; s.dispatchEvent(new Event('change')); [...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === '+ Line across').click(); const i = document.querySelectorAll('#taller-panel .stretch-item')[3].querySelectorAll('input.tpl-num')[1]; i.value = 150; i.dispatchEvent(new Event('change')); })()`);
     await sleep(900);
     check('taller sprites make the walk frames taller', await evaluate(`document.getElementById('walk-canvas').height > 48 && document.getElementById('walk-canvas').width === 48`), await evaluate(`document.getElementById('walk-canvas').height`));
-    await evaluate(`document.getElementById('taller-toggle').click()`);
+    check('Squash and Stretch has no on/off button, Reset all instead', await evaluate(`!document.getElementById('taller-toggle') && [...document.querySelectorAll('#taller-panel button')].some(b => b.textContent === 'Reset all')`));
+    await evaluate(`[...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === 'Reset all').click()`);
     await sleep(900);
     // Selected part: one row for the close up's picture; width on its own; Linked copies the turn
     // to the portrait (x and y stay); Squash and Stretch only on the sprites.
@@ -551,13 +553,78 @@ try {
       check('Selected part: one row per close up, width on its own, Linked copies to the portrait, Squash and Stretch only on sprites', out === 'false,true,true|true|true|true,false,false', out);
       await sleep(500);
     }
+    // The close up: Selected part (position, clip, pieces) and Squash and Stretch are sections of
+    // their own (no Visibility or Pieces), Whole image has no picture dropdown; one frame can be
+    // squashed or stretched on its own.
+    {
+      const out = await evaluate(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById('walk-canvas').click();
+        await wait(800);
+        const side = document.querySelector('.focus-side');
+        const layout = !document.getElementById('focus-pieces') && !side.querySelector(':scope > details#focus-visibility')
+          && document.getElementById('focus-taller').parentElement === side && document.getElementById('focus-part').parentElement === side
+          && document.getElementById('image-sheet').hidden && document.getElementById('focus-part').contains(document.getElementById('clip-box'));
+        document.getElementById('focus-taller').open = true;
+        const btn = (t) => [...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === t);
+        btn('+ Line across').click();
+        await wait(300);
+        const only = document.querySelector('#taller-panel .stretch-item label input');
+        only.click();
+        await wait(200);
+        const pct = document.querySelectorAll('#taller-panel .stretch-item')[3].querySelectorAll('input.tpl-num')[1];
+        pct.value = 200; pct.dispatchEvent(new Event('change'));
+        await wait(900);
+        const tall = document.getElementById('walk-canvas').height > 48 && !!btn('Reset this frame') && pct.isConnected === false;
+        const own = document.querySelector('#taller-panel .stretch-own') !== null;
+        document.querySelector('#taller-panel .stretch-item label input').click();
+        btn('Reset all').click();
+        await wait(600);
+        const back = document.getElementById('walk-canvas').height === 48;
+        document.getElementById('focus-taller').open = false;
+        document.getElementById('focus-dialog').close();
+        return [layout, tall, own, back].join();
+      })()`);
+      check('close up: Selected part and Squash and Stretch sections, no Visibility, Pieces or image dropdown; one frame stretched on its own', out === 'true,true,true,true', out);
+      await sleep(500);
+    }
+    // Per-frame width and height, and the setup's choices of what it holds.
+    check('per-frame width and height fields', await evaluate(`!!document.getElementById('cell-sx') && !!document.getElementById('cell-sy')`));
+    {
+      const out = await evaluate(`(async () => {
+        document.getElementById('export-setup').disabled = false;
+        document.getElementById('export-setup').click();
+        await new Promise((r) => setTimeout(r, 300));
+        const parts = document.querySelectorAll('#setup-parts input[type=checkbox]:checked').length;
+        const sets = !!document.getElementById('setup-sets');
+        document.getElementById('setup-dialog').close('cancel');
+        return parts + ',' + sets;
+      })()`);
+      check('setup export: every kind of setting can be left out, sets one by one', out === '9,true', out);
+    }
+    // Export for: each RPG Maker its own rules; MV / MZ the preset, other engines too.
+    {
+      const out = await evaluate(`(() => {
+        document.getElementById('export-images').click();
+        const f = document.getElementById('export-for');
+        const options = [...f.options].map((o) => o.value).join();
+        const preset = f.value;
+        f.value = 'rm2k'; f.dispatchEvent(new Event('change'));
+        const rm2k = document.getElementById('export-shift-box').hidden && /charset/.test(document.getElementById('export-help-text').textContent);
+        f.value = 'mz'; f.dispatchEvent(new Event('change'));
+        const mz = !document.getElementById('export-shift-box').hidden;
+        document.getElementById('export-dialog').close();
+        return [options, preset, rm2k, mz].join('|');
+      })()`);
+      check('export targets: MV / MZ preset, VX, XP, 2000 / 2003, Unite, other engines; their own rules', out === 'mz,vx,xp,rm2k,unite,any|mz|true|true', out);
+    }
     // Export: Walk as an animated GIF, then everything for Unite.
     await evaluate(`(() => { document.getElementById('export-images').click(); document.querySelector('#export-format [data-format="gif"]').click(); document.querySelector('#export-buttons [data-export="TV"]').click(); return document.querySelector('#export-buttons [data-export="all"]').classList.contains('on'); })()`);
     check('picking Walk turns All off', await evaluate(`!document.querySelector('#export-buttons [data-export="all"]').classList.contains('on') && document.querySelector('#export-buttons [data-export="TV"]').classList.contains('on')`));
     await click('#export-now');
     await sleep(300);
     check('a walk GIF is saved', await evaluate(`/_walk(_[a-z]+)?\.gif/.test(document.getElementById('toast').textContent)`), await evaluate(`document.getElementById('toast').textContent`));
-    await evaluate(`(() => { document.getElementById('export-images').click(); const f = document.getElementById('export-for'); f.value = 'unite'; f.dispatchEvent(new Event('change')); document.querySelector('#export-buttons [data-export="all"]').click(); document.getElementById('export-now').click(); f.value = 'rm'; f.dispatchEvent(new Event('change')); document.querySelector('#export-format [data-format="png"]').click(); })()`);
+    await evaluate(`(() => { document.getElementById('export-images').click(); const f = document.getElementById('export-for'); f.value = 'unite'; f.dispatchEvent(new Event('change')); document.querySelector('#export-buttons [data-export="all"]').click(); document.getElementById('export-now').click(); f.value = 'mz'; f.dispatchEvent(new Event('change')); document.querySelector('#export-format [data-format="png"]').click(); })()`);
     await sleep(1500);
     check('a Unite zip is saved, one picture per animation', await evaluate(`document.getElementById('toast').textContent.includes(': 24 pictures for Unite')`), await evaluate(`document.getElementById('toast').textContent`));
     await toggle('smooth-pixels', true);
@@ -1615,7 +1682,7 @@ try {
     check('Directions and Crop on every sheet; 1 direction for Portrait, Damage, Battler', /^(\d+)\|\1\|1 8 1 1( |$)/.test(rows), rows);
     await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')][1]; s.value = '1'; s.dispatchEvent(new Event('change')); return 1; })()`);
     await sleep(1500);
-    const one = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent === 'Walk')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
+    const one = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent.split(':')[0] === 'Walk')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
     await sleep(500);
     await evaluate(`(() => { [...document.querySelectorAll('.tpl-crop')][1].click(); return 1; })()`);
@@ -1623,7 +1690,7 @@ try {
     await evaluate(`(() => { const c = document.getElementById('crop-size'); c.value = 30; c.dispatchEvent(new Event('input')); return 1; })()`);
     await sleep(1500);
     await evaluate(`document.getElementById('crop-dialog').close()`);
-    const cut = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent === 'Walk')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
+    const cut = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent.split(':')[0] === 'Walk')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
     const [w, h] = one.split('x').map(Number);
     check('Walk at 1 direction: one row; cropped: every frame cut to the box', w === h * 3 && cut === `${30 * 3}x30`, `${one}, cropped ${cut}`);
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);
@@ -1639,7 +1706,7 @@ try {
     check('empty sizes show the automatic size', /^\d+ \d+ 1 1$/.test(autoSizes), autoSizes);
     await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')][0]; s.value = '2'; s.dispatchEvent(new Event('change')); return 1; })()`);
     await sleep(1500);
-    const faces = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent === 'Portrait')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
+    const faces = await evaluate(`(async () => { document.getElementById('templates-dialog').close(); document.getElementById('export-images').click(); await new Promise((r) => setTimeout(r, 400)); document.getElementById('export-preview').click(); await new Promise((r) => setTimeout(r, 600)); const c = [...document.querySelectorAll('#export-preview-list h4')].find((h) => h.textContent.split(':')[0] === 'Portrait')?.parentElement.querySelector('canvas'); const v = c ? c.width + 'x' + c.height : 'none'; document.getElementById('export-preview-dialog').close(); document.getElementById('export-dialog').close(); return v; })()`);
     const [fw2, fh2] = faces.split('x').map(Number);
     check('Portrait at 2 directions: a mirrored copy under it', fh2 === fw2 * 2, faces);
     await evaluate(`(() => { document.getElementById('open-templates').click(); return 1; })()`);

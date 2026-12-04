@@ -16,20 +16,13 @@
     </div>
     <div class="actions">
       <div class="menu" id="load-menu">
-        <button type="button" class="menu-button primary" id="load-menu-button" aria-haspopup="menu" aria-expanded="false" title="Load a pack (a folder, zips or pictures), a character, a set or a setup. Dropping any of these on the page does the same as Load pack">Load ▾</button>
+        <button type="button" class="menu-button primary" id="load-menu-button" aria-haspopup="menu" aria-expanded="false" title="Every loaded folder, archive or loose file becomes its own pack; folders are remembered when PixMix is reopened. Characters, sets and setups (.json files) load here too. Dropping any of these on the page does the same">Load pack ▾</button>
         <div class="menu-list" role="menu" hidden>
-          <div class="menu-group">Pack (or drop it on the page)</div>
-          <label class="button menu-item" title="A Generator folder, an asset pack, or any folder of parts: every folder becomes its own pack, remembered for next time">Load pack: a folder…
+          <label class="button menu-item" title="A Generator folder, an asset pack, or any folder of parts: every folder becomes its own pack, remembered when PixMix is reopened. Characters, sets and setups in it load along">A folder…
             <input id="folder-input" type="file" webkitdirectory multiple hidden>
           </label>
-          <label class="button menu-item" title="Zips, part pictures (and their colour masks), and character, set or setup files, all at once: a zip opens like a folder (a shared setup in it is offered), pictures become a pack of their own">Load pack: files or zips…<input id="files-input" type="file" accept=".png,image/png,.zip,application/zip,.json,application/json" multiple hidden></label>
-          <div class="menu-group">Other</div>
-          <label class="button menu-item" id="load-character-label" title="A character file saved here, or a preset of the MZ generator">Load character…
-            <input id="load-character" type="file" accept=".json,application/json" multiple hidden disabled>
-          </label>
-          <label class="button menu-item" title="A sets file (Gallery → Sets → Export): its sets are added to yours">Load set…<input type="file" id="import-sets" accept=".json,application/json" hidden></label>
-          <label class="button menu-item" title="A setup file (Save → Export setup): how files are read, sheet sizes, sets, colours, rules and options, for the folders you have open">Load setup…<input type="file" id="import-setup" accept=".json,application/json" hidden disabled></label>
-          <button type="button" class="menu-item" id="sample-kit" title="A few small parts to try the generator with">Load sample kit…</button>
+          <label class="button menu-item" title="Zips, part pictures (and their colour masks), and character, set or setup files (.json), all at once: a zip opens like a folder (a shared setup in it is offered), loose pictures become a pack of their own, characters go to the Gallery, sets to your sets, and a setup is used for the open packs">Files or archives…<input id="files-input" type="file" accept=".png,image/png,.zip,application/zip,.json,application/json" multiple hidden></label>
+          <button type="button" class="menu-item" id="sample-kit" title="A few small parts to try the generator with">Sample kit…</button>
         </div>
       </div>
       <div class="menu" id="save-menu">
@@ -40,7 +33,7 @@
           <button type="button" class="menu-item" id="open-multi" disabled title="Up to 8 characters in one picture, like Actor1.png: their walk sheets 4 x 2 for img/characters and their faces 4 x 2 for img/faces">Several characters in one picture…</button>
           <div class="menu-group">Set</div>
           <button type="button" class="menu-item" id="save-set" disabled title="Save some of the current parts, with their colours, to put on other characters (Gallery → Sets)">Save set…</button>
-          <button type="button" class="menu-item" id="export-sets-menu" disabled title="Download every set as one file; Load → Load set adds them again">Export set(s)…</button>
+          <button type="button" class="menu-item" id="export-sets-menu" disabled title="Download every set as one file; Load pack adds them again">Export set(s)…</button>
           <div class="menu-group">Setup</div>
           <button type="button" class="menu-item" id="save-setup" disabled title="Keep how your files are read (what you assigned, colour masks, new body types), sheet sizes, sets, your colours, rules and options in Gallery → Setups, to switch between setups">Save setup…</button>
           <button type="button" class="menu-item" id="export-setup" disabled title="A file with how your files are read (what you assigned, colour masks, new body types), sheet sizes, sets, your colours, rules and options, to share with others">Export setup…</button>
@@ -88,7 +81,7 @@
   <main id="app" class="empty">
     <section id="welcome" class="welcome">
       <div class="drop-hint">
-        <h2>Drop a generator folder here, or Load → Load pack</h2>
+        <h2>Drop a generator folder here, or use Load pack</h2>
         <p>Point it at a <code>Generator</code> folder, an asset pack, or both. Every folder you add becomes its own pack, so nothing gets overwritten.</p>
         <p class="muted">Everything runs in your browser and no files are uploaded.</p>
         <div id="recent-folders" class="recent" hidden></div>
@@ -121,7 +114,7 @@
       </div>
       <p id="piece-note" class="muted small" hidden>A piece of a split part. Recolour it here, move or turn it in the close up; pick the part itself on the left to change it.</p>
       <div id="editor-tabs" class="files-tabs editor-tabs" role="tablist" hidden></div>
-      <p id="focus-hint" class="muted small focus-hint">Position, Visibility, Pieces and Whole image: in the close up (click a picture).</p>
+      <p id="focus-hint" class="muted small focus-hint">Selected part, Squash and Stretch and Whole image: in the close up (click a picture).</p>
       <div class="editor-body">
       <div class="editor-main">
       <div id="variant-tabs" class="files-tabs variant-tabs" data-tab="parts" hidden></div>
@@ -198,6 +191,8 @@
             <label title="Move left (minus) or right (plus), in pixels"><span>x</span> <input type="number" id="cell-x" step="1" value="0"></label>
             <label title="Move up (minus) or down (plus), in pixels"><span>y</span> <input type="number" id="cell-y" step="1" value="0"></label>
             <label title="Rotate by degree clockwise"><span>turn</span> <input type="number" id="cell-rot" step="5" value="0"></label>
+            <label title="Squash or stretch these frames: their width on its own, in percent of the part's"><span>width</span> <input type="number" id="cell-sx" min="10" max="400" step="5" value="100"> %</label>
+            <label title="Squash or stretch these frames: their height on its own, in percent of the part's"><span>height</span> <input type="number" id="cell-sy" min="10" max="400" step="5" value="100"> %</label>
           </div>
           <p id="cell-note" class="muted small"></p>
         </div>
@@ -456,17 +451,17 @@
         <div class="focus-side">
           <details open id="focus-layers"><summary>Layers</summary></details>
           <details id="focus-colours"><summary>Colours</summary></details>
-          <details id="focus-visibility"><summary>Visibility</summary></details>
-          <details id="focus-pieces"><summary>Pieces</summary>
-            <div id="focus-pieces-split"></div>
-            <div class="focus-sub" title="Click and drag with your mouse or click and press the arrow keys to move the part. Pressing shift whilst moving moves it by 10 pixels rather than 1.">Selected part</div>
+          <details id="focus-part"><summary title="Click and drag with your mouse or click and press the arrow keys to move the part. Pressing shift whilst moving moves it by 10 pixels rather than 1.">Selected part</summary>
+            <p id="focus-part-none" class="muted small">Click a part in the picture, or pick one under Layers.</p>
             <div id="focus-position"></div>
-            <details id="focus-taller" class="focus-taller"><summary>Squash and Stretch</summary><button type="button" id="taller-toggle" class="taller-toggle" aria-pressed="false" title="Bigger or smaller: Set frames along stretch lines to make each band wider or narrower, or wider and narrower. Works with layered generator parts and single layered completed images.">Squash/Stretch</button><div id="taller-panel" class="taller-panel"></div></details>
+            <div id="focus-visibility" class="focus-part-box"></div>
+            <div id="focus-pieces-split" class="focus-part-box"></div>
           </details>
+          <details id="focus-taller" class="focus-taller"><summary title="Bigger or smaller: lines across and down cut the frames into bands, each band made longer or shorter, wider or narrower. Works with layered generator parts and single layered completed images. Everything at 100% changes nothing.">Squash and Stretch</summary><div id="taller-panel" class="taller-panel"></div></details>
           <details id="image-transform">
             <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
             <div class="layer-head">
-              <select id="image-sheet">
+              <select id="image-sheet" hidden>
                 <option value="FG">Portrait</option>
                 <option value="TV">Walk</option>
                 <option value="TVD">Damage</option>
@@ -510,7 +505,7 @@
             <label class="extract-row">What is left as <select id="extract-rest-part"></select></label>
             <div class="extract-row"><button type="button" id="extract-add" class="primary">Add as parts</button><button type="button" id="extract-save" class="small-button" title="Both pictures as PNG files">Save as PNG</button></div>
             <div class="extract-row" id="extract-part-row"><span class="muted small" id="extract-part-text">This part, on this picture:</span>
-              <button type="button" id="extract-split" class="small-button" title="The picked pixels become a piece of this part of their own (Visibility → Pieces), to move, recolour and order on its own">Split off as a piece</button>
+              <button type="button" id="extract-split" class="small-button" title="The picked pixels become a piece of this part of their own (Selected part → Split into pieces), to move, recolour and order on its own">Split off as a piece</button>
               <button type="button" id="extract-hide" class="small-button" title="Clip: the picked pixels of this part are not shown on this picture">Hide them</button>
               <button type="button" id="extract-unhide" class="small-button" title="Show the picked pixels again (that were hidden with Hide them)">Show them again</button></div>
             <p id="extract-hidden-note" class="muted small"></p>
@@ -539,7 +534,7 @@
   <dialog id="setup-dialog" class="setup-dialog">
     <form method="dialog" class="gradient-form">
       <h3 id="setup-title">Save setup</h3>
-      <p class="muted small" title="What you assigned, colour masks made and painted, cuts, new body types, sheet sizes, sets, your colours, randomize rules and options. Others load it with Load → Load setup, or keep it in the parts folder">Everything you set up for your parts, in one file to share.</p>
+      <p class="muted small" title="Others load it with Load pack (or drop it on the page), or keep it in the parts folder">Everything you set up for your parts, in one file to share. Untick what it should leave out: loading it then keeps their own.</p>
       <div class="setup-fields">
         <label>Name <input id="setup-name" type="text" placeholder="e.g. Chibi style parts"></label>
         <label>Made by <input id="setup-author" type="text" placeholder="optional"></label>
@@ -547,7 +542,13 @@
       </div>
       <fieldset class="setup-group"><legend>Folders</legend>
         <div id="setup-packs" class="setup-list"></div>
-        <label class="lock" id="setup-pictures-box" title="Saves a .zip: the pictures with your setup. Others open it with Load → Load pack, or drop it on the page. Only share parts you may share"><input type="checkbox" id="setup-pictures"> With their pictures (.zip)</label>
+        <label class="lock" id="setup-pictures-box" title="Saves a .zip: the pictures with your setup. Others open it with Load pack, or drop it on the page. Only share parts you may share"><input type="checkbox" id="setup-pictures"> With their pictures (.zip)</label>
+      </fieldset>
+      <fieldset class="setup-group"><legend>What it holds</legend>
+        <div id="setup-parts" class="setup-list setup-parts"></div>
+      </fieldset>
+      <fieldset class="setup-group"><legend>Sets</legend>
+        <div id="setup-sets" class="setup-list"></div>
       </fieldset>
       <fieldset class="setup-group"><legend>Characters from your Gallery</legend>
         <div id="setup-characters" class="setup-list"></div>
@@ -650,12 +651,12 @@
       <div id="gallery-sets" hidden>
         <div class="files-tools">
           <p class="muted small">A set is a group of parts with their colours, to put on any character: the colours of what it is worn over (skin, eyes...) stay. Click a picture to see it bigger. Make one with Save → Save set.</p>
-          <button type="button" id="export-sets" class="small-button" title="Download every set as one file; Load → Load set adds them again">Export all sets</button>
+          <button type="button" id="export-sets" class="small-button" title="Download every set as one file; Load pack adds them again">Export all sets</button>
         </div>
         <div id="set-list" class="set-list"></div>
       </div>
       <div id="gallery-setups" hidden>
-        <p class="muted small">Setups you saved or loaded (Save → Save setup, Load → Load setup, or a folder or zip that came with one), kept in this browser. Use one to switch to it: what it sets is put over what you have.</p>
+        <p class="muted small">Setups you saved or loaded (Save → Save setup, Load pack, or a folder or zip that came with one), kept in this browser. Use one to switch to it: what it sets is put over what you have.</p>
         <div id="setup-list" class="setup-cards"></div>
       </div>
     </form>
@@ -888,10 +889,7 @@
         <button value="close" class="small-button">Close</button>
       </div>
       <label class="export-for">Export for
-        <select id="export-for">
-          <option value="rm">RPG Maker 2000 – MZ</option>
-          <option value="unite">RPG Maker Unite (zip)</option>
-        </select>
+        <select id="export-for" title="Each RPG Maker reads its pictures by its own rules (names, frame layout, sizes, colours): the sheets are turned into what the one picked expects. Other engines: the sheets as they are"></select>
       </label>
       <div class="export-label muted small">Sheets <span>(pick one or more, or All)</span></div>
       <div class="export export-toggles" id="export-buttons">
@@ -921,7 +919,7 @@
       </div>
       <p id="export-note" class="muted small"></p>
       <details class="export-help"><summary>Where the files go</summary>
-        <p class="muted small">Walk sheets are saved as <code>$name.png</code> (one character; with <code>$</code> any size works) for <code>img/characters</code>, battlers for <code>img/sv_actors</code>, portraits for <code>img/faces</code>. "All" also saves a <code>_credits.txt</code>. GIFs are transparent with Background on Checks or Transparent. Unite: one picture per animation, as RPG Maker Unite's asset manager takes them.</p>
+        <p class="muted small"><span id="export-help-text"></span> "All" also saves a <code>_credits.txt</code>. GIFs work anywhere; they are transparent with Background on Checks or Transparent.</p>
       </details>
       <div class="dialog-actions">
         <button type="button" id="export-now" class="primary">Export now</button>

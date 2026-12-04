@@ -515,6 +515,22 @@ test('per-frame positions: one walk direction moves, the others stay', () => {
   assert.equal(alpha(2, 6), 255); // frame (1,3) untouched
 });
 
+test('per-frame squash and stretch: one frame of a part gets wider, the others stay', () => {
+  const lib = createLibrary();
+  addPack(lib, 'P', [{ path: 'TV/Male/TV_AccA_p01.png', src: 'hat' }]);
+  const hat = createImage(12, 16); // 3x4 frames of 4x4: a 2x2 dot in each frame's middle
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+    for (const [dx, dy] of [[1, 1], [2, 1], [1, 2], [2, 2]]) hat.data.set([9, 9, 9, 255], ((row * 4 + dy) * 12 + col * 4 + dx) * 4);
+  }
+  lib.variants.get('P/Male/AccA/p01').layers[0].base.pixels = hat;
+  const character = { bodyType: 'Male', parts: { AccA: 'P/Male/AccA/p01' }, colors: {}, offsets: { AccA: { cells: { TV: { '1,0': { sx: 200 } } } } } };
+  const { image } = composeSheet('TV', character, lib, new Map(), settings);
+  const wide = (col, row) => { let n = 0; for (let x = 0; x < 4; x++) if (image.data[((row * 4 + 1) * 12 + col * 4 + x) * 4 + 3]) n++; return n; };
+  assert.equal(wide(0, 0), 2);
+  assert.equal(wide(1, 0), 4); // twice as wide
+  assert.equal(wide(2, 0), 2);
+});
+
 test('mask pixels copied from the image are not reported as unknown colours', () => {
   const base = createImage(3, 1);
   const mask = createImage(3, 1);

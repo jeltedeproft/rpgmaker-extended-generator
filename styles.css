@@ -437,8 +437,6 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .extra-previews:empty { display: none; }
 .extra-previews { margin-top: 10px; }
 .focus-taller { margin: 6px 0; }
-.taller-toggle { width: 100%; font-weight: 600; text-align: left; }
-.taller-toggle.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .taller-panel { display: grid; gap: 6px; font-size: 12px; margin-top: 6px; }
 .taller-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .taller-row input.tpl-num { width: 58px; }
@@ -533,6 +531,7 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
 .setup-group { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 6px 10px 8px; }
 .setup-group legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
 .setup-list { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 110px; overflow: auto; margin-bottom: 4px; }
+.setup-list.setup-parts { flex-direction: column; flex-wrap: nowrap; max-height: none; }
 .multi-dialog { width: min(760px, calc(calc(100 * var(--vw)) - 32px)); }
 .multi-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
 .multi-slots select { min-width: 0; font: inherit; font-size: 12px; }
@@ -707,7 +706,8 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .focus-side #offsets[data-only="face"] > .cell-box { display: none; }
 /* Squash and Stretch: only for the walk, damage and battler. */
 .focus-taller.unavailable { display: none; }
-.focus-taller > summary { font-weight: 600; font-size: 12px; cursor: pointer; margin: 10px 0 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.focus-part-box:has(> :not([hidden])) { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+.stretch-own { outline: 1px solid #ffd640; }
 #cover-box > span:first-child { flex-basis: 100%; }
 .focus-side .layer-panel h3, .focus-side .layer-panel > p.muted { display: none; }
 #focus-note { display: none; }

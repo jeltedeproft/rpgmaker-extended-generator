@@ -19,7 +19,7 @@ test('a setup carries one folder\'s settings without the folder name, and applie
   assert.deepEqual(Object.keys(setup.autoMasks), ['Male/AccA/p01']);
   assert.equal(setup.credits, 'Art by me');
   assert.equal(setup.options.makeRoom, true);
-  assert.equal(setup.lookalikes, undefined);
+  assert.deepEqual(setup.lookalikes, {}); // only the folder's own
 
   const before = { sets: [{ name: 'Hat', parts: { old: 1 } }, { name: 'Mine', parts: {} }] };
   const { settings: next, customGradients, counts } = applySetup(before, setup, ['Theirs']);
@@ -48,4 +48,37 @@ test('a setup also carries painted masks, cuts and premade characters', () => {
   assert.equal(next.maskEdits['Theirs/Male/Hair/p01|TV|base'], 'painted');
   assert.deepEqual(next.cuts['Theirs|Actor1.png'], { cols: 4, rows: 2 });
   assert.deepEqual(characters, [{ name: 'Hero', text: '{"a":1}' }]);
+});
+
+test('a setup holds only what is ticked: what is left out keeps the settings of whoever loads it', () => {
+  const settings = {
+    assignments: { 'Mine|a.png': { readAs: 'x' } },
+    randomRules: { hair: 'always' },
+    templates: { TV: { fw: 64 } },
+    createdBodies: ['Chibi'],
+    removedBodies: ['Kid'],
+    hiddenGradients: ['g1'],
+    sets: [{ name: 'Hat', parts: {} }, { name: 'Cape', parts: {} }],
+    extraSheets: [{ id: 'e' }],
+    makeRoom: true,
+  };
+  const setup = makeSetup(settings, ['Mine'], [{ id: 'c1' }], { include: ['bodies', 'colours'], sets: ['Cape'] });
+  assert.equal(setup.assignments, undefined);
+  assert.equal(setup.randomRules, undefined);
+  assert.equal(setup.templates, undefined);
+  assert.deepEqual(setup.options, {});
+  assert.deepEqual(setup.sets.map((s) => s.name), ['Cape']);
+  assert.deepEqual(setup.removedBodies, ['Kid']);
+  assert.deepEqual(setup.hiddenGradients, ['g1']);
+  const mine = { randomRules: { hat: 'never' }, templates: { SV: {} }, makeRoom: false };
+  const { settings: next } = applySetup(mine, JSON.parse(JSON.stringify(setup)), ['Theirs']);
+  assert.deepEqual(next.randomRules, { hat: 'never' });
+  assert.deepEqual(next.templates, { SV: {} });
+  assert.equal(next.makeRoom, false);
+  assert.deepEqual(next.createdBodies, ['Chibi']);
+  assert.deepEqual(next.removedBodies, ['Kid']);
+  assert.deepEqual(next.hiddenGradients, ['g1']);
+  // Everything ticked: sheet rules and options go with it.
+  const all = makeSetup(settings, ['Mine']);
+  assert.deepEqual(all.options, { extraSheets: [{ id: 'e' }], makeRoom: true });
 });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createImage } from '../src/recolor.js';
-import { normalizeStretch, isStretched, stretchFrames, lineY } from '../src/stretch.js';
+import { normalizeStretch, isStretched, stretchFrames, lineY, specAt } from '../src/stretch.js';
 
 /** One frame w x h, row y coloured y + 1 (red), solid. */
 function rowsImage(w, h) {
@@ -15,7 +15,7 @@ const spec = (t) => normalizeStretch(t);
 
 test('older taller settings are read as one line across', () => {
   const s = spec({ neck: 3, stretch: 150, width: 120, necks: { '1,0': 4 } });
-  assert.deepEqual(s.rows, [{ y: 3, scale: 150, bend: [], at: { '1,0': 4 } }]);
+  assert.deepEqual(s.rows, [{ y: 3, scale: 150, bend: [], at: { '1,0': 4 }, scaleAt: {} }]);
   assert.equal(s.top, 100);
   assert.equal(s.width, 120);
   assert.ok(isStretched(s));
@@ -93,4 +93,22 @@ test('a part file smaller than the frame is cut at the same places (shift)', () 
   const s = spec({ rows: [{ y: 4, scale: 200 }] });
   const { image } = stretchFrames(rowsImage(2, 4), { w: 2, h: 4, cols: 1, rows: 1 }, s, { x: 0, y: 2 });
   assert.deepEqual(column(image, 0), [1, 2, 3, 3, 4, 4]);
+});
+
+test('squash and stretch can differ per frame: a frame with its own percent, the others the one for all', () => {
+  const img = createImage(4, 8);
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+  const frame = { w: 2, h: 4, cols: 2, rows: 2 };
+  const spec = normalizeStretch({ top: 100, rows: [{ y: 2, scale: 100, scaleAt: { '1,0': 200 } }] });
+  assert.ok(isStretched(spec));
+  assert.equal(specAt(spec, '1,0').rows[0].scale, 200);
+  assert.equal(specAt(spec, '0,0').rows[0].scale, 100);
+  const out = stretchFrames(img, frame, spec);
+  // Frame 1,0 gets 2 rows longer; every frame gets the size of the biggest.
+  assert.equal(out.frame.h, 6);
+  // Frame 0,0 stands on the bottom: its top 2 rows are empty, frame 1,0 is drawn from the top.
+  assert.equal(out.image.data[(0 * out.image.width + 0) * 4 + 3], 0);
+  assert.equal(out.image.data[(0 * out.image.width + 2) * 4 + 3], 255);
+  assert.ok(!isStretched(normalizeStretch({ rows: [{ y: 2, scale: 100, scaleAt: { '1,0': 100 } }] })));
+  assert.equal(normalizeStretch({ rows: [], widthAt: { '0,1': 80 } }).widthAt['0,1'], 80);
 });

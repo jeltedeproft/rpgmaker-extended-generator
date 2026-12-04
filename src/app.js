@@ -1,6 +1,6 @@
 // UI controller. All heavy lifting lives in the pure modules; this file wires them to the DOM.
 
-import { makeSetup, applySetup, isSetup } from './setup.js';
+import { makeSetup, applySetup, isSetup, SETUP_PARTS } from './setup.js';
 import { SHEET_KEYS, SLOTS, DEFAULT_SETTINGS, PART_ORDER, SHEETS, SLOT_BY_ID, REQUIRED_PARTS, ALL_BODIES } from './format.js';
 import { ASSET_TYPES, ENGINES, assetGrid, assetBlocks, assetsOf, convertAsset, loopEdges } from './assets.js';
 import { createLibrary, addPack, removePack, removeFile, restoreFile, variantLabel, variantsForPart, TEXT_FILE_RE, assignFile, buildPartName, parsePartPath, unassignFile, libraryFiles, addFilesToPack, maskPairs, fitMasks, fixWrongSheets, attachWaitingMasks, imageOfMask, restoreToAssign, assignCounterpart, isPairedMask, assignmentBodies, suggestedBody, newBodyName } from './parse.js';
@@ -15,11 +15,13 @@ import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.
 import './view.js';
 import { diagonalsOf, join8, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore, mirrorImage } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
-import { normalizeStretch, isStretched, stretchFrames, lineY } from './stretch.js';
+import { normalizeStretch, isStretched, stretchFrames, lineY, percentAt } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
 import { packCharacters, MULTI_COLS, MULTI_ROWS } from './multi.js';
 import { uniteStrip } from './unite.js';
 import { zipFiles, unzip } from './zip.js';
+import { EXPORT_TARGETS, TARGET_HELP, targetOf, targetShifts, exportSheet } from './targets.js';
+import { encodeIndexedPng } from './png8.js';
 import { guessSheet, shapeProfile, rankWithName, partsInName, partsInPath, maskColourShare, nameWords, slotForPart, NAME_BONUS, frameHints, readingsOf } from './suggest.js';
 import { PAINTED_SLOTS, PAINTED_FOLLOWS, paintedIndex, cellOf, cellCount, averageColour, styleOf, ofStyle } from './vxace.js';
 import { groupLayers, topRun, moveBlock, stepBlock } from './layers.js';
@@ -43,13 +45,6 @@ import {
 const ALL_COLOURS = '__colours';
 const SV_MOTIONS = ['Walk', 'Wait', 'Chant', 'Guard', 'Damage', 'Evade', 'Thrust', 'Swing', 'Missile',
   'Skill', 'Spell', 'Item', 'Escape', 'Victory', 'Dying', 'Abnormal', 'Sleep', 'Dead'];
-const SHEET_FILE_NAMES = {
-  FG: (n) => `${n}_face.png`,
-  // "!": RPG Maker draws it without lifting it 6 pixels (objects, doors, big sprites).
-  TV: (n) => `${state.settings.noShift ? '!' : ''}$${n}.png`,
-  TVD: (n) => `${n}_damage.png`,
-  SV: (n) => `${n}.png`,
-};
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
@@ -368,6 +363,13 @@ function openSetupDialog(mode) {
   $('setup-packs').replaceChildren(...packs.map((name) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: name, checked: true }), ` ${name}`,
   ])));
+  $('setup-parts').replaceChildren(...SETUP_PARTS.map(([key, label]) => el('label', { className: 'lock' }, [
+    el('input', { type: 'checkbox', value: key, checked: true }), ` ${label}`,
+  ])));
+  const sets = state.settings.sets || [];
+  $('setup-sets').replaceChildren(...(sets.length ? sets.map((s) => el('label', { className: 'lock' }, [
+    el('input', { type: 'checkbox', value: s.name, checked: true }), ` ${s.name}`,
+  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save set adds them.' })]));
   const characters = galleryEntries();
   $('setup-characters').replaceChildren(...(characters.length ? characters.map((c) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: c.id, checked: false }), ` ${c.name}`,
@@ -381,8 +383,9 @@ $('setup-dialog').addEventListener('close', () => {
   const name = $('setup-name').value.trim() || 'My setup';
   const chosen = new Set([...$('setup-characters').querySelectorAll('input:checked')].map((i) => i.value));
   const characters = galleryEntries().filter((c) => chosen.has(c.id));
+  const checked = (id) => [...$(id).querySelectorAll('input:checked')].map((i) => i.value);
   const setup = makeSetup(state.settings, packs, state.customGradients.filter((g) => g.id !== ADJUSTING_ID).map(customGradientToJson),
-    { name, author: $('setup-author').value.trim(), note: $('setup-note').value.trim(), characters });
+    { name, author: $('setup-author').value.trim(), note: $('setup-note').value.trim(), characters, include: checked('setup-parts'), sets: checked('setup-sets') });
   const json = JSON.stringify(setup, null, 2);
   keepSetup(setup, 'saved');
   if (setupMode === 'keep') {
@@ -397,7 +400,7 @@ $('setup-dialog').addEventListener('close', () => {
 });
 
 /**
- * The setup with the pictures of the chosen folders, in one zip: opening it (Load → Load pack,
+ * The setup with the pictures of the chosen folders, in one zip: opening it (Load pack,
  * or dropping it) opens the pictures as a folder and offers the setup, as a folder with a setup does.
  */
 async function saveSetupZip(name, json, packNames) {
@@ -419,7 +422,7 @@ async function saveSetupZip(name, json, packNames) {
   const top = packNameFromEntries(entries, '');
   files.push({ name: `${top ? `${top}/` : ''}${safeFileName(name)}.setup.json`, bytes: new TextEncoder().encode(json) });
   downloadBlob(new Blob([zipFiles(files)], { type: 'application/zip' }), `${safeFileName(name)}.zip`);
-  toast(`Saved ${safeFileName(name)}.zip: ${files.length - 1} file(s) and the setup. Others open it with Load → Load pack.`, 7000);
+  toast(`Saved ${safeFileName(name)}.zip: ${files.length - 1} file(s) and the setup. Others open it with Load pack.`, 7000);
 }
 
 /** A zip (a shared setup, or a pack of parts): opened as a folder; just a setup applies to the open folders. */
@@ -436,18 +439,6 @@ async function openZip(file) {
   await importEntries(entries, packNameFromEntries(entries, file.name.replace(/\.zip$/i, '')), { loose: true });
 }
 
-$('import-setup').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (!isSetup(data)) throw new Error('this is not a setup file');
-    useSetup(data, state.library.packs.map((p) => p.name));
-  } catch (err) {
-    toast(`Could not use the setup: ${err.message}`);
-  }
-});
 
 /** Makes a first character once there are parts, and gives it colours. */
 function ensureCharacter() {
@@ -615,7 +606,7 @@ function setFilesLabel(toAssign = toAssignCount) {
 
 /** Buttons that need a folder open (the Load menu works before: sample kit, sets). */
 const APP_BUTTONS = ['randomize', 'clear-all', 'random-rules', 'save-menu-button', 'export-images', 'save-character', 'save-setup', 'export-sets-menu', 'open-setups', 'export-setup', 'save-set', 'open-multi',
-  'load-character', 'import-setup', 'open-files', 'gallery-menu-button', 'open-gallery', 'open-sets', 'open-templates',
+  'open-files', 'gallery-menu-button', 'open-gallery', 'open-sets', 'open-templates',
   'rules-menu-button', 'files-menu-button'];
 
 /** Back to the start screen: nothing is loaded. */
@@ -941,6 +932,7 @@ async function renderEditor() {
   $('lock-part').checked = state.locked.has(key);
   $('lock-part').parentElement.hidden = isColours || isPiece;
   $('offsets').hidden = !worn;
+  $('focus-part-none').hidden = worn;
   // Any part can have more items, as many as you like (a second body or face too).
   $('add-item').hidden = isColours || isPiece || !worn;
   $('add-item').textContent = `+ Another ${part}`;
@@ -2042,6 +2034,8 @@ function renderCellValues() {
   $('cell-x').value = first.x || 0;
   $('cell-y').value = first.y || 0;
   $('cell-rot').value = first.rot || 0;
+  $('cell-sx').value = first.sx || 100;
+  $('cell-sy').value = first.sy || 100;
   const moved = Object.keys(cells).length;
   $('cell-note').textContent = `Added on top of the Sprites position. ${moved ? `${moved} frame(s) of this sheet have their own position.` : ''}`;
 }
@@ -2064,11 +2058,16 @@ function updateCellOffset() {
   const sheet = $('cell-sheet').value;
   const read = (id) => Math.max(-64, Math.min(64, Math.round(Number($(id).value) || 0)));
   const value = { x: read('cell-x'), y: read('cell-y'), rot: Math.max(-180, Math.min(180, Math.round(Number($('cell-rot').value) || 0))) };
+  // Squashed or stretched frames: kept only when not 100%.
+  for (const f of ['sx', 'sy']) {
+    const v = percent($(`cell-${f}`).value);
+    if (v !== 100) value[f] = v;
+  }
   const offsets = (state.character.offsets ||= {});
   const item = (offsets[state.selectedPart] ||= {});
   const cells = ((item.cells ||= {})[sheet] ||= {});
   for (const cell of selectedCells()) {
-    if (value.x || value.y || value.rot) cells[cell] = { ...value };
+    if (value.x || value.y || value.rot || value.sx || value.sy) cells[cell] = { ...value };
     else delete cells[cell];
   }
   if (!Object.keys(cells).length) delete item.cells[sheet];
@@ -3183,7 +3182,7 @@ function renderSets() {
     name.addEventListener('click', () => putOnSet(set));
     const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: `Put on: ${parts.join(', ')}` });
     use.addEventListener('click', () => putOnSet(set));
-    const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this set as a file; Load → Load set adds it again' });
+    const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this set as a file; Load pack adds it again' });
     exportOne.addEventListener('click', () => {
       const json = JSON.stringify({ format: 'rpgmaker-xgen-sets', version: 1, sets: [set] }, null, 2);
       downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(set.name)}.set.json`);
@@ -3257,21 +3256,6 @@ $('set-dialog').addEventListener('close', () => {
 $('export-sets').addEventListener('click', () => {
   const json = JSON.stringify({ format: 'rpgmaker-xgen-sets', version: 1, sets: state.settings.sets || [] }, null, 2);
   downloadBlob(new Blob([json], { type: 'application/json' }), 'character-sets.json');
-});
-$('import-sets').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (data.format !== 'rpgmaker-xgen-sets') throw new Error('not a sets file');
-    (state.settings.sets ||= []).push(...data.sets);
-    saveSettings();
-    renderSets();
-    toast(`Imported ${data.sets.length} set(s).`);
-  } catch (err) {
-    toast(`Could not import sets: ${err.message}`);
-  }
 });
 
 // ---------- assigning unrecognised files by hand ----------
@@ -6431,7 +6415,13 @@ async function loadPack(entries, folders = []) {
       }
     } else others.push(f);
   }
-  if (others.length) await importJsonFiles(others);
+  if (!others.length) return;
+  // One character file, with parts open: put on straight away.
+  if (others.length === 1 && state.library.variants.size && jsonKind(others[0].text).kind === 'character') {
+    await loadCharacterText(others[0].text, others[0].name, true);
+    return;
+  }
+  await importJsonFiles(others);
 }
 
 async function loadSampleKit() {
@@ -6477,7 +6467,7 @@ document.addEventListener('drop', async (e) => {
   const reading = entriesFromDrop(e.dataTransfer, (n) => busyStep(`Reading the dropped files: ${n} so far`));
   const entries = await withBusy('Reading the dropped files', () => reading);
   if (!entries.length) {
-    toast('Nothing could be read from that drop. Try again, or use Load → Load pack.');
+    toast('Nothing could be read from that drop. Try again, or use Load pack.');
     return;
   }
   // The same as Load pack; dropped folders are remembered for next time, like picked ones.
@@ -6555,7 +6545,7 @@ $('lock-part').addEventListener('change', (e) => {
 });
 
 for (const f of [...SHAPE_FIELDS, 'scalex', 'scaley']) for (const p of ['face', 'sprite']) $(`off-${p}-${f}`).addEventListener('input', updateOffset);
-for (const id of ['cell-x', 'cell-y', 'cell-rot']) $(id).addEventListener('input', updateCellOffset);
+for (const id of ['cell-x', 'cell-y', 'cell-rot', 'cell-sx', 'cell-sy']) $(id).addEventListener('input', updateCellOffset);
 $('cell-sheet').addEventListener('change', () => {
   $('cell-group').value = 0;
   renderCellOptions();
@@ -6770,29 +6760,12 @@ $('layer-sheet').addEventListener('change', () => {
   renderLayers();
   renderTaller();
 });
-// One button: squash and stretch on or off for the picture shown.
-$('taller-toggle').addEventListener('click', () => {
-  const sheet = $('layer-sheet').value;
-  if (!TALLER_SHEETS.includes(sheet) || !state.character) return;
-  const taller = (state.character.taller ||= {});
-  if (taller[sheet]) {
-    delete taller[sheet];
-    stretchPick = null;
-  } else {
-    const pf = plainFrameOf(sheet);
-    taller[sheet] = { top: 100, rows: [{ y: Math.round(pf.h * NECK_SHARE[sheet]), scale: 150 }], left: 100, cols: [], boxes: [], width: 100 };
-    stretchPick = { kind: 'row', i: 0 };
-  }
-  renderTaller();
-  renderPreview();
-  drawFocus();
-});
+// The lines show in the close up while Squash and Stretch is open.
+$('focus-taller').addEventListener('toggle', () => drawFocus());
 
 // ---------- squash and stretch (taller sprites), in the close up ----------
 
 const TALLER_SHEETS = ['TV', 'TVD', 'SV'];
-/** Where the head ends by default, as a share of the frame's height (MV/MZ chibi sprites). */
-const NECK_SHARE = { TV: 0.58, TVD: 0.58, SV: 0.53 };
 const LISTS = { row: 'rows', col: 'cols', box: 'boxes' };
 const within = (v, lo, hi, fallback = lo) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : fallback));
 
@@ -6811,16 +6784,27 @@ function focusFrameKey(sheet) {
   return `${Math.round(r.x / p.frame.w)},${Math.round(r.y / p.frame.h)}`;
 }
 
+/** The frame the close up shows, for people: "row 1, col 2". */
+function focusFrameName(sheet) {
+  const [col, row] = focusFrameKey(sheet).split(',').map(Number);
+  return `row ${row + 1}, col ${col + 1}`;
+}
+
 /** The line or box picked in the close up: {kind: 'row' | 'col' | 'box', i}. Arrow keys move it. */
 let stretchPick = null;
+/** Changes go to the frame the close up shows only (its own percents and line places), not to every frame. */
+let stretchFrameOnly = false;
+/** Nothing squashed or stretched: what the panel starts from. */
+const noStretch = () => normalizeStretch({ rows: [] });
+const stretchEmpty = (s) => !s.rows.length && !s.cols.length && !s.boxes.length && !isStretched(s);
 
 /**
  * Changes the squash and stretch of a sheet: fn changes its spec (and may return {kind, item} to
  * pick). Lines stay in order, the picked one stays picked.
  */
 function editStretch(sheet, fn, { panel = true } = {}) {
-  const spec = stretchOf(sheet);
-  if (!spec) return;
+  if (!TALLER_SHEETS.includes(sheet) || !state.character) return;
+  const spec = stretchOf(sheet) || noStretch();
   let picked = stretchPick && { kind: stretchPick.kind, item: spec[LISTS[stretchPick.kind]]?.[stretchPick.i] };
   const made = fn(spec);
   if (made) picked = made;
@@ -6828,15 +6812,17 @@ function editStretch(sheet, fn, { panel = true } = {}) {
   spec.cols.sort((p, q) => p.x - q.x);
   const i = picked?.item ? spec[LISTS[picked.kind]].indexOf(picked.item) : -1;
   stretchPick = i >= 0 ? { kind: picked.kind, i } : null;
-  (state.character.taller ||= {})[sheet] = spec;
+  if (stretchEmpty(spec)) delete state.character.taller?.[sheet];
+  else (state.character.taller ||= {})[sheet] = spec;
   if (panel) renderTaller();
   renderPreview();
+  drawFocus();
 }
 
 /** Where a line across is in the frame shown: its own place there, or where it is in every frame. */
 const rowPlace = (row, key) => row.at[key] ?? row.y;
 function setRowPlace(row, key, y) {
-  if (row.at[key] != null) row.at[key] = y;
+  if (row.at[key] != null || stretchFrameOnly) row.at[key] = y;
   else row.y = y;
 }
 
@@ -6853,23 +6839,41 @@ function renderTaller() {
   const sheet = $('layer-sheet').value;
   $('focus-taller').classList.toggle('unavailable', !TALLER_SHEETS.includes(sheet));
   if (!TALLER_SHEETS.includes(sheet)) {
-    $('taller-toggle').disabled = true;
-    $('taller-toggle').classList.remove('active');
     box.replaceChildren(el('p', { className: 'muted small', textContent: 'For the walk, damage and battler pictures: pick one under Layers.' }));
     return;
   }
-  const spec = stretchOf(sheet);
+  // No squash and stretch yet: everything at 100%, changed straight away.
+  const spec = stretchOf(sheet) || noStretch();
   const key = focusFrameKey(sheet);
   const pf = plainFrameOf(sheet);
-  $('taller-toggle').disabled = false;
-  $('taller-toggle').classList.toggle('active', !!spec);
-  $('taller-toggle').setAttribute('aria-pressed', String(!!spec));
-  $('taller-toggle').textContent = `Squash/Stretch: ${spec ? 'on' : 'off'}`;
-  const head = [];
-  if (!spec) {
-    box.replaceChildren();
-    return;
-  }
+  const frameName = focusFrameName(sheet);
+  const only = el('input', { type: 'checkbox', checked: stretchFrameOnly });
+  only.addEventListener('change', () => {
+    stretchFrameOnly = only.checked;
+    renderTaller();
+  });
+  const ownHere = (o, field) => o[`${field}At`]?.[key] != null;
+  const frameHasOwn = ownHere(spec, 'top') || ownHere(spec, 'left') || ownHere(spec, 'width')
+    || spec.rows.some((r) => ownHere(r, 'scale') || r.at[key] != null) || spec.cols.some((c) => ownHere(c, 'scale'))
+    || spec.boxes.some((b) => ownHere(b, 'sx') || ownHere(b, 'sy'));
+  const makeHead = () => [
+    el('div', { className: 'stretch-item' }, [
+      el('label', { className: 'lock', title: `Changes go to ${frameName} only (the frame the close up shows; pick another with the arrows above the picture): its own percents and line places. Untick: changes go to every frame that has none of its own` }, [only, ` Only this frame (${frameName})`]),
+    ]),
+    el('div', { className: 'stretch-item' }, [
+      ...(frameHasOwn ? [button('Reset this frame', `${frameName} goes back to the percents and line places of every frame`, () => editStretch(sheet, (s) => {
+        for (const o of [s, ...s.rows, ...s.cols, ...s.boxes]) for (const f of ['top', 'left', 'width', 'scale', 'sx', 'sy']) delete o[`${f}At`]?.[key];
+        for (const r of s.rows) delete r.at[key];
+      }))] : []),
+      ...(stretchOf(sheet) ? [button('Reset all', 'No squash and stretch on this picture: every line, box and percent goes', () => {
+        delete state.character.taller?.[sheet];
+        stretchPick = null;
+        renderTaller();
+        renderPreview();
+        drawFocus();
+      })] : []),
+    ]),
+  ];
   const num = (value, min, max, title, set, step = 1) => {
     const i = el('input', { type: 'number', className: 'tpl-num', min, max, step, value, title });
     i.addEventListener('change', () => editStretch(sheet, (s) => { set(s, within(Math.round(Number(i.value)), min, max, value)); }));
@@ -6891,6 +6895,17 @@ function renderTaller() {
     editStretch(sheet, (s) => { s[LISTS[kind]].splice(i, 1); });
   });
   const pct = (value, title, set) => num(value, 10, 400, title, set, 5);
+  // A percent of the spec, a line or a box: this frame's own (Only this frame), else the one for all.
+  const pctOf = (get, field, title) => {
+    const own = ownHere(get(spec), field);
+    const i = pct(percentAt(get(spec), field, key), own ? `${title}. ${frameName} has its own` : title, (s, v) => {
+      const o = get(s);
+      if (stretchFrameOnly) (o[`${field}At`] ||= {})[key] = v;
+      else o[field] = v;
+    });
+    i.classList.toggle('stretch-own', own);
+    return i;
+  };
   // The biggest band, for a new line: it goes in its middle and gets its size, so nothing changes yet.
   const newCut = (cuts, size, first, scales) => {
     const edges = [0, ...cuts, size];
@@ -6908,7 +6923,7 @@ function renderTaller() {
     }));
     return el('div', { className: 'stretch-item' }, [
       pick('row', i, '#4fc3ff'), ' at ', num(rowPlace(r, key), 0, pf.h, 'Pixels from the top of the frame', (s, v) => setRowPlace(s.rows[i], key, v)), ' px, below it ',
-      pct(r.scale, 'How long the band below this line gets: 150 = half again as long, 50 = half as long', (s, v) => { s.rows[i].scale = v; }), ' % ',
+      pctOf((s) => s.rows[i], 'scale', 'How long the band below this line gets: 150 = half again as long, 50 = half as long'), ' % ',
       el('label', { className: 'lock' }, [thisFrame, ' this frame']),
       ...(r.bend.length ? [button('Straighten', 'Make the line straight again', () => editStretch(sheet, (s) => { s.rows[i].bend = []; }))] : []),
       remove('row', i),
@@ -6916,19 +6931,19 @@ function renderTaller() {
   });
   const down = spec.cols.map((c, i) => el('div', { className: 'stretch-item' }, [
     pick('col', i, '#ffa94f'), ' at ', num(c.x, 0, pf.w, 'Pixels from the left of the frame', (s, v) => { s.cols[i].x = v; }), ' px, right of it ',
-    pct(c.scale, 'How wide the band right of this line gets: 150 = half again as wide', (s, v) => { s.cols[i].scale = v; }), ' % ', remove('col', i),
+    pctOf((s) => s.cols[i], 'scale', 'How wide the band right of this line gets: 150 = half again as wide'), ' % ', remove('col', i),
   ]));
   const boxes = spec.boxes.map((b, i) => el('div', { className: 'stretch-item' }, [
     pick('box', i, '#ff6fb5'),
     ' ', num(b.x, -pf.w, pf.w * 2, 'Left', (s, v) => { s.boxes[i].x = v; }), ',', num(b.y, -pf.h, pf.h * 2, 'Top', (s, v) => { s.boxes[i].y = v; }),
     ' ', num(b.w, 1, pf.w * 2, 'Width', (s, v) => { s.boxes[i].w = v; }), '×', num(b.h, 1, pf.h * 2, 'Height', (s, v) => { s.boxes[i].h = v; }),
-    ' wide ', pct(b.sx, 'How wide what is in the box gets (around its middle)', (s, v) => { s.boxes[i].sx = v; }), '% tall ',
-    pct(b.sy, 'How tall what is in the box gets (around its middle)', (s, v) => { s.boxes[i].sy = v; }), '% ', remove('box', i),
+    ' wide ', pctOf((s) => s.boxes[i], 'sx', 'How wide what is in the box gets (around its middle)'), '% tall ',
+    pctOf((s) => s.boxes[i], 'sy', 'How tall what is in the box gets (around its middle)'), '% ', remove('box', i),
   ]));
   box.replaceChildren(
-    ...head,
+    ...makeHead(),
     el('div', { className: 'stretch-head' }, ['Lines across ', el('span', { className: 'muted', textContent: '(blue, top to bottom)' })]),
-    el('div', { className: 'stretch-item' }, ['Above the first line (the head) ', pct(spec.top, 'How tall the head gets: 100 = as it is', (s, v) => { s.top = v; }), ' %']),
+    el('div', { className: 'stretch-item' }, ['Above the first line (the head) ', pctOf((s) => s, 'top', 'How tall the head gets: 100 = as it is'), ' %']),
     ...across,
     button('+ Line across', 'A new line in the middle of the biggest band. Lines keep a band (a belt) as it is between stretched ones', () => editStretch(sheet, (s) => {
       const n = newCut(s.rows.map((r) => r.y), pf.h, s.top, s.rows.map((r) => r.scale));
@@ -6937,7 +6952,7 @@ function renderTaller() {
       return { kind: 'row', item };
     })),
     el('div', { className: 'stretch-head' }, ['Lines down ', el('span', { className: 'muted', textContent: '(orange, left to right)' })]),
-    ...(spec.cols.length ? [el('div', { className: 'stretch-item' }, ['Left of the first line ', pct(spec.left, 'How wide the band left of the first line down gets', (s, v) => { s.left = v; }), ' %'])] : []),
+    ...(spec.cols.length ? [el('div', { className: 'stretch-item' }, ['Left of the first line ', pctOf((s) => s, 'left', 'How wide the band left of the first line down gets'), ' %'])] : []),
     ...down,
     button('+ Line down', 'A line down the frame: the bands left and right of it get widths of their own (the frames get wider or narrower)', () => editStretch(sheet, (s) => {
       const n = newCut(s.cols.map((c) => c.x), pf.w, s.left, s.cols.map((c) => c.scale));
@@ -6954,7 +6969,7 @@ function renderTaller() {
       s.boxes.push(item);
       return { kind: 'box', item };
     })),
-    el('div', { className: 'stretch-item' }, ['Body width ', num(spec.width, 50, 200, 'How wide everything below the first line across is, around the middle: 100 = as it is', (s, v) => { s.width = v; }, 5), ' %']),
+    el('div', { className: 'stretch-item' }, ['Body width ', pctOf((s) => s, 'width', 'How wide everything below the first line across is, around the middle: 100 = as it is'), ' %']),
     el('div', { className: 'stretch-item' }, [
       button('Add as alternate parts', 'Stretched copies of the worn parts (and their colour masks) join the part lists, e.g. Clothing "p11 (stretched)"', () => addStretchedParts().catch((err) => toast(`Could not add them: ${err.message}`))),
       button('Save them (zip)', 'The stretched copies of the worn parts as files, to keep in your parts folder', () => saveStretchedParts().catch((err) => toast(`Could not save them: ${err.message}`))),
@@ -6965,7 +6980,7 @@ function renderTaller() {
 
 /** Whether the close up shows the lines (the Squash and stretch panel is open and on). */
 function stretchEditing(sheet) {
-  return !ex && !focusExtraId && TALLER_SHEETS.includes(sheet) && !!stretchOf(sheet) && !!state.composites[sheet];
+  return !ex && !focusExtraId && $('focus-taller').open && TALLER_SHEETS.includes(sheet) && !!stretchOf(sheet) && !!state.composites[sheet];
 }
 
 /** Where the frame with the lines is drawn in the close up: canvas px = (o + frame px) * zoom. */
@@ -7033,7 +7048,7 @@ function drawStretchEdit(sheet, c, canvas) {
     ctx.setLineDash([]);
     ctx.fillStyle = '#4fc3ff';
     for (const [bx] of row.bend) ctx.fillRect(X(bx) - px(3), Y(lineY(row, key, bx)) - px(3), px(6), px(6));
-    tag(`${i + 1}: ${row.scale}%${row.at[key] != null ? ' (this frame)' : ''}`, X(r.w) - px(70), Y(lineY(row, key, r.w)) + px(2), '#4fc3ff');
+    tag(`${i + 1}: ${percentAt(row, 'scale', key)}%${row.at[key] != null || row.scaleAt?.[key] != null ? ' (this frame)' : ''}`, X(r.w) - px(70), Y(lineY(row, key, r.w)) + px(2), '#4fc3ff');
   });
   spec.cols.forEach((col, i) => {
     lineStyle('#ffa94f', isPicked('col', i));
@@ -9774,16 +9789,32 @@ function safeFileName(name) {
 // ---------- export: pick the sheets and the kind, then Export now ----------
 
 
+$('export-for').replaceChildren(...EXPORT_TARGETS.map(([value, textContent]) => el('option', { value, textContent })));
+
 function renderExport() {
   for (const b of $('export-buttons').querySelectorAll('[data-export]')) b.classList.toggle('on', exportPick.has(b.dataset.export));
   for (const b of $('export-format').querySelectorAll('[data-format]')) b.classList.toggle('on', b.dataset.format === exportFormat);
-  const unite = $('export-for').value === 'unite';
+  const target = $('export-for').value;
+  const unite = target === 'unite';
   $('export-format-box').hidden = unite;
-  $('export-shift-box').hidden = unite;
+  // "!" (no 6-pixel lift) only means something to the engines that lift characters.
+  $('export-shift-box').hidden = unite || !targetShifts(target);
   $('no-shift-box').hidden = exportFormat === 'gif';
-  $('export-note').textContent = unite
-    ? 'A zip with a folder per sheet: one picture per animation, its frames side by side, as RPG Maker Unite takes them.'
-    : exportFormat === 'gif' ? 'Portraits are still pictures: they are left out of GIFs.' : '';
+  $('export-help-text').textContent = TARGET_HELP[target] || '';
+  $('export-note').textContent = !unite && exportFormat === 'gif' ? 'Portraits are still pictures: they are left out of GIFs.'
+    : target === 'mz' ? '' : TARGET_HELP[target];
+}
+
+/**
+ * A composed sheet as the export target reads it: {image, file, indexed?}, or {skip}. The frames
+ * are those of the picture as exported (8 directions, one direction, cropped).
+ */
+function targetSheet(key, target = $('export-for').value) {
+  const c = state.composites[key];
+  const out = c.outImage || c.image;
+  const rows = c.outImage ? c.uncut?.frame.rows || c.frame.rows : c.frame.rows;
+  const frame = { cols: c.frame.cols, rows, w: Math.round(out.width / c.frame.cols), h: Math.round(out.height / rows) };
+  return exportSheet(target, key, out, frame, safeFileName(state.character.name), { noShift: !!state.settings.noShift });
 }
 
 // ---------- where Export saves ----------
@@ -9846,7 +9877,7 @@ async function openExport() {
   await loadExportDir();
   renderExportDest();
   showSheetOptions(); // the sheets added since, as buttons
-  $('export-for').value = state.settings.exportFor || 'rm';
+  $('export-for').value = targetOf(state.settings.exportFor);
   renderExport();
   $('export-dialog').showModal();
 }
@@ -9936,7 +9967,9 @@ $('export-preview').addEventListener('click', () => {
   } else {
     for (const key of SHEET_KEYS.filter((k) => sheetOn(k) && want(k))) {
       const c = state.composites[key];
-      if (c?.image) pair(sheetLabel(key), (z) => toCanvas(enlarged(c.outImage || c.image, z)));
+      if (!c?.image) continue;
+      const t = $('export-for').value === 'unite' ? { image: c.outImage || c.image, file: sheetLabel(key) } : targetSheet(key);
+      if (t.image) pair(`${sheetLabel(key)}: ${t.file}`, (z) => toCanvas(enlarged(t.image, z)));
     }
     if ($('export-for').value !== 'unite') {
       for (const x of state.extraComposites || []) {
@@ -9956,10 +9989,18 @@ async function exportPngs(want) {
   const zoom = exportZoom();
   const big = (file) => (zoom > 1 ? file.replace(/\.png$/, `_${zoom}x.png`) : file);
   let count = 0;
+  const skipped = [];
   for (const key of SHEET_KEYS.filter((k) => sheetOn(k) && want(k))) {
-    const c = state.composites[key];
-    if (!c) continue;
-    await exportImage(enlarged(c.outImage || c.image, zoom), big(SHEET_FILE_NAMES[key](name)));
+    if (!state.composites[key]) continue;
+    const t = targetSheet(key);
+    if (t.skip) {
+      // Asked for by itself: say why it was left out.
+      skipped.push(`${sheetLabel(key)} (${t.skip})`);
+      continue;
+    }
+    const image = enlarged(t.image, zoom);
+    if (t.indexed) await exportBlob(new Blob([await encodeIndexedPng(image)], { type: 'image/png' }), big(t.file));
+    else await exportImage(image, big(t.file));
     count++;
   }
   for (const x of state.extraComposites || []) {
@@ -9970,12 +10011,13 @@ async function exportPngs(want) {
   if (all) {
     await exportBlob(new Blob([currentCreditsText() + '\n'], { type: 'text/plain' }), `${name}_credits.txt`);
   }
-  if (all && state.customGradients.length) {
+  if (all && state.customGradients.length && $('export-for').value === 'mz') {
     // Shifted source colours aren't gradients: RPG Maker can't use them.
     const exportable = state.customGradients.filter((g) => !g.shiftSource);
     if (exportable.length) await exportImage(gradientsToImage(exportable), `${name}_custom_gradients.png`);
   }
-  toast(count ? `Saved ${count} image(s) to ${exportPlace()}.` : 'Nothing to export for these sheets: no selected part has layers for them.', 8000);
+  const left = skipped.length ? ` Left out: ${skipped.join(', ')}.` : '';
+  toast(count ? `Saved ${count} image(s) to ${exportPlace()}.${left}` : `Nothing to export for these sheets.${left || ' No selected part has layers for them.'}`, 9000);
 }
 
 // ---------- animated GIFs ----------
@@ -10135,10 +10177,6 @@ $('save-character').addEventListener('click', () => {
   if (addToGallery(json, state.character.name, 'saved')) toast(`Saved "${state.character.name}"; it's also in the Gallery.`);
 });
 
-async function loadCharacterFile(file) {
-  await loadCharacterText(await readText(file), file.name || '', true);
-}
-
 /** keep: also put it in the gallery (a character file you loaded; not the folder presets). */
 async function loadCharacterText(text, fileName, keep = false) {
   editingGalleryId = null; // another character: saving adds it (Edit sets this again after loading)
@@ -10156,9 +10194,4 @@ async function loadCharacterText(text, fileName, keep = false) {
   }
 }
 
-$('load-character').addEventListener('change', async (e) => {
-  const files = [...e.target.files];
-  e.target.value = '';
-  if (files.length === 1) await loadCharacterFile(files[0]);
-  else if (files.length) await importJsonFiles(await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() }))));
-});
+
