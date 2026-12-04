@@ -18,18 +18,18 @@
       <div class="menu" id="load-menu">
         <button type="button" class="menu-button primary" id="load-menu-button" aria-haspopup="menu" aria-expanded="false" title="Every loaded folder, archive or loose file becomes its own pack; folders are remembered when PixMix is reopened. Characters, sets and setups (.json files) load here too. Dropping any of these on the page does the same">Load pack ▾</button>
         <div class="menu-list" role="menu" hidden>
-          <label class="button menu-item" title="A Generator folder, an asset pack, or any folder of parts: every folder becomes its own pack, remembered when PixMix is reopened. Characters, sets and setups in it load along">A folder…
+          <label class="button menu-item" title="An asset pack or any folder of parts. Each folder becomes its own pack and is remembered when PixMix is reopened. Characters, sets and setups in it load along">Folder…
             <input id="folder-input" type="file" webkitdirectory multiple hidden>
           </label>
-          <label class="button menu-item" title="Zips, part pictures (and their colour masks), and character, set or setup files (.json), all at once: a zip opens like a folder (a shared setup in it is offered), loose pictures become a pack of their own, characters go to the Gallery, sets to your sets, and a setup is used for the open packs">Files or archives…<input id="files-input" type="file" accept=".png,image/png,.zip,application/zip,.json,application/json" multiple hidden></label>
-          <button type="button" class="menu-item" id="sample-kit" title="A few small parts to try the generator with">Sample kit…</button>
+          <label class="button menu-item" title="Archive files (.zip), parts and their colour masks (.png), characters, sets or setups (.json), several at once. An archive is opened like a folder (and offers a shared setup in it). Loose images become their own pack. Characters, sets and setups go to the Gallery for use (a setup is also used for the open packs). Archives and loose files are not remembered when PixMix is reopened">Files or archives…<input id="files-input" type="file" accept=".png,image/png,.zip,application/zip,.json,application/json" multiple hidden></label>
+          <button type="button" class="menu-item" id="sample-kit" title="Simple built-in parts to try PixMix with">Sample kit…</button>
         </div>
       </div>
       <div class="menu" id="save-menu">
         <button type="button" class="menu-button" id="save-menu-button" aria-haspopup="menu" aria-expanded="false" disabled>Save / Export ▾</button>
         <div class="menu-list" role="menu" hidden>
           <div class="menu-group">Character</div>
-          <button type="button" class="menu-item" id="save-character" disabled title="Download the character as a file; it is also kept in the Gallery">Save character…</button>
+          <button type="button" class="menu-item" id="save-character" disabled title="Add to the Gallery and download as a file">Save and export character…</button>
           <button type="button" class="menu-item" id="open-multi" disabled title="Up to 8 characters in one picture, like Actor1.png: their walk sheets 4 x 2 for img/characters and their faces 4 x 2 for img/faces">Several characters in one picture…</button>
           <div class="menu-group">Set</div>
           <button type="button" class="menu-item" id="save-set" disabled title="Save some of the current parts, with their colours, to put on other characters (Gallery → Sets)">Save set…</button>
@@ -645,7 +645,7 @@
           <input id="gallery-search" type="search" placeholder="Filter by name or folder">
           <button type="button" id="gallery-save" class="small-button primary" title="Keep the current character in this gallery">Keep current character</button>
         </div>
-        <p class="muted small">Pictures are drawn with the folders you have open. Characters are kept in this browser; "Save character" also downloads a file you can share.</p>
+        <p class="muted small">Pictures are drawn with the folders you have open. Characters are kept in this browser; "Save and export character" also downloads a file you can share.</p>
         <div id="gallery-list" class="gallery-list"></div>
       </div>
       <div id="gallery-sets" hidden>

@@ -373,7 +373,7 @@ function openSetupDialog(mode) {
   const characters = galleryEntries();
   $('setup-characters').replaceChildren(...(characters.length ? characters.map((c) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: c.id, checked: false }), ` ${c.name}`,
-  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save character adds them.' })]));
+  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save and export character adds them.' })]));
   $('setup-pictures').checked = false;
   $('setup-dialog').showModal();
 }
@@ -5595,11 +5595,11 @@ function galleryCard(item, observer) {
   exportOne.addEventListener('click', () => downloadBlob(new Blob([item.text], { type: 'application/json' }), `${safeFileName(item.name)}.json`));
   const buttons = [use];
   if (item.id) {
-    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save character (or Keep current character) then updates this one' });
+    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save and export character (or Keep current character) then updates this one' });
     edit.addEventListener('click', async () => {
       await load();
       editingGalleryId = item.id;
-      toast(`Editing "${item.name}": Save → Save character updates it in the Gallery.`, 6000);
+      toast(`Editing "${item.name}": Save → Save and export character updates it in the Gallery.`, 6000);
     });
     const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Keep a copy of it in the Gallery, e.g. to change one of them' });
     copy.addEventListener('click', () => {
