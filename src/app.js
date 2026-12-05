@@ -48,7 +48,8 @@ const SV_MOTIONS = ['Walk', 'Wait', 'Chant', 'Guard', 'Damage', 'Evade', 'Thrust
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, children = []) => {
-  const node = Object.assign(document.createElement(tag), props);
+  // Buttons never submit: one inside a dialog's form would close the dialog.
+  const node = Object.assign(document.createElement(tag), tag === 'button' ? { type: 'button', ...props } : props);
   node.append(...children);
   return node;
 };
@@ -832,11 +833,11 @@ function renderSidebar() {
     // A part's extra items (AccA 2) and pieces (Eyes · 1) are folded under it.
     const inside = [];
     for (const key of [part, ...itemKeys(state.character, part)]) {
-      if (key !== part) inside.push(button(key, key, valueOf(key)));
+      if (key !== part) inside.push(button(key, key + (linkOf(key) ? ' ⛓' : ''), valueOf(key)));
       inside.push(...pieceRows(key, button));
     }
     const selectedInside = state.selectedPart !== part && partOfKey(state.selectedPart) === part && state.selectedPart !== ALL_COLOURS;
-    const head = button(part, part, valueOf(part), selectedInside ? ' holds-active' : '');
+    const head = button(part, part + (linkOf(part) ? ' ⛓' : ''), valueOf(part), selectedInside ? ' holds-active' : '');
     if (!inside.length) {
       rows.push(head);
       continue;
@@ -1298,7 +1299,8 @@ function openPickDialog(key, sheet) {
 
 function pickTile(label, title, selected, draw, value) {
   const thumb = el('div', { className: 'placeholder', textContent: '…' });
-  const tile = el('button', { type: 'button', className: 'variant' + (selected ? ' selected' : ''), title }, [thumb, el('span', { textContent: label })]);
+  // Nothing picked is hidden: clicking the picked one again hides the part on this image.
+  const tile = el('button', { type: 'button', className: 'variant' + (selected ? ' selected' : ''), title: selected ? `${title} Click again to hide it on this image.` : title }, [thumb, el('span', { textContent: label })]);
   tile.draw = () => draw().then((pixels) => {
     if (pixels) thumb.replaceWith(toCanvas(pixels));
     else thumb.textContent = '∅';
@@ -1306,7 +1308,7 @@ function pickTile(label, title, selected, draw, value) {
   tile.addEventListener('click', () => {
     const { key, sheet } = picking;
     $('pick-dialog').close();
-    setSheetChoice(key, sheet, value);
+    setSheetChoice(key, sheet, selected ? HIDDEN : value);
   });
   return tile;
 }
@@ -1319,12 +1321,11 @@ function renderPickList() {
   const query = $('pick-search').value.trim().toLowerCase();
   const ownHas = sheetLayers(variant, sheet, lib).length > 0;
   const tiles = [
-    pickTile(`As chosen (${variant.pid})`, ownHas ? `${variant.id}: its own picture` : `${variant.id} has no picture here`, !choice,
+    pickTile(`As chosen (${variant.pid})`, ownHas ? `${variant.id}: its own picture.` : `${variant.id} has no picture here.`, !choice,
       () => (ownHas ? partThumbnail(key, variant, [sheet]) : Promise.resolve(null)), ''),
-    pickTile('Hidden', 'Not drawn on this image', choice === HIDDEN, () => Promise.resolve(null), HIDDEN),
     ...usable
       .filter((v) => !query || `${variantLabel(lib, v, state.character.bodyType)} ${v.id}`.toLowerCase().includes(query))
-      .map((v) => pickTile(variantLabel(lib, v, state.character.bodyType), v.id, choice === v.id, () => partThumbnail(key, v, [sheet]), v.id)),
+      .map((v) => pickTile(variantLabel(lib, v, state.character.bodyType), `${v.id}.`, choice === v.id, () => partThumbnail(key, v, [sheet]), v.id)),
   ];
   const observer = new IntersectionObserver((seen) => {
     for (const e of seen) {
@@ -1827,12 +1828,35 @@ function pieceInfo(key) {
   return split ? { item, n: Number(key.split('#').pop()), split } : null;
 }
 
-/** The piece chained to this one: {partner: "Eyes #2", mode: "mirror"|"together"}, or null. */
+/**
+ * The part or piece chained to this one: {partner: "Eyes #2", mode: "mirror"|"together"}, or null.
+ * Pieces of one split part keep their chains on the split (split.links); any other two parts or
+ * pieces (a head and another head, hair and a hat) in character.chains = {"Face": {to: "Face 2", mode}}.
+ */
 function linkOf(key) {
   const info = pieceInfo(key);
   const link = info?.split.links?.[info.n];
-  if (!link || link.to > info.split.count || link.to === info.n) return null;
-  return { partner: `${info.item} #${link.to}`, mode: link.mode };
+  if (link && link.to <= info.split.count && link.to !== info.n) return { partner: `${info.item} #${link.to}`, mode: link.mode };
+  const chain = state.character.chains?.[key];
+  if (!chain || chain.to === key || !wornKeys().includes(chain.to)) return null;
+  return { partner: chain.to, mode: chain.mode };
+}
+
+/** Takes this part or piece out of its chain (and its partner with it). */
+function unlink(key) {
+  const info = pieceInfo(key);
+  const links = info?.split.links;
+  if (links?.[info.n]) {
+    delete links[links[info.n].to];
+    delete links[info.n];
+    if (!Object.keys(links).length) delete info.split.links;
+  }
+  const chains = state.character.chains;
+  if (chains?.[key]) {
+    if (chains[chains[key].to]?.to === key) delete chains[chains[key].to];
+    delete chains[key];
+    if (!Object.keys(chains).length) delete state.character.chains;
+  }
 }
 
 /** A position for the chained piece: mirrored (x and turn the other way) or the same. */
@@ -1861,39 +1885,58 @@ function syncPartner(key) {
   offsets[link.partner] = next;
 }
 
+/** Chains this part or piece to another one ("" for none), mirrored or the same way. */
 function setLink(key, to, mode) {
+  unlink(key);
+  if (to) unlink(to);
+  if (!to || to === key) return;
   const info = pieceInfo(key);
-  if (!info) return;
-  const links = (info.split.links ||= {});
-  for (const n of [info.n, to]) {
-    if (!n) continue;
-    if (links[n]) delete links[links[n].to];
-    delete links[n];
+  if (info && itemOfKey(to) === info.item) {
+    const links = (info.split.links ||= {});
+    const n = Number(to.split('#').pop());
+    links[info.n] = { to: n, mode };
+    links[n] = { to: info.n, mode };
+  } else {
+    const chains = (state.character.chains ||= {});
+    chains[key] = { to, mode };
+    chains[to] = { to: key, mode };
   }
-  if (to) {
-    links[info.n] = { to, mode };
-    links[to] = { to: info.n, mode };
-    syncPartner(key);
-  }
-  if (!Object.keys(links).length) delete info.split.links;
+  syncPartner(key);
+}
+
+/** The parts and pieces this one can be chained to: its own pieces of the same image first. */
+function chainCandidates(key) {
+  const info = pieceInfo(key);
+  const sheetOf = (k) => {
+    const i = pieceInfo(k);
+    return i?.split.pieces?.[i.n - 1]?.sheet;
+  };
+  const worn = wornKeys().filter((k) => k !== key);
+  const own = info ? worn.filter((k) => itemOfKey(k) === info.item && sheetOf(k) === sheetOf(key)) : [];
+  const others = worn.filter((k) => itemOfKey(k) !== itemOfKey(key));
+  return { own, others };
 }
 
 function renderLink() {
-  const info = pieceInfo(state.selectedPart);
-  $('link-box').hidden = !info || info.split.count < 2;
+  const key = state.selectedPart;
+  const { own, others } = key === ALL_COLOURS || !state.character.parts[itemOfKey(key)] ? { own: [], others: [] } : chainCandidates(key);
+  $('link-box').hidden = !own.length && !others.length;
   if ($('link-box').hidden) return;
-  const link = linkOf(state.selectedPart);
-  const sheetOfPiece = (n) => info.split.pieces?.[n - 1]?.sheet;
-  const others = Array.from({ length: info.split.count }, (_, i) => i + 1)
-    .filter((n) => n !== info.n && sheetOfPiece(n) === sheetOfPiece(info.n));
+  const link = linkOf(key);
+  const named = (k) => {
+    const variant = state.library.variants.get(state.character.parts[k]);
+    return variant ? `${k}: ${variantLabel(state.library, variant, state.character.bodyType)}` : k;
+  };
+  const option = (k) => el('option', { value: k, textContent: pieceInfo(k) ? pieceLabel(k) : named(k) });
   $('link-to').replaceChildren(el('option', { value: '', textContent: 'nothing' }),
-    ...others.map((n) => el('option', { value: n, textContent: pieceLabel(`${info.item} #${n}`) })));
-  $('link-to').value = link ? link.partner.split('#').pop() : '';
+    ...(own.length ? [el('optgroup', { label: 'Pieces of this part' }, own.map(option))] : []),
+    ...(others.length ? [el('optgroup', { label: 'Other parts' }, others.map(option))] : []));
+  $('link-to').value = link?.partner || '';
   $('link-mode').value = link?.mode || 'mirror';
 }
 
 function updateLink() {
-  setLink(state.selectedPart, Number($('link-to').value) || 0, $('link-mode').value);
+  setLink(state.selectedPart, $('link-to').value, $('link-mode').value);
   renderSidebar();
   renderOffsets();
   renderPreview();
@@ -6702,7 +6745,7 @@ $('clear-all').addEventListener('click', () => {
   }
   // What is left for parts not worn (hair cut off by a hood, hidden parts...) goes too.
   const kept = (k) => state.locked.has(itemOfKey(k));
-  for (const field of ['offsets', 'clip', 'split', 'sheetParts', 'hidden']) {
+  for (const field of ['offsets', 'clip', 'split', 'sheetParts', 'hidden', 'chains']) {
     for (const k of Object.keys(ch[field] || {})) {
       if (kept(k)) continue;
       delete ch[field][k];

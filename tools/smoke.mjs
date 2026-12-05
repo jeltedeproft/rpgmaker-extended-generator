@@ -1071,7 +1071,7 @@ try {
       check('one piece moves on its own', (await evaluate(faceSig)) !== beforePiece);
       // Chain the two eyes, mirrored: moving one apart moves the other the opposite way.
       check('pieces can be chained', await evaluate(`!document.getElementById('link-box').hidden && document.querySelectorAll('#link-to option').length >= 2`));
-      await evaluate(`(() => { const s = document.getElementById('link-to'); s.value = '1'; s.dispatchEvent(new Event('change')); })()`);
+      await evaluate(`(() => { const s = document.getElementById('link-to'); s.value = [...s.options].find((o) => o.value.endsWith(' #1')).value; s.dispatchEvent(new Event('change')); })()`);
       await sleep(600);
       await evaluate(`(() => { const i = document.getElementById('off-face-x'); i.value = 3; i.dispatchEvent(new Event('input')); const r = document.getElementById('off-face-rot'); r.value = 10; r.dispatchEvent(new Event('input')); })()`);
       await sleep(900);
@@ -1085,6 +1085,12 @@ try {
       await click('#unsplit-item');
       await sleep(900);
       check('pieces join again', (await evaluate(`document.querySelectorAll('#part-list button.piece').length`)) === 0);
+      // Whole parts chain too (two heads mirrored): the eyes and the face, then unchained again.
+      await evaluate(`(() => { const s = document.getElementById('link-to'); s.value = 'Face'; s.dispatchEvent(new Event('change')); })()`);
+      await sleep(500);
+      check('whole parts can be chained', await evaluate(`[...document.querySelectorAll('#part-list button')].filter(b => b.textContent.includes('⛓')).length === 2`));
+      await evaluate(`(() => { const s = document.getElementById('link-to'); s.value = ''; s.dispatchEvent(new Event('change')); })()`);
+      await sleep(500);
       // Move two parts together: the eyes and the face.
       await sleep(600);
       await evaluate(`(() => { document.getElementById('layer-sheet').value = 'FG'; document.getElementById('layer-sheet').dispatchEvent(new Event('change')); const c = [...document.querySelectorAll('#layer-list .layer-row')].find(r => r.querySelector('.layer-name').textContent === 'Face').querySelector('input'); c.click(); })()`);
@@ -1176,7 +1182,9 @@ try {
       check('picture picker opens', await evaluate(`document.getElementById('pick-dialog').open && document.querySelectorAll('#pick-list .variant').length >= 2`));
       check('picture picker shows pictures', await evaluate(`[...document.querySelectorAll('#pick-list .variant')].filter(b => b.querySelector('canvas')).length >= 1`));
       await shot('4e-pick-picture.png');
-      await evaluate(`[...document.querySelectorAll('#pick-list .variant')].find(b => b.title === 'Not drawn on this image').click()`);
+      // No Hidden tile: clicking the picked picture (As chosen) again hides the part there.
+      check('no Hidden tile in the picker', await evaluate(`![...document.querySelectorAll('#pick-list .variant span')].some(s => s.textContent === 'Hidden')`));
+      await evaluate(`document.querySelector('#pick-list .variant.selected').click()`);
       await sleep(1000);
       check('hidden on the face image', (await evaluate(faceSig)) !== beforeHide && !(await evaluate(`document.getElementById('pick-dialog').open`)));
       await click('#sheet-parts .sheet-pick');

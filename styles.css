@@ -692,7 +692,9 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 #focus-canvas { image-rendering: pixelated; cursor: grab; outline: none; touch-action: none; margin: auto; }
 .focus-stage.panning, .focus-stage.panning #focus-canvas { cursor: move; }
 #focus-canvas.dragging { cursor: grabbing; }
-.focus-side { max-height: calc(70 * var(--vh)); overflow: auto; display: grid; gap: 6px; }
+.focus-side { max-height: calc(70 * var(--vh)); overflow: auto; display: grid; gap: 6px;
+  /* Room for the tick boxes at the edge: the scroll area cuts off anything outside it. */
+  padding-left: 3px; }
 .focus-side details > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
 .focus-side .layer-panel { border: 0; padding: 0; margin: 0; position: static; max-height: none; }
 .focus-side [data-tab] { display: block; }
