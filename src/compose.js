@@ -667,8 +667,10 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
         if (theirs) base = maskPicture(base, theirs, false);
       }
     }
-    // A mask painted by hand (maskpaint.js) goes over the layer's own one.
-    const mask = (layer.paint || layer.mask)?.pixels ?? null;
+    // A mask painted by hand (maskpaint.js) goes over the layer's own one. A turned piece: its
+    // mask moved the way the piece was, so the colours stay on it.
+    const maskRef = layer.paint || layer.mask;
+    const mask = (turned && maskRef?.follow && maskRef.source?.pixels && maskRef.follow(maskRef.source.pixels, turned)) || (maskRef?.pixels ?? null);
     if (mask && (mask.width !== base.width || mask.height !== base.height)) {
       problems.push(`${layer.mask.path}: mask is ${mask.width}x${mask.height}, image is ${base.width}x${base.height}`);
     }

@@ -13,7 +13,7 @@ import { createImage, scanMask, matchSlot, recolorLayer, blendOver } from './rec
 import { WALK_LAYOUTS } from './xp.js';
 import { cropBox, cropScale, cropFrames, firstRows, withMirrored } from './crop.js';
 import './view.js';
-import { diagonalsOf, join8, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore, mirrorImage } from './dir8.js';
+import { diagonalsOf, followDiagonals, join8, DEPTH_DEFAULTS, DEPTH_VIEWS, DIAGONAL_NAMES, depthPointsOf, regionLabels, regionStore, depthSetting, depthRegion, swapSides, mirrorLabels, mirrorScore, mirrorImage } from './dir8.js';
 import { encodeMask, decodeMask } from './islands.js';
 import { normalizeStretch, isStretched, stretchFrames, lineY, percentAt } from './stretch.js';
 import { selectByColour, growSelection, keepSelected, removeSelected, nearestOutside, selectedCount } from './extract.js';
@@ -31,7 +31,7 @@ import { codeOf, emptyEdits, hasEdits, encodeEdits, decodeEdits, paintLine, pain
 import { colourGroups, makeMask, defaultGroupSlots, MAX_GROUPS, AUTO_SPREAD, iconMask, iconSilhouette, iconPart, isCloseUp, closeUpMask } from './automask.js';
 import { lookalikePairs, pairLayers, findLookalikes, compareVariants, differenceImage, LOOKALIKE_RATIO, folderKeys, sameFolder, digestBytes, sameFileDuplicates } from './lookalike.js';
 import {
-  createCharacter, applyDefaults, partNames, usedSlots, randomize, resolveVariant,
+  createCharacter, applyDefaults, partNames, usedSlots, slotName, randomize, resolveVariant,
   serializeCharacter, deserializeCharacter, isGeneratorSettings, itemKeys, addItem, removeItem, creditsFor, creditsText,
   makeSet, applySet, trimSet, withoutOwnParts, OWN_PARTS, DEFAULT_RULES, wearChance, shiftShape,
 } from './character.js';
@@ -508,7 +508,7 @@ async function askHowToUse(files) {
       gridPicture(image, r.cols, r.rows),
       el('span', { textContent: r.label }),
       ...(r.standard || r.best ? [el('span', { className: 'use-tags' }, [
-        ...(r.standard ? [el('span', { className: 'use-standard', textContent: r.standard, title: `The ${r.standard} standard size` })] : []),
+        ...(r.standard ? [el('span', { className: 'use-standard', textContent: r.standard, title: `The ${r.standard} standard size.` })] : []),
         ...(r.best ? [el('span', { className: 'use-best', textContent: 'best guess' })] : []),
       ])] : []),
     ]);
@@ -761,7 +761,7 @@ function pieceRows(key, button) {
     // Pieces per frame are many: their groups start folded.
     const open = openPieceGroups.has(id) ? true : openPieceGroups.has(`-${id}`) ? false : holds || !split.byFrame;
     const head = el('button', { type: 'button', className: `piece-group depth-${depth}`, textContent: `${open ? '▾' : '▸'} ${label} (${count})`,
-      title: `${open ? 'Fold' : 'Show'} the ${count} pieces` });
+      title: `${open ? 'Fold' : 'Show'} the ${count} pieces.` });
     head.addEventListener('click', () => {
       openPieceGroups.delete(id);
       openPieceGroups.delete(`-${id}`);
@@ -802,7 +802,7 @@ function renderSidebar() {
   const select = $('body-type');
   select.replaceChildren(
     ...(lib.bodyTypes.size > 1 && !lib.bodyTypes.has(ALL_BODIES)
-      ? [el('option', { value: ALL_BODIES, textContent: 'All body types', title: 'Every body type\'s parts in one list' })] : []),
+      ? [el('option', { value: ALL_BODIES, textContent: 'All body types', title: 'Every body type\'s parts in one list.' })] : []),
     ...[...lib.bodyTypes.keys()].map((name) => el('option', { value: name, textContent: name })),
   );
   select.value = state.character.bodyType;
@@ -843,7 +843,7 @@ function renderSidebar() {
     }
     const open = openPartGroups.has(part) || selectedInside;
     const fold = el('span', { className: 'part-fold', role: 'button', textContent: `${open ? '▾' : '▸'} ${inside.length}`,
-      title: `${open ? 'Fold' : 'Show'} ${inside.length} more of ${part} (extra items and pieces)` });
+      title: `${open ? 'Fold' : 'Show'} ${inside.length} more of ${part} (extra items and pieces).` });
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
       if (openPartGroups.has(part) || selectedInside) {
@@ -859,7 +859,7 @@ function renderSidebar() {
   $('part-list').replaceChildren(...rows);
 
   renderSets();
-  const openPacks = el('button', { type: 'button', className: 'packs-head', textContent: 'Packs and Files', title: 'The packs and files you opened: take one out, or forget them all' });
+  const openPacks = el('button', { type: 'button', className: 'packs-head', textContent: 'Packs and Files', title: 'The packs and files you opened: take one out, or forget them all.' });
   openPacks.addEventListener('click', () => openFilesDialog('packs'));
   $('packs').replaceChildren(openPacks, el('div', { className: 'packs-list' }, listedPacks().map((p) => el('div', { textContent: `• ${p.pack.name} (${filesText(p.count)})`, title: p.pack.name }))));
 }
@@ -1246,7 +1246,7 @@ function renderSheetParts() {
     const shown = itemOnSheet(state.character, key, variant, sheet, lib);
     const drawable = shown && sheetLayers(shown, sheet, lib).length;
     const thumb = el('div', { className: 'placeholder', textContent: drawable ? '…' : '∅' });
-    const button = el('button', { type: 'button', className: 'sheet-pick', title: `What this part shows on the ${SHEET_NAMES[sheet].toLowerCase()} image: click to see the choices` }, [
+    const button = el('button', { type: 'button', className: 'sheet-pick', title: `What this part shows on the ${SHEET_NAMES[sheet].toLowerCase()} image: click to see the choices.` }, [
       thumb, el('span', { textContent: `${label} ▾` }),
     ]);
     if (drawable) {
@@ -1463,7 +1463,7 @@ function renderCovers(worn) {
   const own = partOfKey(itemOfKey(key));
   const others = [...worn, ...partNames(state.library, state.character.bodyType).filter((p) => p !== own && !worn.includes(p))];
   $('cover-box').hidden = !others.length;
-  $('cover-box').replaceChildren(el('span', { className: 'small', textContent: 'Clip Content (these only show inside it):', title: 'For a hood, hat, helmet or mask: the ticked parts only show inside its outline' }), ...others.map((other) => {
+  $('cover-box').replaceChildren(el('span', { className: 'small', textContent: 'Clip Content (these only show inside it):', title: 'For a hood, hat, helmet or mask: the ticked parts only show inside its outline.' }), ...others.map((other) => {
     const scope = clipScope();
     const now = clipIn(clips[other], scope);
     const box = el('input', { type: 'checkbox', checked: now?.mode === 'inside' && now?.by === key });
@@ -1649,7 +1649,7 @@ function renderSplitBoxes() {
   const show = key !== ALL_COLOURS && itemOfKey(key) === key && !!state.character;
   box.hidden = !show;
   if (!show) return box.replaceChildren();
-  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part one piece again (and stop splitting them automatically)' });
+  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part one piece again (and stop splitting them automatically).' });
   join.addEventListener('click', joinAll);
   box.replaceChildren(splitPartToggle(partOfKey(key)), splitEverythingToggle(), join);
 }
@@ -2213,7 +2213,7 @@ function paintedSwatches(slot) {
     refreshTiles();
   };
   const followButton = follows ? [el('button', { className: 'swatch add follow' + (chosen === -1 ? ' selected' : ''), textContent: `Same as ${follows.label.toLowerCase()}`,
-    title: `Take the ${follows.label.toLowerCase()} colour of the MV/MZ parts` })] : [];
+    title: `Take the ${follows.label.toLowerCase()} colour of the MV/MZ parts.` })] : [];
   followButton[0]?.addEventListener('click', () => pick(null));
   return [...followButton, ...Array.from({ length: count }, (_, i) => {
     const colour = layers.map((l) => (i < cellCount(l.base) ? averageColour(cellOf(l.base, i)) : null)).find(Boolean) || '#888888';
@@ -2235,6 +2235,9 @@ function swatchImage(gradient) {
   }
   return swatchCache.get(gradient);
 }
+
+/** A colour slot's name after the parts worn that use it (character.js: slotName). */
+const slotTitle = (slot) => slotName(slot, state.character, state.library);
 
 /** The colour shown on the Colours page: 'all' or a slot's id. */
 let colourTab = 'all';
@@ -2268,11 +2271,11 @@ function renderSlots() {
       renderSlots();
       renderPreview();
     });
-    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour from a colour slot' }, [own, ' Own colour for this part']));
+    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour from a colour slot.' }, [own, ' Own colour for this part']));
   } else {
     const coloured = Object.keys(state.character.colors).length || Object.keys(state.character.itemColors || {}).length;
     const reset = el('button', { className: 'small-button', textContent: 'Back to source colours', disabled: !coloured,
-      title: 'Remove every gradient: all parts show the colours they are drawn in' });
+      title: 'Remove every gradient: all parts show the colours they are drawn in.' });
     reset.addEventListener('click', () => {
       state.character.colors = {};
       state.character.itemColors = {};
@@ -2282,7 +2285,7 @@ function renderSlots() {
     });
     // A tab per colour (Skin, Eyes, Hair...), All first: at the top, under the hint.
     if (!slots.some((sl) => sl.id === colourTab)) colourTab = 'all';
-    head.unshift(el('div', { className: 'files-tabs colour-tabs', role: 'tablist' }, [['all', 'All'], ...slots.map((sl) => [sl.id, sl.label])].map(([id, label]) => {
+    head.unshift(el('div', { className: 'files-tabs colour-tabs', role: 'tablist' }, [['all', 'All'], ...slots.map((sl) => [sl.id, slotTitle(sl)])].map(([id, label]) => {
       const b = el('button', { type: 'button', role: 'tab', className: id === colourTab ? 'active' : '', textContent: label });
       b.dataset.colourTab = id;
       b.addEventListener('click', () => {
@@ -2319,11 +2322,11 @@ function renderSlots() {
     const wrap = el('div', { className: 'slot' }, [
       el('div', { className: 'slot-head' }, [
         el('span', { className: 'key', style: `background:${hex}` }),
-        el('span', { textContent: slot.label }),
+        el('span', { textContent: slotTitle(slot) }),
       ]),
     ]);
     const source = el('button', { className: 'swatch add source' + (slotColour(slot.id) ? '' : ' selected'), textContent: 'Source',
-      title: 'The original colours with no gradient' });
+      title: 'The original colours with no gradient.' });
     source.addEventListener('click', () => {
       setSlotColour(slot.id, null);
       renderSlots();
@@ -2342,17 +2345,17 @@ function renderSlots() {
         });
         wrap.append(details);
       } else {
-        const label = key === 'Recommended' ? `Recommended for ${slot.label.toLowerCase()} (${recommended.why}); ★ = best match. Any other colour works too.` : key;
+        const label = key === 'Recommended' ? `Recommended for ${slotTitle(slot).toLowerCase()} (${recommended.why}); ★ = best match. Any other colour works too.` : key;
         if (ordered.length > 1) wrap.append(el('div', { className: 'swatch-group', textContent: label }));
         if (key === 'Recommended') swatches.firstChild?.classList.add('top-pick');
         wrap.append(swatches);
       }
     }
-    const add = el('button', { className: 'swatch add', textContent: '+ New', title: 'Make your own gradient' });
+    const add = el('button', { className: 'swatch add', textContent: '+ New', title: 'Make your own gradient.' });
     add.addEventListener('click', () => openGradientDialog(slot));
     const current = gradients.find((g) => g.id === slotColour(slot.id));
     const adjust = el('button', { className: 'swatch add', textContent: 'Hue · saturation · brightness…',
-      title: 'Shift the hue, saturation or brightness of the selected gradient' });
+      title: 'Shift the hue, saturation or brightness of the selected gradient.' });
     adjust.addEventListener('click', () => openAdjustDialog(slot, current || null));
     wrap.append(el('div', { className: 'swatches', style: 'margin-top:5px' }, [add, adjust, ...matchPicker(slot, current), ...gradientTools(slot, current)]));
     return wrap;
@@ -2363,7 +2366,7 @@ function renderSlots() {
 function gradientTools(slot, current) {
   const tools = [];
   if (current && current.id !== ADJUSTING_ID) {
-    const copy = el('button', { className: 'swatch add', textContent: 'Duplicate', title: 'Copy selected gradient into "Your colours" and to use and modify without affecting the original' });
+    const copy = el('button', { className: 'swatch add', textContent: 'Duplicate', title: 'Copy selected gradient into "Your colours" and to use and modify without affecting the original.' });
     copy.addEventListener('click', () => duplicateGradient(slot, current));
     const del = el('button', { className: 'swatch add', textContent: 'Delete', title: 'Remove selected gradient from the colour lists (and from use). Reset colours to default will restore it.' });
     del.addEventListener('click', () => deleteGradient(current));
@@ -2371,7 +2374,7 @@ function gradientTools(slot, current) {
   }
   const deleted = state.settings.hiddenGradients?.length || 0;
   if (deleted) {
-    const reset = el('button', { className: 'swatch add', textContent: 'Reset colours to default', title: 'Bring back every colour you deleted' });
+    const reset = el('button', { className: 'swatch add', textContent: 'Reset colours to default', title: 'Bring back every colour you deleted.' });
     reset.addEventListener('click', () => {
       delete state.settings.hiddenGradients;
       saveSettings();
@@ -2394,7 +2397,7 @@ function duplicateGradient(slot, g) {
   renderSlots();
   renderPreview();
   refreshTiles();
-  toast(`"${label}" is in Your colours and on the ${slot.label.toLowerCase()}.`);
+  toast(`"${label}" is in Your colours and on the ${slotTitle(slot).toLowerCase()}.`);
 }
 
 /**
@@ -2566,7 +2569,7 @@ function renderCredits() {
   if (signature === lastCredits) return;
   lastCredits = signature;
   const forgetAll = el('button', { type: 'button', className: 'small-button', textContent: 'Forget all',
-    title: 'Every pack, what you assigned or removed in them, your Gallery, sets, randomize rules and sheet templates. Undo brings the last four back' });
+    title: 'Every pack, what you assigned or removed in them, your Gallery, sets, randomize rules and sheet templates. Undo brings the last four back.' });
   forgetAll.addEventListener('click', () => forgetEverything());
   $('credit-list').replaceChildren(...packs.map(({ pack, count, removed }) => {
     const c = used.get(pack.name);
@@ -2756,8 +2759,8 @@ function renderLayers() {
     });
   };
   const stepButtons = (block) => {
-    const up = el('button', { type: 'button', textContent: '↑', title: 'Draw above the layer over it' });
-    const down = el('button', { type: 'button', textContent: '↓', title: 'Draw below the layer under it' });
+    const up = el('button', { type: 'button', textContent: '↑', title: 'Draw above the layer over it.' });
+    const down = el('button', { type: 'button', textContent: '↓', title: 'Draw below the layer under it.' });
     const shown = (id) => shownIds.has(id);
     up.disabled = stepBlock(ids, block, 1, shown) === ids;
     down.disabled = stepBlock(ids, block, -1, shown) === ids;
@@ -2797,7 +2800,7 @@ function renderLayers() {
         renderAll();
       });
     }
-    const row = el('li', { className: 'layer-row layer-group' + (item === selectedItem ? ' selected' : '') + (isHidden(item) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order' }, [
+    const row = el('li', { className: 'layer-row layer-group' + (item === selectedItem ? ' selected' : '') + (isHidden(item) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order.' }, [
       el('span', { className: 'grip', textContent: '⋮⋮' }), fold, tickFor(item), thumb, pick, scissors, eyeFor(item, isHidden(item)), stepButtons(block),
     ]);
     row.dataset.item = item;
@@ -2843,7 +2846,7 @@ function renderLayers() {
         const pieceRow = el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) || (one && layerHidden(id)) ? ' is-hidden' : ''),
           title: one ? 'Drag up or down, or click the arrows to change the layering order of this piece only' : '' }, [
           el('span', { className: 'grip', textContent: one ? '⋮⋮' : '' }), tickFor(draw.item), drawnThumb(sheet, draw.item, null, true), pname,
-          ...(one ? [!block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body)' }) : '',
+          ...(one ? [!block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body).' }) : '',
             layerEye(id, pieceLabel(draw.item)), stepButtons([id])] : [eyeFor(draw.item, isHidden(draw.item))]),
         ]);
         if (one) dragRow(pieceRow, [id], id, id);
@@ -2858,8 +2861,8 @@ function renderLayers() {
       const name = el('button', { type: 'button', className: 'layer-name', textContent: label,
         title: `${draw.layer.base?.path || draw.layer.key}${piece ? ` (piece ${draw.item.split('#').pop()})` : ''}` });
       name.addEventListener('click', () => pickItem(draw.item));
-      const apart = !block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body)' }) : '';
-      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order of this layer only' }, [
+      const apart = !block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body).' }) : '';
+      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order of this layer only.' }, [
         el('span', { className: 'grip', textContent: '⋮⋮' }), piece && !split ? tickFor(draw.item) : el('span', { className: 'layer-tick-space' }), sub, name, apart,
         layerEye(id, split ? `${pieceLabel(draw.item)}, layer ${k}` : label), stepButtons([id]),
       ]);
@@ -2984,7 +2987,7 @@ function unknownMaskColours() {
 function renderProblems() {
   const lib = state.library;
   const skipped = lib.unrecognized.slice(0, 30).map((u) => {
-    const assign = el('button', { className: 'small-button assign', textContent: 'Assign…', title: 'Tell the generator what this file is, then the next one' });
+    const assign = el('button', { className: 'small-button assign', textContent: 'Assign…', title: 'Tell the generator what this file is, then the next one.' });
     assign.addEventListener('click', () => assignOneByOne(u));
     return el('li', {}, [`Skipped ${u.path} (${u.reason}) `, assign]);
   });
@@ -3100,7 +3103,7 @@ function setCharacter(set) {
 
 /** A set's picture for its card: the icon composite, or its portrait when no part has an icon. */
 function setPicture(set) {
-  const box = el('button', { type: 'button', className: 'set-icon gallery-pics placeholder', textContent: '?', title: `See ${set.name} bigger, with its portrait and walk sprite` });
+  const box = el('button', { type: 'button', className: 'set-icon gallery-pics placeholder', textContent: '?', title: `See ${set.name} bigger, with its portrait and walk sprite.` });
   box.addEventListener('click', () => openSetView(set));
   (async () => {
     const pixels = (await setIcon(set)) || (state.character ? (await characterPicture(setCharacter(set), set.customGradients || [])).face : null);
@@ -3182,24 +3185,24 @@ function renderSets() {
     name.addEventListener('click', () => putOnSet(set));
     const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: `Put on: ${parts.join(', ')}` });
     use.addEventListener('click', () => putOnSet(set));
-    const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this set as a file; Load pack adds it again' });
+    const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this set as a file; Load pack adds it again.' });
     exportOne.addEventListener('click', () => {
       const json = JSON.stringify({ format: 'rpgmaker-xgen-sets', version: 1, sets: [set] }, null, 2);
       downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(set.name)}.set.json`);
     });
-    const remove = el('button', { type: 'button', className: 'small-button set-remove', textContent: 'Remove', title: 'Delete this set' });
+    const remove = el('button', { type: 'button', className: 'small-button set-remove', textContent: 'Remove', title: 'Delete this set.' });
     remove.addEventListener('click', () => {
       state.settings.sets.splice(i, 1);
       saveSettings();
       renderSets();
     });
-    const copy = el('button', { type: 'button', className: 'small-button set-copy', textContent: 'Copy', title: 'Make a copy of this set, e.g. to change it' });
+    const copy = el('button', { type: 'button', className: 'small-button set-copy', textContent: 'Copy', title: 'Make a copy of this set, e.g. to change it.' });
     copy.addEventListener('click', () => {
       state.settings.sets.splice(i + 1, 0, { ...structuredClone(set), name: `${set.name} (copy)` });
       saveSettings();
       renderSets();
     });
-    const edit = el('button', { type: 'button', className: 'small-button set-edit', textContent: 'Edit', title: 'Rename it, or leave parts out of it' });
+    const edit = el('button', { type: 'button', className: 'small-button set-edit', textContent: 'Edit', title: 'Rename it, or leave parts out of it.' });
     edit.addEventListener('click', () => openSetDialog(i));
     return el('div', { className: 'gallery-card set' }, [
       setPicture(set),
@@ -3750,7 +3753,7 @@ function setRecolourAll(on) {
 function recolourAllToggle() {
   const box = el('input', { type: 'checkbox', className: 'recolour-all', checked: state.settings.recolourAll !== false });
   box.addEventListener('change', () => setRecolourAll(box.checked));
-  return el('label', { className: 'lock', title: 'Parts drawn without a colour mask get one made by the generator, so they follow the colours like the generator\'s own parts' },
+  return el('label', { className: 'lock', title: 'Parts drawn without a colour mask get one made by the generator, so they follow the colours like the generator\'s own parts.' },
     [box, ' Recolour all: make every part without a colour mask recolourable']);
 }
 
@@ -3822,7 +3825,7 @@ function afterAutoMask(variant) {
 function autoMaskBox(variant) {
   if (!variant || !variant.layers.some(unmasked)) return null;
   const plan = autoMaskPlan(variant);
-  const count = el('select', { title: 'How many colours the drawing is split into' }, [
+  const count = el('select', { title: 'How many colours the drawing is split into.' }, [
     el('option', { value: 'auto', textContent: 'As many colour groups as it finds', selected: !plan || plan.count === 'auto' }),
     ...Array.from({ length: MAX_GROUPS }, (_, i) => el('option', { value: i + 1, textContent: i ? `${i + 1} colour groups` : '1 colour group', selected: i + 1 === plan?.count })),
   ]);
@@ -3859,7 +3862,7 @@ function autoMaskBox(variant) {
         afterAutoMask(variant);
       });
       return el('div', { className: 'layer-head' }, [
-        el('span', { className: 'key', title: 'Drawn colour of this group', style: `background:#${g.rgb.toString(16).padStart(6, '0')}` }),
+        el('span', { className: 'key', title: 'Drawn colour of this group.', style: `background:#${g.rgb.toString(16).padStart(6, '0')}` }),
         el('span', { className: 'small', textContent: `Group ${i + 1} uses` }), select,
       ]);
     }));
@@ -3921,7 +3924,7 @@ function paintMaskButton() {
   const painted = paintable(variant).some((l) => l.paint);
   const b = el('button', {
     type: 'button', className: 'small-button paint-mask', textContent: painted ? 'Paint a colour mask… (painted)' : 'Paint a colour mask…',
-    title: 'Create your own colour mask for this part to fix incorrect colour masks or make a custom one',
+    title: 'Create your own colour mask for this part to fix incorrect colour masks or make a custom one.',
   });
   b.addEventListener('click', () => openPainter(variant));
   return b;
@@ -3938,9 +3941,9 @@ async function openPainter(variant) {
   })));
   $('paint-slots').replaceChildren(
     ...[{ id: '', label: 'Keep as drawn', rgb: null }, ...SLOTS].map((s) => {
-      const b = el('button', { type: 'button', className: 'paint-slot', title: s.id ? `Paint in the ${s.label} slot` : 'Paint pixels out of the mask: they keep the colours they are drawn in' }, [
+      const b = el('button', { type: 'button', className: 'paint-slot', title: s.id ? `Paint in the ${slotTitle(s)} slot` : 'Paint pixels out of the mask: they keep the colours they are drawn in' }, [
         el('span', { className: 'key' + (s.rgb == null ? ' none' : ''), style: s.rgb == null ? '' : `background:#${s.rgb.toString(16).padStart(6, '0')}` }),
-        el('span', { textContent: s.label }),
+        el('span', { textContent: slotTitle(s) }),
       ]);
       b.dataset.slot = s.id;
       b.addEventListener('click', () => {
@@ -4369,11 +4372,11 @@ function fileCard(file, observer) {
   const buttons = [];
   let reading;
   if (file.removedFile || file.removedPart) {
-    const back = el('button', { type: 'button', className: 'small-button', textContent: 'Put back', title: 'Back where it was before you removed it' });
+    const back = el('button', { type: 'button', className: 'small-button', textContent: 'Put back', title: 'Back where it was before you removed it.' });
     back.addEventListener('click', () => (file.removedPart ? putPartBack(file.variant) : putFileBack(file)));
-    const reassign = el('button', { type: 'button', className: 'small-button', textContent: 'Reassign…', title: 'Put it back as another part, image or variation' });
+    const reassign = el('button', { type: 'button', className: 'small-button', textContent: 'Reassign…', title: 'Put it back as another part, image or variation.' });
     reassign.addEventListener('click', () => reassignRemoved(file));
-    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it off this list for good: it stays out of the generator (the file on your computer stays)' });
+    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it off this list for good: it stays out of the generator (the file on your computer stays).' });
     del.addEventListener('click', () => deleteRemoved(file));
     buttons.push(back, reassign, del);
     reading = file.removedPart ? `${file.variant.bodyType} · ${file.variant.part} ${file.variant.pid} · part removed by you` : 'File removed by you';
@@ -4383,16 +4386,16 @@ function fileCard(file, observer) {
     buttons.push(assign);
     if (file.role !== 'mask' && file.role !== 'icon') {
       const cut = el('button', { type: 'button', className: 'small-button', textContent: 'Cut…',
-        title: 'Cut a finished sheet into pieces: its characters, rows, columns or single frames. Each piece is a file to assign, e.g. a dressed character as a body to put a cloak on' });
+        title: 'Cut a finished sheet into pieces: its characters, rows, columns or single frames. Each piece is a file to assign, e.g. a dressed character as a body to put a cloak on.' });
       cut.addEventListener('click', () => openCutDialog(file));
       buttons.push(cut);
     }
     if (loaded) {
-      const unassign = el('button', { type: 'button', className: 'small-button', textContent: 'Unassign', title: 'Take it out of its part and put it in the "To assign" list' });
+      const unassign = el('button', { type: 'button', className: 'small-button', textContent: 'Unassign', title: 'Take it out of its part and put it in the "To assign" list.' });
       unassign.addEventListener('click', () => unassignByUser(file));
       buttons.push(unassign);
     }
-    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take this file out of the generator (the file on your computer stays). Put it back under "Removed"' });
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take this file out of the generator (the file on your computer stays). Put it back under "Removed".' });
     remove.addEventListener('click', () => removeFileByUser(file));
     buttons.push(remove);
     const readAs = state.library.readAs.get(`${file.pack}|${file.path}`);
@@ -4622,11 +4625,11 @@ function createBodyRow(bodies) {
 
 /** Next to "Create folder": removes an empty body type folder (one with parts is emptied first). */
 function removeBodyRow(unused) {
-  const pick = el('select', { title: 'Empty folder to remove' }, unused.length
+  const pick = el('select', { title: 'Empty folder to remove.' }, unused.length
     ? [el('option', { value: '', textContent: 'Choose empty folder…' }), ...bodyOptions(unused)]
     : [el('option', { value: '', textContent: 'No empty folders' })]);
   const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove folder', disabled: true,
-    title: 'Only empty folders can be removed: move a folder\'s parts elsewhere (or remove them) first' });
+    title: 'Only empty folders can be removed: move a folder\'s parts elsewhere (or remove them) first.' });
   pick.addEventListener('change', () => { remove.disabled = !pick.value; });
   remove.addEventListener('click', () => removeEmptyBodies([pick.value]));
   return el('div', { className: 'folder-row folder-new' }, [
@@ -4639,9 +4642,9 @@ function removeBodyRow(unused) {
 function bodyTypeRow(destinations) {
   const bodies = destinations.filter((b) => state.library.bodyTypes.has(b));
   const count = (b) => [...state.library.variants.values()].filter((v) => v.bodyType === b && !v.removed).length;
-  const from = el('select', { className: 'body-from', title: 'Body type to move' }, [el('option', { value: '', textContent: 'Choose source…' }),
+  const from = el('select', { className: 'body-from', title: 'Body type to move.' }, [el('option', { value: '', textContent: 'Choose source…' }),
     ...bodies.map((b) => el('option', { value: b, textContent: `${b} (${count(b)} parts)` }))]);
-  const to = el('select', { className: 'body-to', title: 'Body type to move them to' }, [el('option', { value: '', textContent: 'Choose folder…' }), ...bodyOptions(destinations)]);
+  const to = el('select', { className: 'body-to', title: 'Body type to move them to.' }, [el('option', { value: '', textContent: 'Choose folder…' }), ...bodyOptions(destinations)]);
 
   const move = el('button', { type: 'button', className: 'small-button primary', textContent: 'Move every part', disabled: true });
   const update = () => { move.disabled = !from.value || !to.value || from.value === to.value; };
@@ -4699,7 +4702,7 @@ async function assignFolder(d, part, bodyType) {
 }
 
 function folderRow(d, bodies) {
-  const target = el('select', { title: 'Body type to move the parts to' }, [el('option', { value: '', textContent: 'Choose folder…' }), ...bodyOptions(bodies)]);
+  const target = el('select', { title: 'Body type to move the parts to.' }, [el('option', { value: '', textContent: 'Choose folder…' }), ...bodyOptions(bodies)]);
   const now = [...d.bodyTypes].sort();
   target.value = suggestedBody(d.dir, bodies);
   const move = el('button', { type: 'button', className: 'small-button', textContent: 'Move its parts to' });
@@ -4708,7 +4711,7 @@ function folderRow(d, bodies) {
   target.addEventListener('change', update);
   update();
   move.addEventListener('click', () => moveFolder(d, target.value));
-  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove folder', title: 'Take every file of this folder out of the generator. Put them back under "Removed"' });
+  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove folder', title: 'Take every file of this folder out of the generator. Put them back under "Removed".' });
   remove.addEventListener('click', () => removeFolder(d));
   const what = [
     `${d.files.size} file${d.files.size === 1 ? '' : 's'}`,
@@ -4727,11 +4730,11 @@ function folderRow(d, bodies) {
 function folderAssignRow(d, waiting, bodies) {
   const names = [...new Set([...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])];
   const guess = partsInPath(`${d.dir}/`, names)[0] || '';
-  const part = el('select', { className: 'folder-part', title: 'The part every file of this folder is' }, [
+  const part = el('select', { className: 'folder-part', title: 'The part every file of this folder is.' }, [
     el('option', { value: '', textContent: 'Choose part…' }), ...names.map((p) => el('option', { value: p, textContent: p })),
   ]);
   part.value = guess;
-  const body = el('select', { className: 'folder-body', title: 'The body type they are for' }, bodyOptions(bodies));
+  const body = el('select', { className: 'folder-body', title: 'The body type they are for.' }, bodyOptions(bodies));
   body.value = suggestedBody(d.dir, bodies, { words: true }) || state.character?.bodyType || bodies[0] || 'Male';
   const go = el('button', { type: 'button', className: 'small-button primary', textContent: `Assign its ${waiting} file${waiting === 1 ? '' : 's'}` });
   const update = () => { go.disabled = !part.value || !body.value; };
@@ -5339,7 +5342,7 @@ function renderMultiSlots() {
   const choices = multiChoices();
   const before = [...$('multi-slots').querySelectorAll('select')].map((s) => s.value);
   $('multi-slots').replaceChildren(...[...Array(MULTI_COLS * MULTI_ROWS).keys()].map((i) => {
-    const select = el('select', { title: `Place ${i + 1} (row ${Math.floor(i / MULTI_COLS) + 1}, column ${(i % MULTI_COLS) + 1})` }, [
+    const select = el('select', { title: `Place ${i + 1} (row ${Math.floor(i / MULTI_COLS) + 1}, column ${(i % MULTI_COLS) + 1}).` }, [
       el('option', { value: '', textContent: `${i + 1}: empty` }),
       ...choices.map((c) => el('option', { value: c.key, textContent: `${i + 1}: ${c.label}` })),
     ]);
@@ -5566,7 +5569,7 @@ function galleryCard(item, observer) {
   const face = el('canvas', { width: 0, height: 0, className: 'gallery-face' });
   const sprite = el('canvas', { width: 0, height: 0, className: 'gallery-sprite' });
   const note = el('span', { className: 'gallery-note muted small' });
-  const pics = el('button', { type: 'button', className: 'gallery-pics', title: `See ${item.name} bigger` }, [face, sprite]);
+  const pics = el('button', { type: 'button', className: 'gallery-pics', title: `See ${item.name} bigger.` }, [face, sprite]);
   pics.item = item;
   pics.draw = () => galleryPicture(item.text, item.fileName || '').then(({ face: f, sprite: s, missing }) => {
     putPixels(face, f);
@@ -5586,8 +5589,8 @@ function galleryCard(item, observer) {
   };
   use.addEventListener('click', load);
   pics.addEventListener('click', () => openCharacterView(item, load));
-  const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this character as a file' });
-  const images = el('button', { type: 'button', className: 'small-button', textContent: 'Save image(s)…', title: 'Put this character on and save its sheets as pictures or GIFs (Export image(s))' });
+  const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this character as a file.' });
+  const images = el('button', { type: 'button', className: 'small-button', textContent: 'Save image(s)…', title: 'Put this character on and save its sheets as pictures or GIFs (Export image(s)).' });
   images.addEventListener('click', async () => {
     await load();
     openExport();
@@ -5595,13 +5598,13 @@ function galleryCard(item, observer) {
   exportOne.addEventListener('click', () => downloadBlob(new Blob([item.text], { type: 'application/json' }), `${safeFileName(item.name)}.json`));
   const buttons = [use];
   if (item.id) {
-    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save and export character (or Keep current character) then updates this one' });
+    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save and export character (or Keep current character) then updates this one.' });
     edit.addEventListener('click', async () => {
       await load();
       editingGalleryId = item.id;
       toast(`Editing "${item.name}": Save → Save and export character updates it in the Gallery.`, 6000);
     });
-    const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Keep a copy of it in the Gallery, e.g. to change one of them' });
+    const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Keep a copy of it in the Gallery, e.g. to change one of them.' });
     copy.addEventListener('click', () => {
       const entries = galleryEntries();
       const at = entries.findIndex((e) => e.id === item.id);
@@ -5620,7 +5623,7 @@ function galleryCard(item, observer) {
   }
   buttons.push(images, exportOne);
   if (item.id) {
-    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove from the gallery (files on your computer stay)' });
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove from the gallery (files on your computer stay).' });
     remove.addEventListener('click', () => {
       saveGallery(galleryEntries().filter((e) => e.id !== item.id));
       renderGallery();
@@ -5728,15 +5731,15 @@ function renderSetups() {
     } catch {
       data = null;
     }
-    const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: 'Use this setup for the folders you have open' });
+    const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: 'Use this setup for the folders you have open.' });
     use.disabled = !data || !state.library.packs.length;
     use.addEventListener('click', () => {
       useSetup(data, state.library.packs.map((p) => p.name));
       renderSetups();
     });
-    const save = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download it as a setup file to share' });
+    const save = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download it as a setup file to share.' });
     save.addEventListener('click', () => downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${safeFileName(s.name)}.setup.json`));
-    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it out of the Gallery (what it set stays)' });
+    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it out of the Gallery (what it set stays).' });
     del.addEventListener('click', () => {
       saveKeptSetups(keptSetups().filter((x) => x.id !== s.id));
       renderSetups();
@@ -5950,7 +5953,7 @@ function drawGradientPreview() {
 }
 function openGradientDialog(slot) {
   dialogSlot = slot;
-  $('gradient-name').value = `${slot.label} colour`;
+  $('gradient-name').value = `${slotTitle(slot)} colour`;
   drawGradientPreview();
   $('gradient-dialog').showModal();
 }
@@ -6120,7 +6123,7 @@ function openAdjustDialog(slot, current, start = null, note = '') {
   $('adjust-note').textContent = base === SOURCE_BASE
     ? 'Shift the colours this part is drawn in (no gradient needed). The character updates as you slide.'
     : "Shift the chosen gradient to a colour the colour sheets don't have. The character updates as you slide.";
-  $('adjust-title').textContent = `Adjust ${slot.label.toLowerCase()} colour`;
+  $('adjust-title').textContent = `Adjust ${slotTitle(slot).toLowerCase()} colour`;
   $('adjust-name').value = `${base.label} (adjusted)`;
   setAdjustValues(start || (origin ? { hue: 0, saturation: 100, brightness: 100, ...current.adjust } : { hue: 0, saturation: 100, brightness: 100 }));
   if (note) $('adjust-note').textContent = note;
@@ -6344,7 +6347,7 @@ async function renderRecentInto(box, note) {
     }
   }
   const forgetAll = el('button', { className: 'forget', textContent: folders.length > 1 ? 'Forget all' : 'Forget',
-    title: 'Forget these folders, what you assigned, removed or decided about look-alikes in them, your saved characters (Gallery), sets, randomize rules and sheet templates' });
+    title: 'Forget these folders, what you assigned, removed or decided about look-alikes in them, your saved characters (Gallery), sets, randomize rules and sheet templates.' });
   forgetAll.addEventListener('click', () => forgetEverything());
   box.append(forgetAll);
 }
@@ -6612,7 +6615,7 @@ function openRulesDialog() {
   $('rule-style').value = ruleDraft.style || 'any';
   $('rule-any-colour').checked = !!ruleDraft.anyColour;
   $('rule-set-chance').value = ruleDraft.setChance || 0;
-  const slotOptions = SLOTS.map((s) => [s.id, s.label]);
+  const slotOptions = SLOTS.map((s) => [s.id, slotTitle(s)]);
   const partOptions = parts.map((p) => [p, p]);
   $('rule-add-link').onclick = pairList($('rule-links'), ruleDraft.links, slotOptions, 'same colour as',
     (slot, follows) => ({ slot, follows }), (l) => [l.slot, l.follows]);
@@ -6858,7 +6861,7 @@ function renderTaller() {
     || spec.boxes.some((b) => ownHere(b, 'sx') || ownHere(b, 'sy'));
   const makeHead = () => [
     el('div', { className: 'stretch-item' }, [
-      el('label', { className: 'lock', title: `Changes go to ${frameName} only (the frame the close up shows; pick another with the arrows above the picture): its own percents and line places. Untick: changes go to every frame that has none of its own` }, [only, ` Only this frame (${frameName})`]),
+      el('label', { className: 'lock', title: `Changes go to ${frameName} only (the frame the close up shows; pick another with the arrows above the picture): its own percents and line places. Untick: changes go to every frame that has none of its own.` }, [only, ` Only this frame (${frameName})`]),
     ]),
     el('div', { className: 'stretch-item' }, [
       ...(frameHasOwn ? [button('Reset this frame', `${frameName} goes back to the percents and line places of every frame`, () => editStretch(sheet, (s) => {
@@ -6916,7 +6919,7 @@ function renderTaller() {
 
   const across = spec.rows.map((r, i) => {
     const own = r.at[key] != null;
-    const thisFrame = el('input', { type: 'checkbox', checked: own, title: 'This frame (the one shown) gets its own place for this line, e.g. a bowing or crouching pose' });
+    const thisFrame = el('input', { type: 'checkbox', checked: own, title: 'This frame (the one shown) gets its own place for this line, e.g. a bowing or crouching pose.' });
     thisFrame.addEventListener('change', () => editStretch(sheet, (s) => {
       if (thisFrame.checked) s.rows[i].at[key] = s.rows[i].y;
       else delete s.rows[i].at[key];
@@ -8350,14 +8353,14 @@ function assetEngines(asset) {
     if (a.type !== 'parallax') return el('span', { className: 'muted small', textContent: 'Any size', title: type?.note || '' });
     const loop = el('input', { type: 'checkbox', checked: !!a.loop });
     loop.addEventListener('change', () => asset.set({ loop: loop.checked ? 16 : undefined }));
-    return el('label', { className: 'lock', title: 'Blend 16 pixels at each edge with the opposite edge, so the picture loops without a seam' }, [loop, ' Loop the edges']);
+    return el('label', { className: 'lock', title: 'Blend 16 pixels at each edge with the opposite edge, so the picture loops without a seam.' }, [loop, ' Loop the edges']);
   }
   const pick = (value, title, set) => {
     const s = el('select', { title }, engines.map((e) => el('option', { value: e, textContent: ENGINES[e], selected: e === value })));
     s.addEventListener('change', () => set(s.value));
     return s;
   };
-  return el('div', { className: 'tpl-engines', title: 'An asset has no directions: the engine its parts are drawn for, and the engine to export it for' }, [
+  return el('div', { className: 'tpl-engines', title: 'An asset has no directions: the engine its parts are drawn for, and the engine to export it for.' }, [
     el('span', { className: 'muted small', textContent: 'Engine' }),
     pick(a.from || 'MZ', 'Made for: the engine your Asset parts are drawn for (their cell size)', (v) => asset.set({ from: v })),
     el('span', { className: 'muted', textContent: '→' }),
@@ -8371,7 +8374,7 @@ function assetEngines(asset) {
  */
 function assetTypeSelect(asset) {
   const a = asset.get();
-  const s = el('select', { title: 'What kind of asset this sheet is: its grid of cells and the engines it can be made for. Which Asset parts it is made of: tick them under its picture in the preview' },
+  const s = el('select', { title: 'What kind of asset this sheet is: its grid of cells and the engines it can be made for. Which Asset parts it is made of: tick them under its picture in the preview.' },
     Object.entries(ASSET_TYPES).map(([k, t]) => el('option', { value: k, textContent: `Asset: ${t.label}`, selected: k === a.type })));
   s.addEventListener('change', () => {
     const engines = ASSET_TYPES[s.value].engines;
@@ -8450,12 +8453,27 @@ function diagonalOf(ref, mode, kind = null, depth = null) {
   if (!d) cache.set(ref.pixels, (d = diagonalsOf(ref.pixels, mode, kind, depth)));
   return d;
 }
-function diagonalRef(ref, mode, kind = null, depth = null) {
+/** A colour mask turned the way its picture was, so the two stay together (cached per mask). */
+const followedMasks = new WeakMap();
+function diagonalRef(ref, mode, kind = null, depth = null, along = null) {
   if (!ref) return ref;
+  // A colour mask follows its picture (along): turned on its own it would land elsewhere.
+  const follows = along && !ref.diagonal && !along.diagonal;
+  const pixels = () => {
+    if (!follows) return diagonalOf(ref, mode, kind, depth);
+    const turned = diagonalOf(along, mode, kind, depth);
+    if (!turned || !ref.pixels) return null;
+    let byTurn = followedMasks.get(ref.pixels);
+    if (!byTurn) followedMasks.set(ref.pixels, (byTurn = new WeakMap()));
+    let m = byTurn.get(turned);
+    if (!m) byTurn.set(turned, (m = followDiagonals(ref.pixels, turned) || diagonalOf(ref, mode, kind, depth)));
+    return m;
+  };
   // A different path: pictures cut into pieces are cached by path (depth points: one per set).
-  const d = Object.defineProperty({ ...ref, path: `${ref.path}#diagonal-${kind || 'body'}-${depthTag(depth)}` }, 'pixels', { get: () => diagonalOf(ref, mode, kind, depth), enumerable: true });
-  // A piece of the part is cut out of the picture first, then turned (compose.js: turnedPiece).
-  if (!ref.diagonal) Object.defineProperties(d, { source: { value: ref }, warp: { value: (image) => diagonalsOf(image, mode, kind, depth) } });
+  const d = Object.defineProperty({ ...ref, path: `${ref.path}#diagonal-${kind || 'body'}-${depthTag(depth)}` }, 'pixels', { get: pixels, enumerable: true });
+  // A piece of the part is cut out of the picture first, then turned (compose.js: turnedPiece);
+  // its mask is moved the way that piece was (follow).
+  if (!ref.diagonal) Object.defineProperties(d, { source: { value: ref }, warp: { value: (image) => diagonalsOf(image, mode, kind, depth) }, follow: { value: followDiagonals } });
   return d;
 }
 /** A walk sheet with 8 directions: the diagonals under it, or (Diagonals only) just them. */
@@ -8476,7 +8494,7 @@ function diagonalLibrary(mode = 'turned', depth = null) {
   const swap = (v) => v && { ...v, layers: v.layers.map((l) => {
     if (l.sheet !== 'TV' || l.vxace) return l;
     const kind = diagonalKind(l.part || v.part);
-    return { ...l, base: diagonalRef(l.base, mode, kind, depth), mask: diagonalRef(l.mask, mode, kind, depth), paint: diagonalRef(l.paint, mode, kind, depth) };
+    return { ...l, base: diagonalRef(l.base, mode, kind, depth), mask: diagonalRef(l.mask, mode, kind, depth, l.base), paint: diagonalRef(l.paint, mode, kind, depth, l.base) };
   }) };
   return { ...state.library, variants: { get: (id) => swap(state.library.variants.get(id)), has: (id) => state.library.variants.has(id) } };
 }
@@ -8554,7 +8572,7 @@ function assetMadeOf(x) {
     });
     return el('label', { className: 'lock' }, [tick, ` ${part}`]);
   });
-  return el('div', { className: 'asset-made-of', title: 'The Asset parts this sheet is drawn from (each asset sheet its own: the icon from the Sword and the Gem, the window skin from the Window)' },
+  return el('div', { className: 'asset-made-of', title: 'The Asset parts this sheet is drawn from (each asset sheet its own: the icon from the Sword and the Gem, the window skin from the Window).' },
     [el('span', { className: 'muted small', textContent: worn.length ? 'Made of:' : 'Made of: no Asset parts worn yet' }), ...boxes]);
 }
 
@@ -8643,6 +8661,19 @@ function renderExtraPreviews() {
       });
       anim = [canvas, buttons.length > 1 ? el('span', { className: 'dir-buttons' }, buttons) : null];
     }
+    // Walk sheets: the whole sheet in place of the animation (the same as Whole in Sheet templates).
+    let wholeBox = null;
+    if (x.image && walkLike(x.sheet.base)) {
+      const tick = el('input', { type: 'checkbox', className: 'extra-whole', checked: !!x.sheet.whole });
+      tick.dataset.extra = x.sheet.id;
+      tick.addEventListener('change', () => {
+        const own = extraSheets().find((s) => s.id === x.sheet.id);
+        if (!own) return;
+        own.whole = tick.checked || undefined;
+        sheetsChanged();
+      });
+      wholeBox = el('label', { className: 'lock extra-whole-box', title: 'Show the whole sheet, as it will be exported, instead of the animation.' }, [tick, ' Whole sheet']);
+    }
     const asset = x.sheet.base === 'PIC' ? ASSET_TYPES[x.sheet.asset?.type] : null;
     const figure = el('figure', { className: rows ? '' : 'wide' }, [
       ...(anim ? [anim[0]] : []),
@@ -8652,6 +8683,7 @@ function renderExtraPreviews() {
       ...(asset ? [assetMadeOf(x)] : []),
       el('figcaption', { title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from },
         [el('span', { className: 'sheet-label', textContent: x.sheet.name || 'Sheet' }), ...(anim?.[1] ? [' ', anim[1]] : [])]),
+      ...(wholeBox ? [wholeBox] : []),
     ]);
     if (x.sheet.id === newSheetId) {
       newSheetId = null;
@@ -8729,7 +8761,7 @@ async function renderFrameHints() {
       renderFrameHints();
       if (state.character) renderPreview();
     });
-    const add = el('button', { type: 'button', className: 'small-button', textContent: 'Add as a sheet', title: `Another ${name.toLowerCase()} sheet with ${h.w} x ${h.h} frames; yours stays as it is` });
+    const add = el('button', { type: 'button', className: 'small-button', textContent: 'Add as a sheet', title: `Another ${name.toLowerCase()} sheet with ${h.w} x ${h.h} frames; yours stays as it is.` });
     add.addEventListener('click', () => {
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       (state.settings.extraSheets ||= []).push({ id, base: h.sheet, name: `${name} ${h.w}x${h.h}`, fw: h.w, fh: h.h, cols: h.cols, rows: h.rows });
@@ -8775,12 +8807,12 @@ function renderTemplates() {
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
   const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null, id = '', asset = null }) => {
     const label = name || placeholder || 'Sheet';
-    const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export' });
+    const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export.' });
     tick.addEventListener('change', () => onToggle(tick.checked));
     // The standard sheets show their name as text of their own, so it looks (and is) changeable.
-    const nameBox = el('input', { type: 'text', className: 'tpl-name', value: name || placeholder || '', placeholder, title: 'Its name in the preview and on the export button: click to rename' });
+    const nameBox = el('input', { type: 'text', className: 'tpl-name', value: name || placeholder || '', placeholder, title: 'Its name in the preview and on the export button: click to rename.' });
     nameBox.addEventListener('change', () => onName(nameBox.value.trim()));
-    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take this sheet out of the list' });
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take this sheet out of the list.' });
     remove.addEventListener('click', onRemove);
     const actions = [remove];
 
@@ -8808,7 +8840,7 @@ function renderTemplates() {
       dir8.set({ one: v === '1' || undefined, dir8: v === '8' || v === 'diagonals' || undefined, onlyDiagonals: v === 'diagonals' || undefined });
     });
     // Whole: the whole sheet shown under the preview, as exported (every sheet has the tick box).
-    const whole = el('input', { type: 'checkbox', className: 'tpl-whole', checked: !!o.whole, title: 'Show the whole sheet under the preview, as it will be exported' });
+    const whole = el('input', { type: 'checkbox', className: 'tpl-whole', checked: !!o.whole, title: 'Show the whole sheet under the preview, as it will be exported.' });
     whole.dataset.sheet = id;
     whole.addEventListener('change', () => dir8.set({ whole: whole.checked || undefined }, false));
     const numbers = ['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f])));
@@ -9246,15 +9278,15 @@ function renderDepthList(all) {
   // or show when that frame or diagonal is picked).
   const rows = all.map((p, i) => [p, i]).filter(([p]) => depthOnFrame(p)).map(([p, i]) => {
     const [px, py] = depthPixel(p);
-    const frame = el('select', { title: 'Which frame it is for: all of them, or one (when a frame of the animation needs its own depth)' },
+    const frame = el('select', { title: 'Which frame it is for: all of them, or one (when a frame of the animation needs its own depth).' },
       [['all', 'All frames'], ['0', 'Frame 1'], ['1', 'Frame 2'], ['2', 'Frame 3']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === String(p.frame ?? 'all') })));
     frame.addEventListener('change', () => { p.frame = frame.value === 'all' ? undefined : Number(frame.value); depthChanged(); });
-    const forDiag = el('select', { title: 'Which diagonal it is for: both, or one of them' },
+    const forDiag = el('select', { title: 'Which diagonal it is for: both, or one of them.' },
       [['both', 'Both'], ...DEPTH_USED_IN[depthEdit.view].map(([r, label]) => [String(r), label])].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === String(p.diag ?? 'both') })));
     forDiag.addEventListener('change', () => { p.diag = forDiag.value === 'both' ? undefined : Number(forDiag.value); depthChanged(); });
-    const del = el('button', { type: 'button', className: 'small-button', textContent: '✕', title: 'Delete this point' });
+    const del = el('button', { type: 'button', className: 'small-button', textContent: '✕', title: 'Delete this point.' });
     del.addEventListener('click', () => { all.splice(i, 1); depthEdit.picked = -1; depthChanged(); });
-    const tr = el('tr', { className: i === depthEdit.picked ? 'on' : '', draggable: true, title: 'Drag up or down to change the order' }, [
+    const tr = el('tr', { className: i === depthEdit.picked ? 'on' : '', draggable: true, title: 'Drag up or down to change the order.' }, [
       el('td', { className: 'grip', textContent: `⋮⋮ ${i + 1}` }),
       el('td', {}, [number(px, 0, fw - 1, (v) => { p.x = (v + 0.5) / fw; depthChanged(); }, 'Across, in pixels')]),
       el('td', {}, [number(py, 0, fh - 1, (v) => { p.y = (v + 0.5) / fh; depthChanged(); }, 'Down, in pixels')]),
@@ -9703,7 +9735,7 @@ function addSheet(base = 'TV', assetType = null, engine = 'MZ', parts = null) {
 $('add-asset-items').replaceChildren(...Object.entries(ASSET_TYPES).map(([type, t]) => {
   const g = t.engines.MZ;
   const size = g.any ? 'any size' : g.w ? `${g.w} x ${g.h}` : `${g.cw} x ${g.ch} cells, ${g.cols} across${g.rows ? `, ${g.rows} down` : ''}`;
-  const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note} (MV/MZ: ${size}). Made of the pictures you assign as Asset parts` });
+  const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note} (MV/MZ: ${size}). Made of the pictures you assign as Asset parts.` });
   b.addEventListener('click', () => addSheet('PIC', type));
   return b;
 }));
@@ -9833,7 +9865,7 @@ function renderExportDest() {
   $('export-pick-folder').hidden = !canRememberFolders;
   $('export-pick-folder').textContent = exportDir ? 'Change folder…' : 'Choose folder…';
   $('export-to-downloads').hidden = !exportDir;
-  if (!canRememberFolders) $('export-dest').title = 'This browser always saves to its download folder: change it in the browser\'s settings, or use Chrome or Edge to pick a folder here';
+  if (!canRememberFolders) $('export-dest').title = 'This browser always saves to its download folder: change it in the browser\'s settings, or use Chrome or Edge to pick a folder here.';
 }
 $('export-pick-folder').addEventListener('click', async () => {
   try {
@@ -10171,10 +10203,27 @@ async function exportUnite(want = () => true) {
   toast(`Saved ${name}_unite.zip to ${exportPlace()}: ${strips.length} pictures for Unite.`, 8000);
 }
 
+/** Save and export character: first a look at what is saved (every sheet shown, as drawn now). */
 $('save-character').addEventListener('click', () => {
+  $('save-character-name').value = state.character.name || '';
+  const figure = (image, caption) => el('figure', {}, [toCanvas(image), el('figcaption', { className: 'muted small', textContent: `${caption} (${image.width} x ${image.height})` })]);
+  const sheets = [
+    ...SHEET_KEYS.filter((s) => sheetOn(s) && state.composites[s]?.image).map((s) => figure(state.composites[s].image, sheetLabel(s))),
+    ...(state.extraComposites || []).filter((x) => x.image).map((x) => figure(x.image, x.sheet.name || 'Sheet')),
+  ];
+  $('save-character-preview').replaceChildren(...(sheets.length ? sheets : [el('p', { className: 'muted small', textContent: 'Nothing is drawn yet: put on some parts first.' })]));
+  $('save-character-dialog').showModal();
+});
+$('save-character-save').addEventListener('click', () => {
+  const name = $('save-character-name').value.trim();
+  if (name && name !== state.character.name) {
+    state.character.name = name;
+    $('character-name').value = name;
+  }
   const json = serializeCharacter(state.character, state.customGradients);
   downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(state.character.name)}.json`);
   if (addToGallery(json, state.character.name, 'saved')) toast(`Saved "${state.character.name}"; it's also in the Gallery.`);
+  $('save-character-dialog').close();
 });
 
 /** keep: also put it in the gallery (a character file you loaded; not the folder presets). */

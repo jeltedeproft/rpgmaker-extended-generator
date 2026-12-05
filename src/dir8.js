@@ -420,6 +420,9 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
   };
   // The region every pixel drawn came from (down and up pictures: its side; left and right: body).
   const outLab = new Uint8Array(out.width * out.height);
+  // Where every pixel drawn came from in the walk picture (-1: nothing), so its colour mask can be
+  // moved the same way (followDiagonals): turned on its own, a mask with fewer pixels lands elsewhere.
+  const from = new Int32Array(out.width * out.height).fill(-1);
   // How far the far arm and leg go behind the body (and the near ones in front), in pixels.
   const LIMB = 0.15 * fw;
   const zBuf = new Float32Array(fw);
@@ -500,11 +503,11 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
         // A painted arm or leg: behind the body on the far side, in front of it on the near side.
         const side = sided && L >= REGION.left ? (L === REGION.left ? -1 : 1) : 0;
         const near = -(x + 0.5 - cx) * sin + mz(x) * cos + (side ? (side === FAR[d] ? -LIMB : LIMB) : 0);
-        const from = Math.round(Math.min(a, e));
+        const first = Math.round(Math.min(a, e));
         // At most 3 pixels wide: where a point makes it curve away fast, no long streak.
-        const to = Math.min(from + 3, Math.max(from + 1, Math.round(Math.max(a, e))));
+        const to = Math.min(first + 3, Math.max(first + 1, Math.round(Math.max(a, e))));
         const mid = (a + e) / 2;
-        for (let tx = from; tx < to; tx++) {
+        for (let tx = first; tx < to; tx++) {
           if (tx < 0 || tx >= fw || taken[tx] || (fill && gap[tx] > REACH)) continue;
           // Clearly nearer covers; about as near (the same surface, squeezed): the pixel landing
           // closest to this one's middle, so single-pixel details (a highlight) are kept.
@@ -513,6 +516,7 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
           zBuf[tx] = near;
           dBuf[tx] = dist;
           out.data.set(walk.data.subarray(si, si + 4), (o2 + tx) * 4);
+          from[o2 + tx] = s + x;
           outLab[o2 + tx] = sided ? L : L ? REGION.body : 0;
         }
       }
@@ -570,9 +574,11 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
             if (!keep) {
               out.data.copyWithin(j * 4, i * 4, i * 4 + 4);
               outLab[j] = farL;
+              from[j] = from[i];
             }
             out.data.fill(0, i * 4, i * 4 + 4);
             outLab[i] = 0;
+            from[i] = -1;
           }
         }
         continue;
@@ -583,14 +589,31 @@ export function depthDiagonals(walk, depth = {}, cols = null) {
         if ((x + 0.5 - cx) * FAR[d] < 1) continue;
         const col = c * fw + x;
         for (let y = neckRow; y < fh; y++) {
-          const from = ((d * fh + y) * out.width + col) * 4;
+          const at = ((d * fh + y) * out.width + col) * 4;
           const to = ((d * fh + y - lift) * out.width + col) * 4;
           // Above the neck, the head's own pixels stay.
-          if (!(y - lift < neckRow && out.data[to + 3])) out.data.copyWithin(to, from, from + 4);
-          out.data.fill(0, from, from + 4);
+          if (!(y - lift < neckRow && out.data[to + 3])) {
+            out.data.copyWithin(to, at, at + 4);
+            from[to / 4] = from[at / 4];
+          }
+          out.data.fill(0, at, at + 4);
+          from[at / 4] = -1;
         }
       }
     }
   }
+  Object.defineProperty(out, 'from', { value: from });
+  return out;
+}
+
+/**
+ * A picture (a colour mask) moved the way a picture of the same size was turned into its
+ * diagonals: each pixel taken from where that one's came from, so both stay together.
+ */
+export function followDiagonals(picture, turned) {
+  if (!picture || !turned?.from || picture.width !== turned.width || picture.height !== turned.height) return null;
+  const out = createImage(turned.width, turned.height);
+  const { from } = turned;
+  for (let i = 0; i < from.length; i++) if (from[i] >= 0) out.data.set(picture.data.subarray(from[i] * 4, from[i] * 4 + 4), i * 4);
   return out;
 }

@@ -76,6 +76,30 @@ export function usedSlots(character, library) {
 }
 
 /**
+ * A colour slot's name, after the parts worn that use it: RPG Maker's name for its own parts; parts
+ * of your own (a "Hat") or assets (a "Window") that use its colour give it their name instead
+ * ("Hat", "Hat sub 1"), or next to it when RPG Maker's part uses it too ("Accessory A main · Hat").
+ */
+export function slotName(slot, character, library) {
+  if (!slot || slot.painted || !character) return slot?.label;
+  const own = new Set();
+  const others = [];
+  for (const [key, variantId] of Object.entries(character.parts || {})) {
+    const variant = variantId && library?.variants?.get(variantId);
+    if (!variant) continue;
+    const uses = variant.layers.some((l) => l.slotId === slot.id || [...((l.paint || l.mask)?.slots || [])].includes(slot.id));
+    if (!uses) continue;
+    const part = variant.part || partOfKey(key);
+    if (PART_ORDER.includes(part)) own.add(part);
+    else if (!others.includes(part)) others.push(part);
+  }
+  if (!others.length) return slot.label;
+  if (own.size) return `${slot.label} · ${others.join(' · ')}`;
+  const sub = slot.label.match(/( sub \d+| sub| \(sub\))$/)?.[1] || '';
+  return `${others.join(' · ')}${sub}`;
+}
+
+/**
  * Picks a default variant for required parts so a fresh character is never invisible.
  * A part set to null was deliberately cleared ("None") and stays empty.
  */

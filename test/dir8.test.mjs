@@ -285,3 +285,37 @@ test('the neck line on or off is one switch for every picture and frame', async 
   assert.equal(depthSetting({ scopes: { 'down|both|2': { neckOn: false } } }, 'neckOn', 'down', 'both', 2), true);
   assert.equal(depthSetting({ neckOn: false }, 'neckOn', 'up', 1, 0), false);
 });
+
+test('a colour mask follows its picture into the diagonals: every masked pixel keeps its mask', async () => {
+  const { depthDiagonals, followDiagonals } = await import('../src/dir8.js');
+  // 3 frames of 16 x 24, 4 rows: a solid figure, each pixel its own colour. The mask covers only
+  // some of it (the hair): turned on its own it would land elsewhere.
+  const fw = 16;
+  const fh = 24;
+  const walk = createImage(fw * 3, fh * 4);
+  const mask = createImage(fw * 3, fh * 4);
+  for (let y = 0; y < walk.height; y++) {
+    for (let x = 0; x < walk.width; x++) {
+      const lx = x % fw;
+      const ly = y % fh;
+      if (lx < 3 || lx > 12 || ly < 2) continue;
+      const i = (y * walk.width + x) * 4;
+      walk.data.set([x, y, 7, 255], i);
+      if (ly < 10 && (lx + ly) % 3) mask.data.set([255, 0, 0, 255], i);
+    }
+  }
+  const turned = depthDiagonals(walk, { angle: 35 });
+  const moved = followDiagonals(mask, turned);
+  let masked = 0;
+  for (let i = 0; i < turned.from.length; i++) {
+    const src = turned.from[i];
+    if (src < 0) continue;
+    // The pixel drawn here is the walk pixel it came from, and its mask came along with it.
+    assert.deepEqual([...turned.data.subarray(i * 4, i * 4 + 4)], [...walk.data.subarray(src * 4, src * 4 + 4)]);
+    assert.equal(moved.data[i * 4 + 3], mask.data[src * 4 + 3]);
+    if (mask.data[src * 4 + 3]) masked++;
+  }
+  assert.ok(masked > 50, `masked pixels in the diagonals: ${masked}`);
+  // A picture of another size can't follow.
+  assert.equal(followDiagonals(createImage(4, 4), turned), null);
+});

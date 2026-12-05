@@ -183,6 +183,9 @@ try {
   await click('#save-menu-button');
   await sleep(200);
   check('the Save menu opens with character, setup and set', await evaluate(`(() => { const l = document.querySelector('#save-menu .menu-list'); return !l.hidden && ['save-character', 'open-multi', 'save-set', 'export-sets-menu', 'save-setup', 'export-setup', 'export-images'].every(id => l.contains(document.getElementById(id))); })()`));
+  // Save and export character: first a look at the sheets and the name, saved with Save.
+  const saveLook = await evaluate(`(() => { document.getElementById('save-character').click(); const d = document.getElementById('save-character-dialog'); const r = d.open + ' ' + document.querySelectorAll('#save-character-preview canvas').length + ' ' + !!document.getElementById('save-character-name').value; d.close(); return r; })()`);
+  check('Save and export character shows the sheets and the name before saving', /^true [1-9]\d* true$/.test(saveLook), saveLook);
   await click('#export-setup');
   await sleep(300);
   check('Save setup opens from the Save menu, and the menu closes', await evaluate(`document.getElementById('setup-dialog').open && document.querySelector('#save-menu .menu-list').hidden`));
@@ -1592,6 +1595,14 @@ try {
     const size = () => evaluate(`(() => { const c = [...document.querySelectorAll('#extra-previews canvas.whole-sheet')].pop(); return c ? c.width + 'x' + c.height : 'none'; })()`);
     const anim = await evaluate(`(() => { const f = [...document.querySelectorAll('#extra-previews figure')].pop(); const a = f.querySelector('canvas.anim-frame'); return a ? a.width + 'x' + a.height + ' ' + f.querySelectorAll('.dir-buttons button').length + ' ' + f.querySelector('canvas.whole-sheet').hidden : 'none'; })()`);
     check('8 directions not Whole: one frame animated, 8 direction buttons', /^\d+x\d+ 8 true$/.test(anim), anim);
+    // Whole sheet, ticked under the preview: the sheet in place of the animation; unticked: back.
+    await evaluate(`(() => { const t = [...document.querySelectorAll('#extra-previews .extra-whole')].pop(); t.checked = true; t.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(1500);
+    const wholeShown = await evaluate(`(() => { const f = [...document.querySelectorAll('#extra-previews figure')].pop(); const w = f.querySelector('canvas.whole-sheet'); return !f.querySelector('canvas.anim-frame') && !!w && !w.hidden && f.querySelector('.extra-whole').checked; })()`);
+    await evaluate(`(() => { const t = [...document.querySelectorAll('#extra-previews .extra-whole')].pop(); t.checked = false; t.dispatchEvent(new Event('change')); return 1; })()`);
+    await sleep(1500);
+    const animBack = await evaluate(`!![...document.querySelectorAll('#extra-previews figure')].pop().querySelector('canvas.anim-frame')`);
+    check('Whole sheet under an added walk sheet shows the whole sheet instead of the animation, and back', wholeShown && animBack, `${wholeShown} ${animBack}`);
     const before = await size();
     await evaluate(`(() => { const s = [...document.querySelectorAll('.tpl-directions')].pop(); s.value = 'diagonals'; s.dispatchEvent(new Event('change')); })()`);
     await sleep(1800);
