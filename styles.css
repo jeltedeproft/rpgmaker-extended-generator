@@ -199,6 +199,7 @@ main.dragging { outline: 3px dashed var(--accent); outline-offset: -8px; }
   background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px;
 }
 .big-preview canvas { display: block; image-rendering: pixelated; }
+.big-preview .big-caption { margin-top: 6px; padding: 4px 6px; border-radius: 4px; background: var(--panel); font-size: 12px; color: var(--text); white-space: pre-line; max-width: 288px; overflow-wrap: anywhere; }
 .variant .placeholder { display: grid; place-items: center; font-size: 18px; }
 
 .other-bodies { margin-top: 10px; }
@@ -350,9 +351,15 @@ dialog::backdrop { background: rgb(0 0 0 / .35); }
   background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; max-width: calc(100% - 32px);
 }
 
+/* Narrower windows (split screen): the pictures stay in view, in a narrower column on the side. */
 @media (max-width: 1100px) {
-  main { grid-template-columns: 200px minmax(0, 1fr); }
-  #preview { grid-column: 1 / -1; }
+  main { grid-template-columns: 180px minmax(0, 1fr) 280px; gap: 10px; padding: 10px 12px; }
+  :root[data-left-handed] main:not(.empty) { grid-template-columns: 280px minmax(0, 1fr) 180px; }
+}
+/* Too narrow for three columns: the pictures go on top, above the part list and the editor. */
+@media (max-width: 860px) {
+  main, :root[data-left-handed] main:not(.empty) { grid-template-columns: 180px minmax(0, 1fr); }
+  #preview, :root[data-left-handed] #preview { grid-column: 1 / -1; order: -1; }
 }
 @media (max-width: 700px) {
   main { grid-template-columns: 1fr; padding: 12px; }
@@ -580,7 +587,9 @@ button.gallery-name { border: 0; background: transparent; padding: 0; text-align
 .sets-io { display: flex; gap: 6px; margin-top: 6px; }
 .set-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px; margin-bottom: 10px; }
 .rule-chances { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-bottom: 10px; font-size: 12px; }
-.rule-chance { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+/* Name, then its box and % lined up in a column (the boxes no longer follow the length of the name). */
+.rule-chance { display: grid; grid-template-columns: minmax(0, 1fr) 58px auto; align-items: center; gap: 6px; }
+.rule-chance > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rule-chance input, #rule-set-chance { width: 58px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 5px; }
 .rule-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; font-size: 12px; }
 .rule-row select { padding: 2px 6px; font-size: 12px; }
@@ -695,6 +704,11 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .focus-side { max-height: calc(70 * var(--vh)); overflow: auto; display: grid; gap: 6px;
   /* Room for the tick boxes at the edge: the scroll area cuts off anything outside it. */
   padding-left: 3px; }
+/* The rows of number fields fit the side panel: they get narrower instead of scrolling sideways. */
+.focus-side .offset-grid.off-row, .focus-side .offset-grid.image-grid { grid-template-columns: repeat(3, minmax(0, max-content)); }
+.focus-side .off-row label, .focus-side .image-grid label { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.focus-side .off-row input[type="number"], .focus-side .image-grid input[type="number"] { flex: 0 1 52px; width: 52px; min-width: 34px; }
+.focus-side .image-grid label { white-space: normal; }
 .focus-side details > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
 .focus-side .layer-panel { border: 0; padding: 0; margin: 0; position: static; max-height: none; }
 .focus-side [data-tab] { display: block; }

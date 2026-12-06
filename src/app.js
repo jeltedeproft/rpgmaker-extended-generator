@@ -6694,29 +6694,52 @@ $('rules-reset').addEventListener('click', () => {
 const bigPreview = el('div', { className: 'big-preview', hidden: true });
 document.body.append(bigPreview);
 const PREVIEWED = '.variant canvas, .sheet-pick canvas, .file-card canvas, .alike-pics canvas';
+// The tile's tooltip would cover the big picture: while it shows, the tooltip's text is under it instead.
+let tipHolder = null;
+function restoreTip() {
+  if (tipHolder?.dataset.tip != null) {
+    tipHolder.title = tipHolder.dataset.tip;
+    delete tipHolder.dataset.tip;
+  }
+  tipHolder = null;
+}
 document.addEventListener('mouseover', (e) => {
   const small = e.target.closest?.(PREVIEWED);
   if (!small || !small.width || !small.height) return;
+  const holder = small.closest('[title]') || (tipHolder?.contains(small) ? tipHolder : null);
+  if (holder !== tipHolder) restoreTip();
+  if (holder?.title) {
+    holder.dataset.tip = holder.title;
+    holder.removeAttribute('title');
+  }
+  tipHolder = holder;
+  const caption = holder?.dataset.tip;
   const scale = Math.max(1, Math.min(8, Math.floor(288 / Math.max(small.width, small.height))));
   const big = el('canvas', { width: small.width, height: small.height });
   big.getContext('2d').drawImage(small, 0, 0);
   big.style.width = `${small.width * scale}px`;
   big.style.height = `${small.height * scale}px`;
-  bigPreview.replaceChildren(big);
+  bigPreview.replaceChildren(big, ...(caption ? [el('div', { className: 'big-caption', textContent: caption })] : []));
   const host = small.closest('dialog[open]') || document.body;
   if (bigPreview.parentElement !== host) host.append(bigPreview);
   bigPreview.hidden = false;
   const r = small.getBoundingClientRect();
   const w = small.width * scale + 18;
-  const h = small.height * scale + 18;
+  const h = bigPreview.offsetHeight || small.height * scale + 18;
   const left = r.right + 12 + w <= innerWidth ? r.right + 12 : Math.max(4, r.left - 12 - w);
   bigPreview.style.left = `${left}px`;
   bigPreview.style.top = `${Math.max(4, Math.min(innerHeight - h - 4, r.top + r.height / 2 - h / 2))}px`;
 });
 document.addEventListener('mouseout', (e) => {
-  if (e.target.closest?.(PREVIEWED) && !e.relatedTarget?.closest?.(PREVIEWED)) bigPreview.hidden = true;
+  if (e.target.closest?.(PREVIEWED) && !e.relatedTarget?.closest?.(PREVIEWED)) {
+    bigPreview.hidden = true;
+    restoreTip();
+  }
 });
-document.addEventListener('click', () => { bigPreview.hidden = true; }, true);
+document.addEventListener('click', () => {
+  bigPreview.hidden = true;
+  restoreTip();
+}, true);
 
 // Clear all: every part to None, Body and Face too (locked parts stay), and everything done to
 // parts undone: positions, pieces, per-image pictures, hiding, cut-off parts, draw order, whole
