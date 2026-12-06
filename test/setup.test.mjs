@@ -82,3 +82,9 @@ test('a setup holds only what is ticked: what is left out keeps the settings of 
   const all = makeSetup(settings, ['Mine']);
   assert.deepEqual(all.options, { extraSheets: [{ id: 'e' }], makeRoom: true });
 });
+
+test('each option is ticked on its own; the old "options" key still means every option', () => {
+  const settings = { makeRoom: true, smoothPixels: true, flipGradient: true, extraSheets: [{ id: 'e' }] };
+  assert.deepEqual(makeSetup(settings, ['Mine'], [], { include: ['makeRoom', 'flipGradient'] }).options, { makeRoom: true, flipGradient: true });
+  assert.deepEqual(makeSetup(settings, ['Mine'], [], { include: ['options'] }).options, { makeRoom: true, smoothPixels: true, flipGradient: true });
+});

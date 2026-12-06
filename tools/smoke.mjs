@@ -598,12 +598,13 @@ try {
         document.getElementById('export-setup').disabled = false;
         document.getElementById('export-setup').click();
         await new Promise((r) => setTimeout(r, 300));
-        const parts = document.querySelectorAll('#setup-parts input[type=checkbox]:checked').length;
+        const parts = document.querySelectorAll('#setup-parts input[type=checkbox]:checked').length + '/' + document.querySelectorAll('#setup-options input[type=checkbox]:checked').length;
         const sets = !!document.getElementById('setup-sets');
         document.getElementById('setup-dialog').close('cancel');
         return parts + ',' + sets;
       })()`);
-      check('setup export: every kind of setting can be left out, sets one by one', out === '9,true', out);
+      check('setup export: every kind of setting can be left out, sets one by one', out === '8/9,true', out);
+      check('the remove-part question is a compact box', await evaluate(`document.getElementById('confirm-dialog').showModal(); const w = document.getElementById('confirm-dialog').getBoundingClientRect().width; document.getElementById('confirm-dialog').close(); w > 200 && w <= 460`));
     }
     // Export for: each RPG Maker its own rules; MV / MZ the preset, other engines too.
     {

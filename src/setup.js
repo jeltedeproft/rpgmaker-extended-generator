@@ -16,7 +16,8 @@ const BY_FILE = ['assignments', 'organizedFiles', 'cuts'];
 const BY_PART = ['autoMasks', 'removedParts', 'maskEdits', 'lookalikes'];
 
 /**
- * What a setup can hold, each included or left out on its own: [key, label, the settings it holds].
+ * What a setup can hold, each included or left out on its own: [key, label, the settings it holds, 'option'
+ * for the single options, listed on their own in the dialog].
  * Sets, characters and folders are picked one by one besides these.
  */
 export const SETUP_PARTS = [
@@ -28,7 +29,15 @@ export const SETUP_PARTS = [
   ['sheets', 'Sheet rules: sheet sizes and added sheets', ['templates', ...SHEET_OPTIONS]],
   ['rules', 'Randomise rules', ['randomRules']],
   ['colours', 'Your colours, and colours you deleted', ['customGradients', 'hiddenGradients']],
-  ['options', 'Options', OPTIONS.filter((k) => !SHEET_OPTIONS.includes(k))],
+  ['split', 'Split every part, and split all of a kind', ['splitEverything', 'splitParts'], 'option'],
+  ['recolourAll', 'Recolour all: parts without a colour mask follow the colours', ['recolourAll'], 'option'],
+  ['flipGradient', 'Flip gradient direction', ['flipGradient'], 'option'],
+  ['syncColours', 'Sync colours: VX Ace parts follow the MV/MZ colours', ['syncColours'], 'option'],
+  ['partStyle', 'Which style of parts is shown (VX Ace, MV/MZ or both)', ['partStyle'], 'option'],
+  ['makeRoom', 'Expand boundaries', ['makeRoom'], 'option'],
+  ['fitFrame', 'Fit within boundaries', ['fitFrame'], 'option'],
+  ['smoothPixels', 'Pixel-perfect smoothing', ['smoothPixels'], 'option'],
+  ['noShift', 'Save as !$ (no 6-pixel lift)', ['noShift'], 'option'],
 ];
 const ALL_PARTS = SETUP_PARTS.map(([key]) => key);
 
@@ -47,6 +56,8 @@ function ownKeys(map, pack, sep) {
  */
 export function makeSetup(settings, packs, customGradients = [], { name = 'My setup', author = '', note = '', characters = [], include = ALL_PARTS, sets } = {}) {
   const setup = { format: SETUP_FORMAT, version: 1, name, author, note };
+  const optionKeys = SETUP_PARTS.filter((p) => p[3] === 'option').map(([key]) => key);
+  if (include.includes('options')) include = [...include, ...optionKeys]; // older callers: 'options' was every option
   const held = new Set(SETUP_PARTS.filter(([key]) => include.includes(key)).flatMap(([, , keys]) => keys));
   for (const key of BY_FILE) if (held.has(key)) setup[key] = Object.assign({}, ...packs.map((p) => ownKeys(settings[key], p, '|')));
   for (const key of BY_PART) if (held.has(key)) setup[key] = Object.assign({}, ...packs.map((p) => ownKeys(settings[key], p, '/')));

@@ -432,26 +432,26 @@
           <button type="button" id="focus-zoom-fit" class="small-button" title="Fit in the Focus Mode image boundaries">Fit</button>
           <button type="button" id="focus-zoom-in" class="small-button" title="Zoom in (Ctrl + mouse wheel).">+</button>
         </span>
-        <label class="lock small" title="Show a one square pixel grid overlaying the image."><input type="checkbox" id="focus-grid"> Pixel grid</label>
+        <label class="lock small" title="Show a 1 square pixel grid overlaying the image."><input type="checkbox" id="focus-grid"> Pixel grid</label>
         <label class="lock small" title="Show a coloured outline around the selected part."><input type="checkbox" id="focus-outline" checked> Outline</label>
         <input type="color" id="focus-outline-colour" value="#ffd640" title="Choose the outline's colour.">
-        <button type="button" id="focus-depth" class="small-button" hidden title="8-dir depth: how deep things are on each picture (points and painted parts), for turning them into the diagonals of 8 directions.">8-dir depth…</button>
-        <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Select chosen pieces (by area, colour, or pixels) from a whole image (e.g. a single layer image) to use as a new part.">Extract</button>
+        <button type="button" id="focus-depth" class="small-button" hidden title="Depth controls for each image: depth points and painted parts that help turn the base 4 directions into an 8-directional set.">8-dir settings…</button>
+        <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Select chosen areas, colours, or pixel groups from a whole image or part to use as a new part.">Extract</button>
         <button value="close" class="small-button">Close</button>
       </div>
-      <p id="focus-note" class="muted small">When you select a layer, the outline shows around it. Click and drag with your mouse or click and press the arrow keys to move parts on a layer. Pressing shift whilst moving moves it by 10 pixels rather than 1. Use the mouse wheel up and down to scroll the image, use Ctrl + mouse wheel up and down to zoom in or out. Hold the middle, or right mouse button to pan around.</p>
+      <p id="focus-note" class="muted small">Selecting a layer will show a coloured outline around the part. Click and drag the mouse, or click and press the arrow keys to move a part. Pressing shift whilst moving increases the range from 1 pixel to 10. Use the mouse wheel to scroll the image. Use Ctrl + mouse wheel to zoom in and out. Hold the middle, or right mouse button to pan around.</p>
       <div class="focus-body">
         <div class="focus-stage"><canvas id="focus-canvas" width="0" height="0" tabindex="0"></canvas></div>
         <div class="focus-side">
           <details open id="focus-layers"><summary>Layers</summary></details>
           <details id="focus-colours"><summary>Colours</summary></details>
-          <details id="focus-part"><summary title="Click and drag with your mouse or click and press the arrow keys to move the part. Pressing shift whilst moving moves it by 10 pixels rather than 1.">Selected part</summary>
-            <p id="focus-part-none" class="muted small">Click a part in the picture, or pick one under Layers.</p>
+          <details id="focus-part"><summary title="Click and drag the mouse, or click and press the arrow keys to move a part. Pressing shift whilst moving increases the range from 1 pixel to 10.">Selected part</summary>
+            <p id="focus-part-none" class="muted small">Click a part in the image or pick one under Layers.</p>
             <div id="focus-position"></div>
             <div id="focus-visibility" class="focus-part-box"></div>
             <div id="focus-pieces-split" class="focus-part-box"></div>
           </details>
-          <details id="focus-taller" class="focus-taller"><summary title="Bigger or smaller: lines across and down cut the frames into bands, each band made longer or shorter, wider or narrower. Works with layered generator parts and single layered completed images. Everything at 100% changes nothing.">Squash and Stretch</summary><div id="taller-panel" class="taller-panel"></div></details>
+          <details id="focus-taller" class="focus-taller"><summary title="Lines across and down separate the image into bands. Each band can be changed in length and width. This works with both generator parts and single layered images, such as completed assets.">Squash and Stretch</summary><div id="taller-panel" class="taller-panel"></div></details>
           <details id="image-transform">
             <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
             <div class="layer-head">
@@ -467,13 +467,13 @@
               <label title="Move left or right, in pixels.">X <input type="number" id="image-x" step="1" value="0"></label>
               <label title="Move up or down, in pixels.">Y <input type="number" id="image-y" step="1" value="0"></label>
               <label title="Rotate clockwise by a degree.">Tilt <input type="number" id="image-rot" step="5" value="0"></label>
-              <label title="Width and height together: both grow or shrink by the same share.">Size <input type="number" id="image-size" min="10" max="400" step="5" value="100"> %</label>
+              <label title="Both Width and Height change together.">Size <input type="number" id="image-size" min="10" max="400" step="5" value="100"> %</label>
               <label>Width <input type="number" id="image-scale" min="10" max="400" step="5" value="100" title="Percent of the original width."> %</label>
               <label>Height <input type="number" id="image-scaley" min="10" max="400" step="5" value="100" title="Percent of the original height."> %</label>
-              <label title="Untick to stretch or squash: width and height then change on their own."><input type="checkbox" id="image-keep" checked> keep proportions</label>
+              <label title="Untick to change Width or Height individually."><input type="checkbox" id="image-keep" checked> Keep proportions.</label>
               <label title="Flip the selected parts."><input type="checkbox" id="image-flipx"> Mirror</label>
               <label title="Turn upside down."><input type="checkbox" id="image-flipy"> Turn</label>
-              <label title="How see-through the whole image is: 100 is solid.">Opacity <input type="number" id="image-opacity" min="0" max="100" step="5" value="100"> %</label>
+              <label title="How transparent the image is. 100 percent is completely visible, 0 is invisible.">Opacity <input type="number" id="image-opacity" min="0" max="100" step="5" value="100"> %</label>
             </div>
 
           </details>
@@ -481,30 +481,30 @@
             <div class="extract-title">Extract a part</div>
             <label class="extract-row">From <select id="extract-source"></select></label>
             <div class="extract-row"><span class="muted small">Show</span><span class="export-toggles" id="extract-view">
-              <button type="button" data-view="picture">Picture</button><button type="button" data-view="mask" title="The colour mask: each colour is a region (skin, eyes, hair...).">Colour mask</button><button type="button" data-view="piece">The piece</button><button type="button" data-view="rest">What is left</button></span></div>
+              <button type="button" data-view="picture">Image</button><button type="button" data-view="mask" title="Each colour slot is a region on a colour mask.">Colour mask</button><button type="button" data-view="piece">The part</button><button type="button" data-view="rest">What is left</button></span></div>
             <div class="extract-row"><span class="muted small">Pick with</span><span class="export-toggles" id="extract-tool">
-              <button type="button" data-tool="colour" title="Click a colour: every pixel of it (only in the area, when there is one).">Colour</button><button type="button" data-tool="pixel" title="Click or drag over single pixels.">Pixels</button><button type="button" data-tool="area" title="Drag a box: the area that colours are picked in.">Area</button></span></div>
+              <button type="button" data-tool="colour" title="Choose by colour. Every pixel of that colour will be selected in the affected area.">Colour</button><button type="button" data-tool="pixel" title="Click or drag over pixels.">Pixels</button><button type="button" data-tool="area" title="Click and drag to create an area that colours are affected within.">Area</button></span></div>
             <div class="extract-row">
-              <label title="How different a colour may be and still count as the same.">Tolerance <input type="number" id="extract-tolerance" class="tpl-num" min="0" max="128" value="12"></label>
+              <label title="Increase or decrease the sensitivity in which colours by similar ranges and values are treated as the same.">Tolerance <input type="number" id="extract-tolerance" class="tpl-num" min="0" max="128" value="12"></label>
               <label class="lock"><input type="checkbox" id="extract-touching"> Touching only</label>
-              <label class="lock" title="Pick by the colours of the colour mask instead of the picture."><input type="checkbox" id="extract-by-mask"> By colour mask</label>
+              <label class="lock" title="Only select colours by colour mask, not the image."><input type="checkbox" id="extract-by-mask"> By colour mask</label>
             </div>
-            <div class="extract-row" id="extract-area-row" hidden><span class="muted small" id="extract-area-text"></span><button type="button" id="extract-area-all" class="small-button">Pick all in the area</button><button type="button" id="extract-area-clear" class="small-button">No area</button></div>
+            <div class="extract-row" id="extract-area-row" hidden><span class="muted small" id="extract-area-text"></span><button type="button" id="extract-area-all" class="small-button">Select all in the chosen area.</button><button type="button" id="extract-area-clear" class="small-button">No area</button></div>
             <div class="extract-row">
-              <button type="button" id="extract-grow" class="small-button" title="A pixel more all around.">Grow</button><button type="button" id="extract-shrink" class="small-button" title="A pixel less all around.">Shrink</button><button type="button" id="extract-invert" class="small-button" title="Everything else instead.">Invert</button><button type="button" id="extract-undo" class="small-button" title="Undo (Ctrl+Z)">Undo</button><button type="button" id="extract-clear" class="small-button">Clear</button>
+              <button type="button" id="extract-grow" class="small-button" title="Increase area by 1 pixel">Grow</button><button type="button" id="extract-shrink" class="small-button" title="Decrease area by 1 pixel">Shrink</button><button type="button" id="extract-invert" class="small-button" title="Invert selection.">Invert</button><button type="button" id="extract-undo" class="small-button" title="Undo (Ctrl + Z)">Undo</button><button type="button" id="extract-clear" class="small-button">Clear</button>
             </div>
             <p id="extract-count" class="muted small"></p>
-            <label class="lock"><input type="checkbox" id="extract-fill" checked> Fill the hole with the colours around it</label>
-            <label class="extract-row">Add the piece as <select id="extract-part"></select></label>
-            <label class="extract-row">What is left as <select id="extract-rest-part"></select></label>
+            <label class="lock"><input type="checkbox" id="extract-fill" checked> Fill extracted space with neighbouring colours.</label>
+            <label class="extract-row">Add as <select id="extract-part"></select></label>
+            <label class="extract-row">Add remaining as <select id="extract-rest-part"></select></label>
             <div class="extract-row"><button type="button" id="extract-add" class="primary">Add as parts</button><button type="button" id="extract-save" class="small-button" title="Both pictures as PNG files.">Save as PNG</button></div>
-            <div class="extract-row" id="extract-part-row"><span class="muted small" id="extract-part-text">This part, on this picture:</span>
-              <button type="button" id="extract-split" class="small-button" title="The picked pixels become a piece of this part of their own (Selected part → Split into pieces), to move, recolour and order on its own.">Split off as a piece</button>
-              <button type="button" id="extract-hide" class="small-button" title="Clip: the picked pixels of this part are not shown on this picture.">Hide them</button>
-              <button type="button" id="extract-unhide" class="small-button" title="Show the picked pixels again (that were hidden with Hide them).">Show them again</button></div>
+            <div class="extract-row" id="extract-part-row"><span class="muted small" id="extract-part-text">Selected part:</span>
+              <button type="button" id="extract-split" class="small-button" title="The highlighted pixels will be extracted as a part of its own.">Split off as its own part</button>
+              <button type="button" id="extract-hide" class="small-button" title="The highlighted pixels will be hidden on this image.">Hide selection</button>
+              <button type="button" id="extract-unhide" class="small-button" title="The hidden highlighted pixels will be shown on this image again.">Show selection</button></div>
             <p id="extract-hidden-note" class="muted small"></p>
-            <label class="extract-row" title="The colour the picked pixels are shown in.">Highlight <input type="color" id="extract-colour" value="#ff28c8"></label>
-            <p class="muted small">Right-click (or Shift): take away, the same way. Mouse wheel: scroll; Ctrl + wheel: zoom; hold the middle button and drag: pan.</p>
+            <label class="extract-row" title="The colour used for the selected pixel highlight.">Highlight <input type="color" id="extract-colour" value="#ff28c8"></label>
+            <p class="muted small">Left click to highlight. Right click (or Left click + Shift) to remove highlight.</p>
           </div>
         </div>
       </div>
@@ -520,7 +520,7 @@
       <p id="set-view-parts" class="muted small"></p>
       <div id="set-view-pics" class="set-view-pics"></div>
       <div class="dialog-actions">
-        <button value="use" id="set-view-use" class="primary">Put on</button>
+        <button value="use" id="set-view-use" class="primary">Use</button>
       </div>
     </form>
   </dialog>
@@ -528,11 +528,11 @@
   <dialog id="setup-dialog" class="setup-dialog">
     <form method="dialog" class="gradient-form">
       <h3 id="setup-title">Save setup</h3>
-      <p class="muted small" title="Others load it with Load pack (or drop it on the page), or keep it in the parts folder.">Everything you set up for your parts, in one file to share. Untick what it should leave out: loading it then keeps their own.</p>
+      <p class="muted small">A setup for custom assets and rule preferences to share with others or keep personally. Tick the check mark box for what you want to include. Untick for what you don’t want to include.</p>
       <div class="setup-fields">
         <label>Name <input id="setup-name" type="text" placeholder="e.g. Chibi style parts"></label>
         <label>Made by <input id="setup-author" type="text" placeholder="optional"></label>
-        <label class="wide">Note <textarea id="setup-note" rows="2" placeholder="What it is for, where to get the parts (optional)"></textarea></label>
+        <label class="wide">Note <textarea id="setup-note" rows="2" placeholder="optional"></textarea></label>
       </div>
       <fieldset class="setup-group"><legend>Folders</legend>
         <div id="setup-packs" class="setup-list"></div>
@@ -540,6 +540,9 @@
       </fieldset>
       <fieldset class="setup-group"><legend>What it holds</legend>
         <div id="setup-parts" class="setup-list setup-parts"></div>
+      </fieldset>
+      <fieldset class="setup-group"><legend>Options</legend>
+        <div id="setup-options" class="setup-list setup-parts"></div>
       </fieldset>
       <fieldset class="setup-group"><legend>Sets</legend>
         <div id="setup-sets" class="setup-list"></div>
@@ -783,7 +786,7 @@
       </div>
       <p class="muted small">Each diagonal is made from the two pictures it lies between (down-left: the down and the left picture), turned like 3D shapes. Head turn and Body turn set how far they turn; tell it how deep things are on each picture: <b>click</b> a pixel to put a point, <b>click</b> a point to pick it and type its values, <b>drag</b> it or use the arrow keys to move it, <b>scroll</b> over it to bring that spot nearer (red) or push it away (blue). Pick one diagonal to set it on its own (its turn, and points only for it). The diagonals change as you go.</p>
       <div class="depth-tools">
-        <span class="muted small">Picture</span>
+        <span class="muted small">Image</span>
         <div class="export export-toggles" id="depth-view">
           <button type="button" data-view="down" class="on" title="Facing down: used for down-left and down-right.">Down</button>
           <button type="button" data-view="left" title="Facing left: used for down-left and up-left.">Left</button>

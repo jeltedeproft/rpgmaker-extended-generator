@@ -363,9 +363,9 @@ function openSetupDialog(mode) {
   $('setup-packs').replaceChildren(...packs.map((name) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: name, checked: true }), ` ${name}`,
   ])));
-  $('setup-parts').replaceChildren(...SETUP_PARTS.map(([key, label]) => el('label', { className: 'lock' }, [
-    el('input', { type: 'checkbox', value: key, checked: true }), ` ${label}`,
-  ])));
+  const partBox = ([key, label]) => el('label', { className: 'lock' }, [el('input', { type: 'checkbox', value: key, checked: true }), ` ${label}`]);
+  $('setup-parts').replaceChildren(...SETUP_PARTS.filter((p) => p[3] !== 'option').map(partBox));
+  $('setup-options').replaceChildren(...SETUP_PARTS.filter((p) => p[3] === 'option').map(partBox));
   const sets = state.settings.sets || [];
   $('setup-sets').replaceChildren(...(sets.length ? sets.map((s) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: s.name, checked: true }), ` ${s.name}`,
@@ -385,7 +385,7 @@ $('setup-dialog').addEventListener('close', () => {
   const characters = galleryEntries().filter((c) => chosen.has(c.id));
   const checked = (id) => [...$(id).querySelectorAll('input:checked')].map((i) => i.value);
   const setup = makeSetup(state.settings, packs, state.customGradients.filter((g) => g.id !== ADJUSTING_ID).map(customGradientToJson),
-    { name, author: $('setup-author').value.trim(), note: $('setup-note').value.trim(), characters, include: checked('setup-parts'), sets: checked('setup-sets') });
+    { name, author: $('setup-author').value.trim(), note: $('setup-note').value.trim(), characters, include: [...checked('setup-parts'), ...checked('setup-options')], sets: checked('setup-sets') });
   const json = JSON.stringify(setup, null, 2);
   keepSetup(setup, 'saved');
   if (setupMode === 'keep') {
@@ -3164,7 +3164,7 @@ async function openSetView(set) {
   const pics = $('set-view-pics');
   pics.replaceChildren(el('p', { className: 'muted small', textContent: 'Drawing...' }));
   viewedAction = () => putOnSet(set);
-  $('set-view-use').textContent = 'Put on';
+  $('set-view-use').textContent = 'Use';
   if (!$('set-view').open) $('set-view').showModal();
   const [icon, { face, sprite }] = await Promise.all([setIcon(set), characterPicture(setCharacter(set), set.customGradients || [])]);
   const figure = (pixels, label, className) => el('figure', { className: 'set-view-pic' }, [
