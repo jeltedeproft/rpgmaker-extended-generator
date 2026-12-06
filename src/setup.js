@@ -26,7 +26,7 @@ export const SETUP_PARTS = [
   ['removed', 'Removed and hidden parts', ['removedParts', 'lookalikes']],
   ['bodies', 'Body types you made or removed', ['createdBodies', 'removedBodies']],
   ['sheets', 'Sheet rules: sheet sizes and added sheets', ['templates', ...SHEET_OPTIONS]],
-  ['rules', 'Randomize rules', ['randomRules']],
+  ['rules', 'Randomise rules', ['randomRules']],
   ['colours', 'Your colours, and colours you deleted', ['customGradients', 'hiddenGradients']],
   ['options', 'Options', OPTIONS.filter((k) => !SHEET_OPTIONS.includes(k))],
 ];

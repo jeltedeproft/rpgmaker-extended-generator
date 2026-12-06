@@ -9,7 +9,7 @@ const KEY = 'pixmix-view';
 const DEFAULTS = { theme: 'system', accent: 'purple', accentCustom: '#6b4fd8', contrast: 'off', hcText: '#ffffff', hcSurface: '#000000', size: 1, bold: false, leftHanded: false, vision: 'normal' };
 
 // Accent colours: [hue, saturation] (made lighter on a dark page, darker on a light one).
-export const ACCENTS = { purple: ['Purple (standard)', 252, 64], blue: ['Blue', 214, 80], pink: ['Pink', 330, 72], red: ['Red', 356, 72], green: ['Green', 135, 55], orange: ['Orange', 24, 85], custom: ['Your own colour…'] };
+export const ACCENTS = { purple: ['Purple (standard)', 252, 64], blue: ['Blue', 214, 80], pink: ['Pink', 330, 72], red: ['Red', 356, 72], green: ['Green', 135, 55], orange: ['Orange', 24, 85], custom: ['Choose a colour…'] };
 export const VISIONS = { normal: 'Normal vision', protanopia: 'Protanopia (red blind)', deuteranopia: 'Deuteranopia (green blind)', tritanopia: 'Tritanopia (blue blind)' };
 // How each sees red, green and blue (rows: the red, green and blue seen).
 const VISION_MATRICES = {

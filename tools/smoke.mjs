@@ -182,11 +182,11 @@ try {
   // Save, Load and Gallery are menus.
   await click('#save-menu-button');
   await sleep(200);
-  check('the Save menu opens with character, setup and set', await evaluate(`(() => { const l = document.querySelector('#save-menu .menu-list'); return !l.hidden && ['save-character', 'open-multi', 'save-set', 'export-sets-menu', 'save-setup', 'export-setup', 'export-images'].every(id => l.contains(document.getElementById(id))); })()`));
-  // Save and export character: first a look at the sheets and the name, saved with Save.
+  check('the Save menu opens with character, setup and set', await evaluate(`(() => { const l = document.querySelector('#save-menu .menu-list'); return !l.hidden && ['save-character', 'open-multi', 'save-set', 'save-setup', 'export-images'].every(id => l.contains(document.getElementById(id))) && !l.querySelector('.menu-group') && !l.contains(document.getElementById('export-setup')) && !!document.querySelector('#gallery-setups #export-setup'); })()`));
+  // Save to Gallery: first a look at the sheets and the name, saved with Save.
   const saveLook = await evaluate(`(() => { document.getElementById('save-character').click(); const d = document.getElementById('save-character-dialog'); const r = d.open + ' ' + document.querySelectorAll('#save-character-preview canvas').length + ' ' + !!document.getElementById('save-character-name').value; d.close(); return r; })()`);
-  check('Save and export character shows the sheets and the name before saving', /^true [1-9]\d* true$/.test(saveLook), saveLook);
-  await click('#export-setup');
+  check('Save to Gallery shows the sheets and the name before saving', /^true [1-9]\d* true$/.test(saveLook), saveLook);
+  await click('#save-setup');
   await sleep(300);
   check('Save setup opens from the Save menu, and the menu closes', await evaluate(`document.getElementById('setup-dialog').open && document.querySelector('#save-menu .menu-list').hidden`));
   await evaluate(`document.getElementById('setup-dialog').close()`);
@@ -875,7 +875,7 @@ try {
     check('one by one offers skip', await evaluate(`!document.getElementById('assign-skip').hidden`));
     check('one by one shows only add, skip and cancel', (await evaluate(`[...document.querySelectorAll('#assign-dialog .dialog-actions button')].filter(b => b.offsetParent).map(b => b.value).join()`)) === 'cancel,skip,ok',
       await evaluate(`[...document.querySelectorAll('#assign-dialog .dialog-actions button')].filter(b => b.offsetParent).map(b => b.value).join()`));
-    check('one by one shows only the picture, part, body type and colour slot', await evaluate(`[...document.querySelectorAll('#assign-dialog label.field')].filter(l => l.offsetParent).map(l => l.firstChild.textContent.trim().split(' ')[0]).join() === 'Part,Body,Colour'`),
+    check('one by one shows only the picture, part, asset type and colour slot', await evaluate(`[...document.querySelectorAll('#assign-dialog label.field')].filter(l => l.offsetParent).map(l => l.firstChild.textContent.trim().split(' ')[0]).join() === 'Part,Asset,Colour'`),
       await evaluate(`[...document.querySelectorAll('#assign-dialog label.field')].filter(l => l.offsetParent).map(l => l.firstChild.textContent.trim()).join(' | ')`));
     const assignSizes = [await evaluate(`(() => { const r = document.querySelector('#assign-dialog').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })()`)];
     await sleep(2500);

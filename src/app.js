@@ -353,7 +353,6 @@ function useSetup(data, packs) {
 let setupMode = 'export';
 $('save-setup').addEventListener('click', () => openSetupDialog('keep'));
 $('export-setup').addEventListener('click', () => openSetupDialog('export'));
-$('export-sets-menu').addEventListener('click', () => $('export-sets').click());
 
 function openSetupDialog(mode) {
   setupMode = mode;
@@ -374,7 +373,7 @@ function openSetupDialog(mode) {
   const characters = galleryEntries();
   $('setup-characters').replaceChildren(...(characters.length ? characters.map((c) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: c.id, checked: false }), ` ${c.name}`,
-  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save and export character adds them.' })]));
+  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save to Gallery adds them.' })]));
   $('setup-pictures').checked = false;
   $('setup-dialog').showModal();
 }
@@ -606,7 +605,7 @@ function setFilesLabel(toAssign = toAssignCount) {
 }
 
 /** Buttons that need a folder open (the Load menu works before: sample kit, sets). */
-const APP_BUTTONS = ['randomize', 'clear-all', 'random-rules', 'save-menu-button', 'export-images', 'save-character', 'save-setup', 'export-sets-menu', 'open-setups', 'export-setup', 'save-set', 'open-multi',
+const APP_BUTTONS = ['randomize', 'clear-all', 'random-rules', 'save-menu-button', 'export-images', 'save-character', 'save-setup', 'open-setups', 'export-setup', 'save-set', 'open-multi',
   'open-files', 'gallery-menu-button', 'open-gallery', 'open-sets', 'open-templates',
   'rules-menu-button', 'files-menu-button'];
 
@@ -1419,7 +1418,7 @@ function renderClipScope() {
   }
 }
 
-const CLIP_WORDS = { inside: 'only inside the outline of', over: 'only where it overlaps', outside: 'except where it overlaps' };
+const CLIP_WORDS = { inside: 'Only inside the outline of', over: 'Only where it overlaps', outside: 'Except where it overlaps' };
 
 /** The "Visibility" box: show this item only inside / over / outside another item. */
 function renderClip() {
@@ -1435,10 +1434,10 @@ function renderClip() {
   // A frame follows its sheet's choice, if it has one, else the one for all pictures.
   const sheetKey = scope?.[0].includes('|') && entry?.at?.[scope[0].split('|')[0]] ? scope[0].split('|')[0] : null;
   const wider = sheetKey ? entry.at[sheetKey] : entry;
-  const widerName = sheetKey ? `the ${sheetLabel(sheetKey).toLowerCase()}` : 'all pictures';
+  const widerName = sheetKey ? `the ${sheetLabel(sheetKey).toLowerCase()}` : 'all images';
   const follow = $('clip-mode').querySelector('[value="="]');
   follow.hidden = !scope;
-  follow.textContent = `as for ${widerName}`;
+  follow.textContent = `For ${widerName}`;
   $('clip-mode').value = scope && !own ? '=' : own?.mode || '';
   if (shown?.by) $('clip-by').value = shown.by;
   $('clip-by').disabled = !others.length;
@@ -1448,7 +1447,7 @@ function renderClip() {
   $('clip-grow').value = shown?.grow || 0;
   const pictures = entry?.at ? Object.keys(entry.at).length : 0;
   $('clip-note').textContent = scope && !own
-    ? `As for ${widerName}${wider?.mode ? `: ${CLIP_WORDS[wider.mode]} ${wider.by}` : ': shown everywhere'}. Pick another choice to set it here only.`
+    ? `As for ${widerName}${wider?.mode ? `: ${CLIP_WORDS[wider.mode].toLowerCase()} ${wider.by}` : ': shown everywhere'}. Pick another choice to set it here only.`
     : !scope && pictures ? `${pictures} picture(s) or frame(s) have a choice of their own (For: pick one to see it).` : '';
   renderCovers(others);
 }
@@ -4191,7 +4190,7 @@ async function removePartByUser() {
   const ok = await askFirst(`Remove ${variant.part} ${variant.pid} from the generator?`,
     `It is taken out of the lists of parts and stops being worn: only this one (${variant.pack}), not its folder, and the file on your computer stays as it is. `
     + 'It stays out when you open the folder again. To bring it back: Files… → Removed. '
-    + `(To take off just this extra one, e.g. a second accessory, use "Take off this extra" instead.)`, 'Remove from generator');
+    + `(To take off just this extra one, e.g. a second accessory, use "Remove selected part" instead.)`, 'Remove part from PixMix');
   if (!ok) return;
   const before = structuredClone(state.character);
   variant.hidden = variant.removed = true;
@@ -4455,7 +4454,7 @@ function fileCard(file, observer) {
   ]);
 }
 
-const TAB_LABELS = { packs: 'Packs', queue: 'To assign', odd: 'Odd names', hand: 'Assigned by you', all: 'All files', removed: 'Removed', folders: 'Folders' };
+const TAB_LABELS = { packs: 'Packs', queue: 'To assign', odd: 'Undetected name structure', hand: 'Assigned manually', all: 'All files', removed: 'Removed', folders: 'Folders' };
 const TAB_NOTES = {
   packs: 'The packs you opened (folders, dropped files and zips), the ones this character uses first. Give any of them an author or licence line for the credits, take one out, or forget them all. The files on your computer are never touched.',
   queue: 'Files the generator could not read from their name. Assign them one by one, or pick one.',
@@ -5641,11 +5640,11 @@ function galleryCard(item, observer) {
   exportOne.addEventListener('click', () => downloadBlob(new Blob([item.text], { type: 'application/json' }), `${safeFileName(item.name)}.json`));
   const buttons = [use];
   if (item.id) {
-    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save and export character (or Keep current character) then updates this one.' });
+    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save to Gallery (or Keep current character) then updates this one.' });
     edit.addEventListener('click', async () => {
       await load();
       editingGalleryId = item.id;
-      toast(`Editing "${item.name}": Save → Save and export character updates it in the Gallery.`, 6000);
+      toast(`Editing "${item.name}": Save → Save to Gallery updates it there.`, 6000);
     });
     const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Keep a copy of it in the Gallery, e.g. to change one of them.' });
     copy.addEventListener('click', () => {
@@ -6656,6 +6655,7 @@ function openRulesDialog() {
   }));
   $('rule-mix').checked = !!ruleDraft.mixBodyTypes;
   $('rule-style').value = ruleDraft.style || 'any';
+  $('rule-style').closest('label').hidden = !hasBothKinds(); // only matters with both VX Ace and MV/MZ parts
   $('rule-any-colour').checked = !!ruleDraft.anyColour;
   $('rule-set-chance').value = ruleDraft.setChance || 0;
   const slotOptions = SLOTS.map((s) => [s.id, slotTitle(s)]);
@@ -8004,7 +8004,7 @@ function drawFocus() {
   const canvas = $('focus-canvas');
   const extra = focusExtra();
   if (focusExtraId) {
-    $('focus-title').textContent = `${ex ? 'Extract' : 'Close up'}: ${extra?.sheet.name || 'Sheet'}`;
+    $('focus-title').textContent = `${ex ? 'Extract' : 'Focus Mode'}: ${extra?.sheet.name || 'Sheet'}`;
     if (!extra?.image) {
       canvas.width = 0;
       canvas.height = 0;
@@ -10269,7 +10269,7 @@ async function exportUnite(want = () => true) {
   toast(`Saved ${name}_unite.zip to ${exportPlace()}: ${strips.length} pictures for Unite.`, 8000);
 }
 
-/** Save and export character: first a look at what is saved (every sheet shown, as drawn now). */
+/** Save to Gallery: first a look at what is saved (every sheet shown, as drawn now). */
 $('save-character').addEventListener('click', () => {
   $('save-character-name').value = state.character.name || '';
   const figure = (image, caption) => el('figure', {}, [toCanvas(image), el('figcaption', { className: 'muted small', textContent: `${caption} (${image.width} x ${image.height})` })]);
@@ -10287,8 +10287,7 @@ $('save-character-save').addEventListener('click', () => {
     $('character-name').value = name;
   }
   const json = serializeCharacter(state.character, state.customGradients);
-  downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(state.character.name)}.json`);
-  if (addToGallery(json, state.character.name, 'saved')) toast(`Saved "${state.character.name}"; it's also in the Gallery.`);
+  if (addToGallery(json, state.character.name, 'saved')) toast(`Saved "${state.character.name}" to the Gallery.`);
   $('save-character-dialog').close();
 });
 
