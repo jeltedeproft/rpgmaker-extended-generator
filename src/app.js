@@ -357,7 +357,7 @@ $('export-setup').addEventListener('click', () => openSetupDialog('export'));
 function openSetupDialog(mode) {
   setupMode = mode;
   $('setup-title').textContent = mode === 'keep' ? 'Save setup' : 'Export setup';
-  $('setup-ok').textContent = mode === 'keep' ? 'Keep in Gallery' : 'Export';
+  $('setup-ok').textContent = mode === 'keep' ? 'Keep in Gallery' : 'Save';
   const packs = state.library.packs.map((p) => p.name);
   $('setup-packs').replaceChildren(...packs.map((name) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: name, checked: true }), ` ${name}`,
@@ -4685,7 +4685,7 @@ function bodyTypeRow(destinations) {
   const count = (b) => [...state.library.variants.values()].filter((v) => v.bodyType === b && !v.removed).length;
   const from = el('select', { className: 'body-from', title: 'Body type to move.' }, [el('option', { value: '', textContent: 'Choose source…' }),
     ...bodies.map((b) => el('option', { value: b, textContent: `${b} (${count(b)} parts)` }))]);
-  const to = el('select', { className: 'body-to', title: 'Body type to move them to.' }, [el('option', { value: '', textContent: 'Choose folder…' }), ...bodyOptions(destinations)]);
+  const to = el('select', { className: 'body-to', title: 'Body type to move them to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(destinations)]);
 
   const move = el('button', { type: 'button', className: 'small-button primary', textContent: 'Move every part', disabled: true });
   const update = () => { move.disabled = !from.value || !to.value || from.value === to.value; };
@@ -4743,7 +4743,7 @@ async function assignFolder(d, part, bodyType) {
 }
 
 function folderRow(d, bodies) {
-  const target = el('select', { title: 'Body type to move the parts to.' }, [el('option', { value: '', textContent: 'Choose folder…' }), ...bodyOptions(bodies)]);
+  const target = el('select', { title: 'Body type to move the parts to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(bodies)]);
   const now = [...d.bodyTypes].sort();
   target.value = suggestedBody(d.dir, bodies);
   const move = el('button', { type: 'button', className: 'small-button', textContent: 'Move its parts to' });
@@ -4889,7 +4889,7 @@ function drawCut() {
   }
   const n = cells.size;
   const all = n === cols * rows;
-  $('cut-all').textContent = all ? 'Leave every piece out' : 'Take every piece';
+  $('cut-all').textContent = all ? 'Leave every piece out' : 'Use all';
   $('cut-all').title = all ? 'Every piece is taken: leave them all out, then click the ones to take' : 'Take every piece, also the empty ones';
   $('cut-ok').textContent = `Cut out ${n} piece${n === 1 ? '' : 's'}`;
   $('cut-ok').disabled = !n;
@@ -5630,13 +5630,11 @@ function galleryCard(item, observer) {
   };
   use.addEventListener('click', load);
   pics.addEventListener('click', () => openCharacterView(item, load));
-  const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this character as a file.' });
-  const images = el('button', { type: 'button', className: 'small-button', textContent: 'Save image(s)…', title: 'Put this character on and save its sheets as pictures or GIFs (Export image(s)).' });
-  images.addEventListener('click', async () => {
-    await load();
+  const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Export this asset as images, GIFs, or an asset file (.json).' });
+  exportOne.addEventListener('click', async () => {
+    await loadCharacterText(item.text, item.fileName || '', false);
     openExport();
   });
-  exportOne.addEventListener('click', () => downloadBlob(new Blob([item.text], { type: 'application/json' }), `${safeFileName(item.name)}.json`));
   const buttons = [use];
   if (item.id) {
     const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save to Gallery (or Keep current character) then updates this one.' });
@@ -5662,7 +5660,7 @@ function galleryCard(item, observer) {
     });
     buttons.push(edit, copy);
   }
-  buttons.push(images, exportOne);
+  buttons.push(exportOne);
   if (item.id) {
     const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove from the gallery (files on your computer stay).' });
     remove.addEventListener('click', () => {
@@ -6943,7 +6941,7 @@ function renderTaller() {
         for (const o of [s, ...s.rows, ...s.cols, ...s.boxes]) for (const f of ['top', 'left', 'width', 'scale', 'sx', 'sy']) delete o[`${f}At`]?.[key];
         for (const r of s.rows) delete r.at[key];
       }))] : []),
-      ...(stretchOf(sheet) ? [button('Reset all', 'No squash and stretch on this picture: every line, box and percent goes', () => {
+      ...(stretchOf(sheet) ? [button('Reset All', 'No squash and stretch on this picture: every line, box and percent goes', () => {
         delete state.character.taller?.[sheet];
         stretchPick = null;
         renderTaller();
@@ -7313,7 +7311,7 @@ let exView = null;
 
 function extractSourcesFor(sheet) {
   const extra = focusExtra();
-  if (focusExtraId) return extra?.image ? [{ label: `${extra.sheet.name || 'The sheet'} as shown (every part)`, image: extra.image, mask: null, part: null }] : [];
+  if (focusExtraId) return extra?.image ? [{ label: `${extra.sheet.name || 'Image'} as shown (every part)`, image: extra.image, mask: null, part: null }] : [];
   const c = state.composites[sheet];
   const base = sheetBase(sheet);
   const sources = c ? [{ label: `The ${sheetLabel(sheet).toLowerCase()} as shown (every part)`, image: c.plain?.image || c.image, mask: null, part: null }] : [];
@@ -9298,7 +9296,7 @@ function renderDepth() {
   // The point picked: its depth and size, as sliders and numbers.
   const p = all[depthEdit.picked];
   for (const id of ['depth-z', 'depth-z-n', 'depth-r', 'depth-r-n', 'depth-delete']) $(id).disabled = !p;
-  $('depth-point-note').textContent = p ? `Point ${depthEdit.picked + 1}` : 'No point picked';
+  $('depth-point-note').textContent = p ? `Point ${depthEdit.picked + 1}` : 'No Depth points chosen.';
   if (p) {
     $('depth-z').value = p.z;
     $('depth-z-n').value = pct(p.z);
@@ -9938,7 +9936,7 @@ function exportPlace() {
 function renderExportDest() {
   $('export-dest').textContent = exportDir ? `the folder "${exportDir.name}"` : 'your Downloads folder (the browser\'s download location)';
   $('export-pick-folder').hidden = !canRememberFolders;
-  $('export-pick-folder').textContent = exportDir ? 'Change folder…' : 'Choose folder…';
+  $('export-pick-folder').textContent = exportDir ? 'Change folder…' : 'Select folder…';
   $('export-to-downloads').hidden = !exportDir;
   if (!canRememberFolders) $('export-dest').title = 'This browser always saves to its download folder: change it in the browser\'s settings, or use Chrome or Edge to pick a folder here.';
 }
@@ -9989,6 +9987,11 @@ async function openExport() {
   $('export-dialog').showModal();
 }
 $('export-images').addEventListener('click', openExport);
+$('export-json').addEventListener('click', () => {
+  const name = state.character.name || 'character';
+  downloadBlob(new Blob([serializeCharacter(state.character, state.customGradients)], { type: 'application/json' }), `${safeFileName(name)}.json`);
+  toast(`Exported "${name}" as an asset file (.json).`);
+});
 $('export-for').addEventListener('change', () => {
   state.settings.exportFor = $('export-for').value;
   saveSettings();

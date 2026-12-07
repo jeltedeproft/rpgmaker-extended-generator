@@ -26,13 +26,12 @@
         </div>
       </div>
       <div class="menu" id="save-menu">
-        <button type="button" class="menu-button" id="save-menu-button" aria-haspopup="menu" aria-expanded="false" disabled>Save / Export ▾</button>
+        <button type="button" class="menu-button" id="save-menu-button" aria-haspopup="menu" aria-expanded="false" disabled>Save ▾</button>
         <div class="menu-list" role="menu" hidden>
           <button type="button" class="menu-item" id="save-character" disabled title="Add current asset to the Gallery.">Save to Gallery…</button>
           <button type="button" class="menu-item" id="open-multi" disabled title="Compile a multi-image asset.">Save and Assemble…</button>
           <button type="button" class="menu-item" id="save-set" disabled title="Save a select group of currently used parts (with their colours) to use on other assets.">Save set…</button>
           <button type="button" class="menu-item" id="save-setup" disabled title="Keep user generated rules for how files are read. What assets are assigned, colour masks, new folders, sets, colours, rules, and all other options can be customised.">Save setup…</button>
-          <button type="button" class="menu-item primary-item" id="export-images" disabled title="Export the currently displayed asset for use as a static image or a GIF.">Export image(s)…</button>
         </div>
       </div>
       <div class="menu" id="gallery-menu">
@@ -136,9 +135,9 @@
         <h3>Position</h3>
         <div class="offset-grid off-row" id="off-face-row">
           <label title="Move left or right, in pixels."><span>X</span> <input type="number" id="off-face-x" step="1" value="0"></label>
-          <label title="Move up or down, in pixels."><span>Y</span> <input type="number" id="off-face-y" step="1" value="0"></label>
+          <label title="Move up or down by the pixel."><span>Y</span> <input type="number" id="off-face-y" step="1" value="0"></label>
           <label title="Rotate clockwise by a degree."><span>Tilt</span> <input type="number" id="off-face-rot" step="5" value="0"></label>
-          <label title="Increase or decrease size by a percentage."><span>Size</span> <input type="number" id="off-face-scale" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Increase or decrease Size by %."><span>Size</span> <input type="number" id="off-face-scale" min="10" max="400" step="5" value="100"> %</label>
           <label title="Width follows Size, unless changed."><span>Width</span> <input type="number" id="off-face-scalex" min="10" max="400" step="5" value="100"> %</label>
           <label title="Height follows Size, unless changed."><span>Height</span> <input type="number" id="off-face-scaley" min="10" max="400" step="5" value="100"> %</label>
           <label title="Flip the selected parts."><span></span> <input type="checkbox" id="off-face-flipx"> Mirror</label>
@@ -146,9 +145,9 @@
         </div>
         <div class="offset-grid off-row" id="off-sprite-row">
           <label title="Move left or right, in pixels."><span>X</span> <input type="number" id="off-sprite-x" step="1" value="0"></label>
-          <label title="Move up or down, in pixels."><span>Y</span> <input type="number" id="off-sprite-y" step="1" value="0"></label>
+          <label title="Move up or down by the pixel."><span>Y</span> <input type="number" id="off-sprite-y" step="1" value="0"></label>
           <label title="Rotate clockwise by a degree."><span>Tilt</span> <input type="number" id="off-sprite-rot" step="5" value="0"></label>
-          <label title="Increase or decrease size by a percentage."><span>Size</span> <input type="number" id="off-sprite-scale" min="10" max="400" step="5" value="100"> %</label>
+          <label title="Increase or decrease Size by %."><span>Size</span> <input type="number" id="off-sprite-scale" min="10" max="400" step="5" value="100"> %</label>
           <label title="Width follows Size, unless changed."><span>Width</span> <input type="number" id="off-sprite-scalex" min="10" max="400" step="5" value="100"> %</label>
           <label title="Height follows Size, unless changed."><span>Height</span> <input type="number" id="off-sprite-scaley" min="10" max="400" step="5" value="100"> %</label>
           <label title="Flip the selected parts."><span></span> <input type="checkbox" id="off-sprite-flipx"> Mirror</label>
@@ -183,10 +182,10 @@
           </div>
           <div class="offset-grid off-row">
             <label title="Move left or right, in pixels."><span>X</span> <input type="number" id="cell-x" step="1" value="0"></label>
-            <label title="Move up or down, in pixels."><span>Y</span> <input type="number" id="cell-y" step="1" value="0"></label>
+            <label title="Move up or down by the pixel."><span>Y</span> <input type="number" id="cell-y" step="1" value="0"></label>
             <label title="Rotate clockwise by a degree."><span>Tilt</span> <input type="number" id="cell-rot" step="5" value="0"></label>
-            <label title="Squash or stretch these frames by Width."><span>Width</span> <input type="number" id="cell-sx" min="10" max="400" step="5" value="100"> %</label>
-            <label title="Squash or stretch these frames by Height."><span>Height</span> <input type="number" id="cell-sy" min="10" max="400" step="5" value="100"> %</label>
+            <label title="Squash or stretch these frames by Width %."><span>Width</span> <input type="number" id="cell-sx" min="10" max="400" step="5" value="100"> %</label>
+            <label title="Squash or stretch these frames by Height %."><span>Height</span> <input type="number" id="cell-sy" min="10" max="400" step="5" value="100"> %</label>
           </div>
           <p id="cell-note" class="muted small"></p>
         </div>
@@ -324,7 +323,7 @@
   <dialog id="rules-dialog">
     <form method="dialog" class="assign-form">
       <h3>Randomise rules</h3>
-      <p class="muted small">Percentage chance for part use:</p>
+      <p class="muted small">% chance for part use:</p>
       <div id="rule-chances" class="rule-chances"></div>
       <label class="lock"><input type="checkbox" id="rule-mix"> Use parts made for other asset types</label>
       <label class="lock">VX Ace and MV/MZ parts:
@@ -451,7 +450,7 @@
             <div id="focus-visibility" class="focus-part-box"></div>
             <div id="focus-pieces-split" class="focus-part-box"></div>
           </details>
-          <details id="focus-taller" class="focus-taller"><summary title="Lines across and down separate the image into bands. Each band can be changed in length and width. This works with both generator parts and single layered images, such as completed assets.">Squash and Stretch</summary><div id="taller-panel" class="taller-panel"></div></details>
+          <details id="focus-taller" class="focus-taller"><summary title="Lines across and down separate the image into bands. Each band can be changed in length and width. This works with both parts and single layered images, such as completed assets.">Squash and Stretch</summary><div id="taller-panel" class="taller-panel"></div></details>
           <details id="image-transform">
             <summary>Whole image <span id="image-transform-mark" class="muted small"></span></summary>
             <div class="layer-head">
@@ -465,15 +464,15 @@
             </div>
             <div class="offset-grid image-grid">
               <label title="Move left or right, in pixels.">X <input type="number" id="image-x" step="1" value="0"></label>
-              <label title="Move up or down, in pixels.">Y <input type="number" id="image-y" step="1" value="0"></label>
+              <label title="Move up or down by the pixel.">Y <input type="number" id="image-y" step="1" value="0"></label>
               <label title="Rotate clockwise by a degree.">Tilt <input type="number" id="image-rot" step="5" value="0"></label>
               <label title="Both Width and Height change together.">Size <input type="number" id="image-size" min="10" max="400" step="5" value="100"> %</label>
-              <label>Width <input type="number" id="image-scale" min="10" max="400" step="5" value="100" title="Percent of the original width."> %</label>
-              <label>Height <input type="number" id="image-scaley" min="10" max="400" step="5" value="100" title="Percent of the original height."> %</label>
+              <label>Width <input type="number" id="image-scale" min="10" max="400" step="5" value="100" title="% of the original Width."> %</label>
+              <label>Height <input type="number" id="image-scaley" min="10" max="400" step="5" value="100" title="% of the original Height."> %</label>
               <label title="Untick to change Width or Height individually."><input type="checkbox" id="image-keep" checked> Keep proportions.</label>
               <label title="Flip the selected parts."><input type="checkbox" id="image-flipx"> Mirror</label>
               <label title="Turn upside down."><input type="checkbox" id="image-flipy"> Turn</label>
-              <label title="How transparent the image is. 100 percent is completely visible, 0 is invisible.">Opacity <input type="number" id="image-opacity" min="0" max="100" step="5" value="100"> %</label>
+              <label title="How transparent the image is. 100% is completely visible, 0% is invisible.">Opacity <input type="number" id="image-opacity" min="0" max="100" step="5" value="100"> %</label>
             </div>
 
           </details>
@@ -532,7 +531,7 @@
       <div class="setup-fields">
         <label>Name <input id="setup-name" type="text" placeholder="e.g. Chibi style parts"></label>
         <label>Made by <input id="setup-author" type="text" placeholder="optional"></label>
-        <label class="wide">Note <textarea id="setup-note" rows="2" placeholder="optional"></textarea></label>
+        <label class="wide">Note <textarea id="setup-note" rows="2" placeholder="Optional"></textarea></label>
       </div>
       <fieldset class="setup-group"><legend>Folders</legend>
         <div id="setup-packs" class="setup-list"></div>
@@ -552,7 +551,7 @@
       </fieldset>
       <div class="dialog-actions">
         <button value="cancel">Cancel</button>
-        <button value="ok" class="primary" id="setup-ok">Export</button>
+        <button value="ok" class="primary" id="setup-ok">Save</button>
       </div>
     </form>
   </dialog>
@@ -641,6 +640,7 @@
         <div class="files-tools">
           <input id="gallery-search" type="search" placeholder="Filter by name, asset type, or folder.">
           <button type="button" id="gallery-save" class="small-button primary" title="Saves the current images as an asset in the Gallery.">Save current asset</button>
+          <button type="button" id="export-images" class="small-button" disabled title="Export the currently displayed asset for use as a static image or a GIF.">Export current asset…</button>
         </div>
         <p class="muted small">Images are drawn with loaded packs. Assets are kept in PixMix.</p>
         <div id="gallery-list" class="gallery-list"></div>
@@ -769,7 +769,7 @@
         <div class="menu" id="add-sheet-menu">
           <button type="button" class="small-button menu-button" id="add-sheet-menu-button" aria-haspopup="menu" aria-expanded="false" title="Add another image template with a custom frames and grid size.">+ Add an image template ▾</button>
           <div class="menu-list" role="menu" hidden>
-            <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="A sheet of your own: pick what it is made of, its size, grid and directions.">New Image</button>
+            <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="Custom sheet template that is not based on any PixMix defined preset.">New Image</button>
             <div id="add-asset-items"></div>
           </div>
         </div>
@@ -805,39 +805,39 @@
       <div class="depth-tools">
         <label class="lock" title="How far the head area turns to skew by degree.">Head turn <input id="depth-angle" type="range" min="0" max="70" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
         <label class="lock" title="How far the body area turns to skew by degree.">Body turn <input id="depth-body" type="range" min="0" max="70" step="1"> <input id="depth-body-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
-        <label class="lock" title="How round the body is (before points are considered) in percentage of the frame’s width.">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
+        <label class="lock" title="How round the body is (before points are considered) by % of the frame’s width.">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
         <label class="lock" title="The area above the neckline skews from “Head turn”. The area below the neckline skews from “Body turn”. Painted regions override the neckline."><input type="checkbox" id="depth-neck-on"> Neckline <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
-        <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels; the painted far arm and leg, else everything on the far side below the neck. 0: off.">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
-        <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)."><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
-        <label class="lock" title="Show the painted parts (head red, body and arms & legs in their colours) over the picture; untick to see the picture alone."><input type="checkbox" id="depth-show" checked> Show depth</label>
+        <label class="lock" title="The arm and leg on the far side of the diagonal are skewed to a higher position by the number of pixels determined here.">Far side skew <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
+        <label class="lock" title="Fill the space between the image in foreground and the image in the background with the relevant diagonal."><input type="checkbox" id="depth-sides" checked> Use multiple images</label>
+        <label class="lock" title="Show the painted colour regions for each area of the image."><input type="checkbox" id="depth-show" checked> Show depth regions</label>
       </div>
       <div class="depth-tools depth-scope">
         <span class="muted small" id="depth-scope-note"></span>
-        <button type="button" id="depth-scope-reset" class="small-button" title="Head turn, Body turn, Roundness, the neck line and Far side up of this picture, diagonal and frame back to those of Both and All frames. The paint stays: Clear paint takes it away.">Reset these settings</button>
+        <button type="button" id="depth-scope-reset" class="small-button" title="All 8 Directional Depth Settings (except for the painted regions) will be reset to their defaults.">Reset</button>
       </div>
       <div class="depth-tools" id="depth-region-tools">
-        <span class="muted small" title="Paint what is head, body, and the arm and leg on each side, as seen in this picture (like colour-coded sprites). The head turns by Head turn wherever it is painted (hair hanging down too); on a diagonal the far arm and leg go behind the body and up, the near ones in front. Painted for every frame: paint over where the arms and legs swing. Right click (or right drag) erases paint.">Paint</span>
+        <span class="muted small" title="Paint regions corresponding with a typical humanoid shape. The Head region is affected by “Head Turn”, and the Body region is affected by “Body Turn”. Right click or right click and dragging your mouse will erase the region paint.">Paint</span>
         <div class="export export-toggles" id="depth-brush">
-          <button type="button" data-brush="" class="on" title="Click the picture to put depth points (no painting).">Points</button>
-          <button type="button" data-brush="1" title="Paint the head (it turns by Head turn)."><i class="region-dot" style="--c:#e8414c"></i>Head</button>
-          <button type="button" data-brush="2" title="Paint the body (it turns by Body turn)."><i class="region-dot" style="--c:#f39a2b"></i>Body</button>
-          <button type="button" data-brush="3" title="Paint the arm and leg on the left, as you see them in this picture."><i class="region-dot" style="--c:#3d7bff"></i>Left arm &amp; leg</button>
-          <button type="button" data-brush="4" title="Paint the arm and leg on the right, as you see them in this picture."><i class="region-dot" style="--c:#2fc26b"></i>Right arm &amp; leg</button>
-          <button type="button" data-brush="0" title="Erase painted regions (a right click erases too).">Erase paint</button>
+          <button type="button" data-brush="" class="on" title="Click (without painting) to place Depth points.">Points</button>
+          <button type="button" data-brush="1" title="Paint the region approximating the Head."><i class="region-dot" style="--c:#e8414c"></i>Head</button>
+          <button type="button" data-brush="2" title="Paint the region approximating the Body."><i class="region-dot" style="--c:#f39a2b"></i>Body</button>
+          <button type="button" data-brush="3" title="Paint the regions approximating the left arm and leg."><i class="region-dot" style="--c:#3d7bff"></i>Left Arm/Leg</button>
+          <button type="button" data-brush="4" title="Paint the region approximating the right arm and leg."><i class="region-dot" style="--c:#2fc26b"></i>Right Arm/Leg</button>
+          <button type="button" data-brush="0" title="Erase the painted regions (Right click can also erase).">Erase paint</button>
         </div>
-        <label class="lock" title="Brush size, in pixels.">Brush <input id="depth-brush-size" type="number" class="tpl-num" min="1" max="8" step="1" value="2"></label>
-        <button type="button" id="depth-regions-swap" class="small-button" title="Painted the arms and legs the wrong way round: the left arm &amp; leg become the right ones, and the other way round.">Swap left ↔ right</button>
+        <label class="lock" title="The brush size can be changed and is measured in pixels.">Brush <input id="depth-brush-size" type="number" class="tpl-num" min="1" max="8" step="1" value="2"></label>
+        <button type="button" id="depth-regions-swap" class="small-button" title="Swaps the left arm/leg region with the right arm/leg region.">Swap Left and Right</button>
         <button type="button" id="depth-regions-mirror" class="small-button">Mirror onto Right</button>
-        <button type="button" id="depth-regions-alike" class="small-button">Onto all alike</button>
-        <button type="button" id="depth-regions-clear" class="small-button" title="Take away the painted regions of this picture.">Clear paint</button>
+        <button type="button" id="depth-regions-alike" class="small-button">Apply to similar images and frames.</button>
+        <button type="button" id="depth-regions-clear" class="small-button" title="Remove all the painted regions in this image.">Clear paint</button>
       </div>
       <div class="depth-tools" id="depth-point-tools">
-        <b class="small" id="depth-point-note">No point picked</b>
-        <label class="lock" title="Nearer (more, red: comes toward you) or further (less than 0, blue), in % of the frame's width.">Depth <input id="depth-z" type="range" min="-0.4" max="0.4" step="0.01"> <input id="depth-z-n" type="number" class="tpl-num" min="-40" max="40" step="1"></label>
-        <label class="lock" title="How far around the point it reaches, in % of the frame's width.">Size <input id="depth-r" type="range" min="0.03" max="0.45" step="0.01"> <input id="depth-r-n" type="number" class="tpl-num" min="3" max="45" step="1"></label>
+        <b class="small" id="depth-point-note">No Depth points chosen.</b>
+        <label class="lock" title="When the point is red, it is closer to the viewer. When the point is blue, it is further away from the viewer.">Depth points <input id="depth-z" type="range" min="-0.4" max="0.4" step="0.01"> <input id="depth-z-n" type="number" class="tpl-num" min="-40" max="40" step="1"></label>
+        <label class="lock" title="The Size of the area affected by the depth point in % of the frame’s width.">Size <input id="depth-r" type="range" min="0.03" max="0.45" step="0.01"> <input id="depth-r-n" type="number" class="tpl-num" min="3" max="45" step="1"></label>
         <button type="button" id="depth-delete" class="small-button">Delete point</button>
-        <button type="button" id="depth-clear" class="small-button" title="Take away every point of this picture.">Clear points</button>
-        <button type="button" id="depth-reset" class="small-button" title="Head turn, Body turn, Roundness, the neck lines and Far side up back to standard (for both diagonals and each one), and no points or paint on any picture.">Reset all</button>
+        <button type="button" id="depth-clear" class="small-button" title="Remove all Depth points from the selected image.">Clear Depth points</button>
+        <button type="button" id="depth-reset" class="small-button" title="All 8 Directional Depth Settings (including painted regions) will be reset to their defaults.">Reset All</button>
       </div>
       <div class="depth-body">
         <div>
@@ -852,10 +852,10 @@
   <dialog id="save-character-dialog" class="assign-form-dialog multi-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3>Save to Gallery</h3>
+        <h3>Save Asset</h3>
         <button value="close" class="small-button">Close</button>
       </div>
-      <p class="muted small">Adds the character to the Gallery (Gallery → Characters → Export downloads it as a file to share). Pictures for your game: Save / Export → Export image(s).</p>
+      <p class="muted small">Adds the image as an asset to the Gallery.</p>
       <div class="multi-options">
         <label>Name <input id="save-character-name" type="text" placeholder="e.g. Harold"></label>
       </div>
@@ -869,15 +869,15 @@
   <dialog id="multi-dialog" class="assign-form-dialog multi-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3>Up to 8 characters in one image</h3>
+        <h3>Up to 8 images in 1 asset</h3>
         <button value="close" class="small-button">Close</button>
       </div>
-      <p class="muted small">Like the standard Actor1.png: 8 characters, 4 across and 2 down. Pick who goes where (the current character, your Gallery, or the presets in your folders). Characters of different sizes are placed in frames as big as the biggest one, standing on the bottom.</p>
+      <p class="muted small">Individually select which images assets get added to asset. Assets of varying sizes are placed in frames proportional to the largest one and anchored at the bottom.</p>
       <div id="multi-slots" class="multi-slots"></div>
       <div class="multi-options">
         <label>Name <input id="multi-name" type="text" value="Actors" placeholder="e.g. Actor1"></label>
-        <label class="lock"><input type="checkbox" id="multi-walk" checked> Walk sheets (<code>name.png</code>, for img/characters)</label>
-        <label class="lock"><input type="checkbox" id="multi-face" checked> Faces (<code>name_face.png</code>, for img/faces: rename it to the same name there)</label>
+        <label class="lock"><input type="checkbox" id="multi-walk" checked> Walk</label>
+        <label class="lock"><input type="checkbox" id="multi-face" checked> Face</label>
       </div>
       <div id="multi-preview" class="multi-preview"></div>
       <div class="dialog-actions">
@@ -889,9 +889,9 @@
   <dialog id="use-dialog" class="assign-form-dialog use-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3 id="use-title">How do you want to use this picture?</h3>
-        <button value="next" class="small-button" title="Leave this one in Files → To assign and go on.">Later</button>
-        <button value="later" id="use-skip-all" class="small-button" title="Leave them all in Files → To assign.">Later for all</button>
+        <h3 id="use-title">Assign this part or asset.</h3>
+        <button value="next" class="small-button" title="Leave this part or asset in “Files” to assign later.">Later</button>
+        <button value="later" id="use-skip-all" class="small-button" title="Leave these parts or assets in “Files” to assign later.">All Later</button>
       </div>
       <p id="use-note" class="muted small"></p>
       <div id="use-options" class="use-options"></div>
@@ -905,11 +905,11 @@
         <button value="close" class="small-button">Close</button>
       </div>
       <label class="export-for">Export for
-        <select id="export-for" title="Each RPG Maker reads its pictures by its own rules (names, frame layout, sizes, colours): the sheets are turned into what the one picked expects. Other engines: the sheets as they are."></select>
+        <select id="export-for" title="Each preset reads its images by its own rules, from name, to frame layout, to grid sizes, and colours. Select “Other Engines” if they read the images as they are."></select>
       </label>
-      <div class="export-label muted small">Sheets <span>(pick one or more, or All)</span></div>
+      <div class="export-label muted small">Images <span>Pick one or more</span></div>
       <div class="export export-toggles" id="export-buttons">
-        <button type="button" data-export="FG" title="The face picture, for img/faces.">Portrait</button>
+        <button type="button" data-export="FG" title="A face, bust, or full body image.">Portrait</button>
         <button type="button" data-export="TV">Walk</button>
         <button type="button" data-export="TVD">Damage</button>
         <button type="button" data-export="SV">Battler</button>
@@ -918,26 +918,27 @@
       <div id="export-format-box">
         <div class="export-label muted small">As</div>
         <div class="export export-toggles" id="export-format">
-          <button type="button" data-format="png" title="The sheets as pictures.">Static PNG</button>
-          <button type="button" data-format="gif" title="The walk (the direction shown, or all four when All walk directions is ticked), the battler motion shown and the damage poses, animated.">Animated GIF</button>
+          <button type="button" data-format="png" title="The image is saved as a static PNG asset.">Static PNG</button>
+          <button type="button" data-format="gif" title="The image is saved as an animated GIF.">Animated GIF</button>
         </div>
       </div>
-      <label class="lock" id="gif-size" title="Each pixel becomes this many pixels: sprites are small. For pictures in your game keep 1x (RPG Maker expects the standard size); bigger is for showing them off. GIFs above 1x are shown next to the original first.">Size
+      <label class="lock" id="gif-size" title="Upscale the image by #x. 1x will export the asset by the image’s default size.">Size
         <select id="gif-zoom"><option value="1" selected>1x (original)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="6">6x</option><option value="8">8x</option></select></label>
-      <button type="button" id="export-preview" class="small-button" title="The original size on the left, the size picked on the right, for each sheet picked.">Show preview</button>
+      <button type="button" id="export-preview" class="small-button" title="1x is on the left side. The upscale size chosen is on the right.">Show preview</button>
       <div id="export-shift-box">
-        <label class="lock" id="no-shift-box" title="Drawn without the 6-pixel lift: a file named !$Name.png stands where it is, for objects, doors and big sprites that should touch the ground."><input type="checkbox" id="no-shift"> <span>Save as <code>!$</code>name.png</span></label>
+        <label class="lock" id="no-shift-box" title="Draw without the 6-pixel lift RPG Maker gives character assets, for objects, doors and large assets that should touch the ground."><input type="checkbox" id="no-shift"> <span>Export as <code>!$</code>name.png</span></label>
       </div>
       <div class="export-dest" id="export-dest-box">
-        <span class="muted small">Saved to</span> <strong id="export-dest">your Downloads folder</strong>
-        <button type="button" id="export-pick-folder" class="small-button" title="Pick the folder to save into, for example your project's img/characters. Remembered for next time.">Choose folder…</button>
-        <button type="button" id="export-to-downloads" class="small-button" hidden title="Save to the browser's download folder again.">Use Downloads</button>
+        <span class="muted small">Exported to</span> <strong id="export-dest">your Downloads folder</strong>
+        <button type="button" id="export-pick-folder" class="small-button" title="Select the folder to export asset to.">Select folder…</button>
+        <button type="button" id="export-to-downloads" class="small-button" hidden title="Exports to the default Download folder.">Use Downloads</button>
       </div>
       <p id="export-note" class="muted small"></p>
-      <details class="export-help"><summary>Where the files go</summary>
-        <p class="muted small"><span id="export-help-text"></span> "All" also saves a <code>_credits.txt</code>. GIFs work anywhere; they are transparent with Background on Checks or Transparent.</p>
+      <details class="export-help"><summary>Export destination</summary>
+        <p class="muted small"><span id="export-help-text"></span> Credits are included in a <code>_credits.txt</code> file.</p>
       </details>
       <div class="dialog-actions">
+        <button type="button" id="export-json" class="small-button" title="The asset as a file (.json) to share. Load pack → Files or archives… adds it to a Gallery.">Asset file (.json)</button>
         <button type="button" id="export-now" class="primary">Export now</button>
       </div>
     </form>
@@ -955,15 +956,15 @@
 
   <dialog id="gif-preview" class="assign-form-dialog gif-preview">
     <form method="dialog" class="assign-form">
-      <h3>Enlarge the GIF?</h3>
-      <p class="muted small"><span id="gif-preview-name"></span>: the original size on the left, enlarged on the right.</p>
+      <h3>Upscale Animated GIF?</h3>
+      <p class="muted small"><span id="gif-preview-name"></span>: 1x is on the left side. The upscale size chosen is on the right.</p>
       <div class="gif-compare">
-        <figure><img id="gif-before" alt="Original size"><figcaption class="muted small">1x (original)</figcaption></figure>
-        <figure><img id="gif-after" alt="Enlarged"><figcaption id="gif-after-label" class="muted small"></figcaption></figure>
+        <figure><img id="gif-before" alt="1x (original)"><figcaption class="muted small">1x (original)</figcaption></figure>
+        <figure><img id="gif-after" alt="Upscaled"><figcaption id="gif-after-label" class="muted small"></figcaption></figure>
       </div>
       <div class="dialog-actions">
         <button value="cancel">Cancel</button>
-        <button value="save" class="primary">Save enlarged</button>
+        <button value="save" class="primary">Export upscaled</button>
       </div>
     </form>
   </dialog>
@@ -975,10 +976,10 @@
         <button value="close" class="small-button">Done</button>
       </div>
       <div class="crop-area">
-        <canvas id="crop-canvas" width="0" height="0" title="Drag the box over what this sheet shows (e.g. the face of a bust or full-body picture, for the standard 144 × 144 face), or click where it should go. The sheet's Width and Height set the size it is made."></canvas>
-        <figure><canvas id="crop-result" width="0" height="0"></canvas><figcaption class="muted small">The sheet</figcaption></figure>
+        <canvas id="crop-canvas" width="0" height="0" title="Scale and adjust the outline box to show what this image should show."></canvas>
+        <figure><canvas id="crop-result" width="0" height="0"></canvas><figcaption class="muted small">Image</figcaption></figure>
       </div>
-      <label class="lock" title="How much the box takes in. Slide it back to where it started and the sheet is not cropped.">Box size <input type="range" id="crop-size" min="8" max="144" value="144"></label>
+      <label class="lock" title="How much the outline box crops the image.">Box outline size <input type="range" id="crop-size" min="8" max="144" value="144"></label>
       <p id="crop-note" class="muted small"></p>
     </form>
   </dialog>
@@ -987,7 +988,7 @@
     <form method="dialog">
       <div class="files-head">
         <h3>Import report</h3>
-        <button type="button" id="export-problems" class="small-button" title="Save every note as a .txt file, e.g. to send to someone.">Export as text file</button>
+        <button type="button" id="export-problems" class="small-button" title="Export the import report as a .txt file for troubleshooting.">Export as a .txt file</button>
         <button value="close" class="small-button">Close</button>
       </div>
       <div id="problem-list" class="problem-list"></div>
@@ -997,15 +998,15 @@
   <dialog id="cut-dialog" class="cut-dialog">
     <form method="dialog">
       <div class="files-head">
-        <h3 id="cut-title">Cut a sheet</h3>
+        <h3 id="cut-title">Cut an image</h3>
         <button value="cancel" class="small-button">Cancel</button>
       </div>
-      <p class="muted small">Cut a finished sheet into pieces: the characters of a sheet of eight, one character's rows (walk directions) or columns, or single frames. Each piece becomes a file to assign. Assign a dressed character as the Body (walk, battler or damage) of a body type, and put more parts over it, like a cloak.</p>
+      <p class="muted small">Cut a finished asset into individual images. An asset made up of 8 images becomes individual files that can be assigned and used to make other assets.</p>
       <div id="cut-presets" class="cut-presets"></div>
       <div class="paint-tools">
         <label class="lock">Columns <input id="cut-cols" type="number" min="1" max="64" value="1" style="width:60px"></label>
         <label class="lock">Rows <input id="cut-rows" type="number" min="1" max="64" value="1" style="width:60px"></label>
-        <button type="button" id="cut-all" class="small-button">Take every piece</button>
+        <button type="button" id="cut-all" class="small-button">Use all</button>
         <span id="cut-size" class="muted small"></span>
       </div>
       <div class="cut-area"><canvas id="cut-canvas" width="0" height="0"></canvas></div>
@@ -1019,7 +1020,7 @@
   <dialog id="pick-dialog" class="files-dialog">
     <form method="dialog">
       <div class="files-head">
-        <h3 id="pick-title">Pick a picture</h3>
+        <h3 id="pick-title">Pick images</h3>
         <button value="close" class="small-button">Close</button>
       </div>
       <div class="files-tools">

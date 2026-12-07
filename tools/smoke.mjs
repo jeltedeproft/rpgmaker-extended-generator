@@ -182,7 +182,7 @@ try {
   // Save, Load and Gallery are menus.
   await click('#save-menu-button');
   await sleep(200);
-  check('the Save menu opens with character, setup and set', await evaluate(`(() => { const l = document.querySelector('#save-menu .menu-list'); return !l.hidden && ['save-character', 'open-multi', 'save-set', 'save-setup', 'export-images'].every(id => l.contains(document.getElementById(id))) && !l.querySelector('.menu-group') && !l.contains(document.getElementById('export-setup')) && !!document.querySelector('#gallery-setups #export-setup'); })()`));
+  check('the Save menu opens with character, setup and set', await evaluate(`(() => { const l = document.querySelector('#save-menu .menu-list'); return !l.hidden && ['save-character', 'open-multi', 'save-set', 'save-setup'].every(id => l.contains(document.getElementById(id))) && !l.contains(document.getElementById('export-images')) && !!document.querySelector('#gallery-characters #export-images') && !!document.querySelector('#export-dialog #export-json') && !l.querySelector('.menu-group') && !l.contains(document.getElementById('export-setup')) && !!document.querySelector('#gallery-setups #export-setup'); })()`));
   // Save to Gallery: first a look at the sheets and the name, saved with Save.
   const saveLook = await evaluate(`(() => { document.getElementById('save-character').click(); const d = document.getElementById('save-character-dialog'); const r = d.open + ' ' + document.querySelectorAll('#save-character-preview canvas').length + ' ' + !!document.getElementById('save-character-name').value; d.close(); return r; })()`);
   check('Save to Gallery shows the sheets and the name before saving', /^true [1-9]\d* true$/.test(saveLook), saveLook);
@@ -524,8 +524,8 @@ try {
     await evaluate(`(() => { const s = document.getElementById('layer-sheet'); s.value = 'TV'; s.dispatchEvent(new Event('change')); [...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === '+ Line across').click(); const i = document.querySelectorAll('#taller-panel .stretch-item')[3].querySelectorAll('input.tpl-num')[1]; i.value = 150; i.dispatchEvent(new Event('change')); })()`);
     await sleep(900);
     check('taller sprites make the walk frames taller', await evaluate(`document.getElementById('walk-canvas').height > 48 && document.getElementById('walk-canvas').width === 48`), await evaluate(`document.getElementById('walk-canvas').height`));
-    check('Squash and Stretch has no on/off button, Reset all instead', await evaluate(`!document.getElementById('taller-toggle') && [...document.querySelectorAll('#taller-panel button')].some(b => b.textContent === 'Reset all')`));
-    await evaluate(`[...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === 'Reset all').click()`);
+    check('Squash and Stretch has no on/off button, Reset all instead', await evaluate(`!document.getElementById('taller-toggle') && [...document.querySelectorAll('#taller-panel button')].some(b => b.textContent === 'Reset All')`));
+    await evaluate(`[...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === 'Reset All').click()`);
     await sleep(900);
     // Selected part: one row for the close up's picture; width on its own; Linked copies the turn
     // to the portrait (x and y stay); Squash and Stretch only on the sprites.
@@ -582,7 +582,7 @@ try {
         const tall = document.getElementById('walk-canvas').height > 48 && !!btn('Reset this frame') && pct.isConnected === false;
         const own = document.querySelector('#taller-panel .stretch-own') !== null;
         document.querySelector('#taller-panel .stretch-item label input').click();
-        btn('Reset all').click();
+        btn('Reset All').click();
         await wait(600);
         const back = document.getElementById('walk-canvas').height === 48;
         document.getElementById('focus-taller').open = false;
@@ -1791,7 +1791,7 @@ try {
     // Sheet templates: the asset sheet's kind can be changed.
     const kind = await evaluate(`(() => { document.getElementById('open-templates').click(); const s = [...document.querySelectorAll('#template-grid select')].find((x) => [...x.options].some((o) => o.selected && o.textContent.startsWith('Asset: Tileset A1'))); document.getElementById('templates-dialog').close(); return s ? (s.disabled ? 'disabled' : s.options.length + ' kinds') : 'none'; })()`);
     check('Sheet templates: an asset sheet\'s kind can be changed', /kinds/.test(kind), kind);
-    // Cut: a tileset is cut into its autotiles; Take every piece turns into Leave every piece out.
+    // Cut: a tileset is cut into its autotiles; Use all turns into Leave every piece out.
     const cut = await evaluate(`(async () => {
       document.getElementById('open-files').click(); await new Promise((r) => setTimeout(r, 300));
       document.querySelector('#files-tabs [data-tab="all"]').click();
@@ -1807,7 +1807,7 @@ try {
       document.getElementById('cut-dialog').close(); q.value = ''; q.dispatchEvent(new Event('input'));
       return out;
     })()`);
-    check('Cut: a tileset is cut into its autotiles (8 x 4); every piece can be left out and taken again', cut === '8x4|true|Leave every piece out|Take every piece|Cut out 0 pieces', cut);
+    check('Cut: a tileset is cut into its autotiles (8 x 4); every piece can be left out and taken again', cut === '8x4|true|Leave every piece out|Use all|Cut out 0 pieces', cut);
     // Packs: every pack, top to bottom, each with its credits line.
     const packs = await evaluate(`(async () => {
       document.querySelector('#files-tabs [data-tab="packs"]').click(); await new Promise((r) => setTimeout(r, 300));
