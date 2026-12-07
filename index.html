@@ -29,10 +29,10 @@
         <button type="button" class="menu-button" id="save-menu-button" aria-haspopup="menu" aria-expanded="false" disabled>Save / Export ▾</button>
         <div class="menu-list" role="menu" hidden>
           <button type="button" class="menu-item" id="save-character" disabled title="Add current asset to the Gallery.">Save to Gallery…</button>
-          <button type="button" class="menu-item" id="open-multi" disabled title="Compile multi-image asset.">Save and Assemble…</button>
+          <button type="button" class="menu-item" id="open-multi" disabled title="Compile a multi-image asset.">Save and Assemble…</button>
           <button type="button" class="menu-item" id="save-set" disabled title="Save a select group of currently used parts (with their colours) to use on other assets.">Save set…</button>
           <button type="button" class="menu-item" id="save-setup" disabled title="Keep user generated rules for how files are read. What assets are assigned, colour masks, new folders, sets, colours, rules, and all other options can be customised.">Save setup…</button>
-          <button type="button" class="menu-item primary-item" id="export-images" disabled title="Export the currently displayed assets for as a static image or a GIF.">Export image(s)…</button>
+          <button type="button" class="menu-item primary-item" id="export-images" disabled title="Export the currently displayed asset for use as a static image or a GIF.">Export image(s)…</button>
         </div>
       </div>
       <div class="menu" id="gallery-menu">
@@ -66,7 +66,7 @@
         <button type="button" class="menu-button" id="view-menu-button" aria-haspopup="menu" aria-expanded="false" title="Accessibility settings and Full screen mode.">View ▾</button>
         <div class="menu-list" role="menu" hidden>
           <button type="button" class="menu-item" id="open-view" title="Accessibility settings including light mode, dark mode, accent colouring, high contrast, left-handed mode, and accommodation for colour blindness.">Accessibility…</button>
-          <button type="button" class="menu-item" id="view-fullscreen" title="Switch from window to fullscreen mode. Use Esc to leave it.">Full screen</button>
+          <button type="button" class="menu-item" id="view-fullscreen" title="Switch from window to Full screen mode. Use Esc to leave it.">Full screen</button>
         </div>
       </div>
     </div>
@@ -313,7 +313,7 @@
           <input type="color" id="pic-bg-colour" value="#3a6ea5" hidden title="Background colour"></label>
         <label class="lock" title="The image preview’s boundaries expand to fit all content. The image is anchored at the bottom and expands at the top and sides to show everything.">
           <input type="checkbox" id="make-room"> Expand boundaries</label>
-        <label class="lock" title="All content is scaled down to fit within the image preview’s boundaries.">
+        <label class="lock" title="All content is scaled down to fit within the preview image’s boundaries.">
           <input type="checkbox" id="fit-frame"> Fit within boundaries</label>
         <label class="lock" title="Images or individual parts when tilted, and scaled up or down are smoothed to be pixel-perfect.">
           <input type="checkbox" id="smooth-pixels"> Pixel-perfect smoothing</label>
@@ -435,7 +435,7 @@
         <label class="lock small" title="Show a 1 square pixel grid overlaying the image."><input type="checkbox" id="focus-grid"> Pixel grid</label>
         <label class="lock small" title="Show a coloured outline around the selected part."><input type="checkbox" id="focus-outline" checked> Outline</label>
         <input type="color" id="focus-outline-colour" value="#ffd640" title="Choose the outline's colour.">
-        <button type="button" id="focus-depth" class="small-button" hidden title="Depth controls for each image: depth points and painted parts that help turn the base 4 directions into an 8-directional set.">8-dir settings…</button>
+        <button type="button" id="focus-depth" class="small-button" hidden title="Depth controls for each image: depth points and painted parts that help turn the base 4 directions into an 8-directional set.">8 directional settings…</button>
         <button type="button" id="focus-extract" class="small-button" aria-pressed="false" title="Select chosen areas, colours, or pixel groups from a whole image or part to use as a new part.">Extract</button>
         <button value="close" class="small-button">Close</button>
       </div>
@@ -536,9 +536,9 @@
       </div>
       <fieldset class="setup-group"><legend>Folders</legend>
         <div id="setup-packs" class="setup-list"></div>
-        <label class="lock" id="setup-pictures-box" title="Saves a .zip: the pictures with your setup. Others open it with Load pack, or drop it on the page. Only share parts you may share."><input type="checkbox" id="setup-pictures"> With their pictures (.zip)</label>
+        <label class="lock" id="setup-pictures-box" title="When ticked, your setup will be saved along with asset parts in an archive (.zip) file."><input type="checkbox" id="setup-pictures"> Include images</label>
       </fieldset>
-      <fieldset class="setup-group"><legend>What it holds</legend>
+      <fieldset class="setup-group"><legend>Assets and rules</legend>
         <div id="setup-parts" class="setup-list setup-parts"></div>
       </fieldset>
       <fieldset class="setup-group"><legend>Options</legend>
@@ -547,12 +547,12 @@
       <fieldset class="setup-group"><legend>Sets</legend>
         <div id="setup-sets" class="setup-list"></div>
       </fieldset>
-      <fieldset class="setup-group"><legend>Characters from your Gallery</legend>
+      <fieldset class="setup-group"><legend>Assets from Gallery</legend>
         <div id="setup-characters" class="setup-list"></div>
       </fieldset>
       <div class="dialog-actions">
         <button value="cancel">Cancel</button>
-        <button value="ok" class="primary" id="setup-ok">Save file</button>
+        <button value="ok" class="primary" id="setup-ok">Export</button>
       </div>
     </form>
   </dialog>
@@ -570,36 +570,36 @@
 
   <dialog id="setup-offer">
     <form method="dialog" class="gradient-form">
-      <h3>Use this folder's setup?</h3>
+      <h3>Use this setup?</h3>
       <p id="setup-offer-text"></p>
-      <p class="muted small">It sets how the folder's files are read, and adds its sets and colours. Your other settings for sheet sizes, rules and options are replaced by the setup's.</p>
+      <p class="muted small">This will apply the setup for included assets, sets, and colours. Settings for images and other rules will also be replaced by this setup.</p>
       <div class="dialog-actions">
         <button value="skip">Not now</button>
-        <button value="apply" class="primary">Use it</button>
+        <button value="apply" class="primary">Use now</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="empty-folder-dialog">
     <form method="dialog" class="gradient-form">
-      <h3>Folder now empty</h3>
+      <h3>No parts detected</h3>
       <p id="empty-folder-text"></p>
-      <p class="muted small">Removed, it's no longer offered when assigning or moving files. Kept, it stays listed under Files… → Folders, ready for files.</p>
+      <p class="muted small">Removed folders are no longer listed when assigning files.</p>
       <div class="dialog-actions">
-        <button value="keep">Keep it</button>
-        <button value="remove" class="primary">Remove folder</button>
+        <button value="keep">Keep</button>
+        <button value="remove" class="primary">Remove</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="same-dialog">
     <form method="dialog" class="gradient-form">
-      <h3>Folder already open?</h3>
+      <h3>These files are already loaded as a pack.</h3>
       <p id="same-text"></p>
-      <p class="muted small">Opening it again adds every part a second time. Skip it unless the files really differ.</p>
+      <p class="muted small">Loading the same files will add a duplicate pack. Please skip unless the file contents are actually different.</p>
       <div class="dialog-actions">
-        <button value="open">Open anyway</button>
-        <button value="skip" class="primary">Skip it</button>
+        <button value="open">Open anyways</button>
+        <button value="skip" class="primary">Skip</button>
       </div>
     </form>
   </dialog>
@@ -607,16 +607,16 @@
   <dialog id="json-dialog" class="files-dialog">
     <form method="dialog">
       <div class="files-head">
-        <h3>Import JSON files</h3>
+        <h3>Importing JSON files</h3>
         <button value="close" class="small-button">Cancel</button>
       </div>
-      <p class="muted small">A character file can be loaded as the character, put on your character as a set, or both: loaded and kept under Sets. Each picture shows what you get: pick one per file, then Import.</p>
+      <p class="muted small">These JSON files can be loaded as an asset, used as a set, or both at once. Each image shows what is included, pick one option per file.</p>
       <div class="files-tools">
-        <span class="muted small">All files:</span>
-        <button type="button" class="small-button" data-json-all="character">As characters</button>
-        <button type="button" class="small-button" data-json-all="set">As sets</button>
-        <button type="button" class="small-button" data-json-all="both">As characters and sets</button>
-        <button type="button" class="small-button" data-json-all="skip">Skip all</button>
+        <span class="muted small">Previews:</span>
+        <button type="button" class="small-button" data-json-all="character">As an asset</button>
+        <button type="button" class="small-button" data-json-all="set">As a set</button>
+        <button type="button" class="small-button" data-json-all="both">As an asset and a set</button>
+        <button type="button" class="small-button" data-json-all="skip">Cancel</button>
       </div>
       <div id="json-list" class="json-list"></div>
       <div class="files-tools">
@@ -633,29 +633,29 @@
         <button value="close" class="small-button">Close</button>
       </div>
       <div id="gallery-tabs" class="files-tabs">
-        <button type="button" data-gallery-tab="characters">Characters</button>
+        <button type="button" data-gallery-tab="characters">Assets</button>
         <button type="button" data-gallery-tab="sets">Sets</button>
         <button type="button" data-gallery-tab="setups">Setups</button>
       </div>
       <div id="gallery-characters">
         <div class="files-tools">
-          <input id="gallery-search" type="search" placeholder="Filter by name or folder">
-          <button type="button" id="gallery-save" class="small-button primary" title="Keep the current character in this gallery.">Keep current character</button>
+          <input id="gallery-search" type="search" placeholder="Filter by name, asset type, or folder.">
+          <button type="button" id="gallery-save" class="small-button primary" title="Saves the current images as an asset in the Gallery.">Save current asset</button>
         </div>
-        <p class="muted small">Pictures are drawn with the folders you have open. Characters are kept in this browser; Export downloads one as a file you can share.</p>
+        <p class="muted small">Images are drawn with loaded packs. Assets are kept in PixMix.</p>
         <div id="gallery-list" class="gallery-list"></div>
       </div>
       <div id="gallery-sets" hidden>
         <div class="files-tools">
-          <p class="muted small">A set is a group of parts with their colours, to put on any character: the colours of what it is worn over (skin, eyes...) stay. Click a picture to see it bigger. Make one with Save → Save set.</p>
+          <p class="muted small">A set is a group of chosen parts with their settings and colours preserved for use as a template to use with other assets. Click the preview image to see it as a larger image.</p>
           <button type="button" id="export-sets" class="small-button" title="Download every set as one file; Load pack adds them again.">Export all sets</button>
         </div>
         <div id="set-list" class="set-list"></div>
       </div>
       <div id="gallery-setups" hidden>
         <div class="files-tools">
-          <p class="muted small">Setups you saved or loaded (Save → Save setup, Load pack, or a folder or zip that came with one), kept in this browser. Use one to switch to it: what it sets is put over what you have.</p>
-          <button type="button" class="small-button" id="export-setup" disabled title="A file with your current rules for how files are read, sheet sizes, sets, colours and options, to share with others.">Export current setup…</button>
+          <p class="muted small">Setups that have been saved or loaded. They are kept in the PixMix Gallery and can be switched between.</p>
+          <button type="button" class="small-button" id="export-setup" disabled title="A file with how your files are read (assignments, colour masks, asset types), image sizes, sets, your colours, rules and other options to share with others.">Export current setup…</button>
         </div>
         <div id="setup-list" class="setup-cards"></div>
       </div>
@@ -664,33 +664,33 @@
 
   <dialog id="assign-dialog">
     <form method="dialog" class="assign-form">
-      <h3 id="assign-title">Assign a file</h3>
+      <h3 id="assign-title">Assign file</h3>
       <div class="assign-top">
         <div class="assign-preview"><canvas id="assign-preview" width="0" height="0"></canvas></div>
         <div class="assign-info">
           <p class="small"><code id="assign-file"></code> <span id="assign-size" class="muted"></span></p>
           <p class="small full-only" id="assign-current"></p>
           <p class="small muted" id="assign-queue"></p>
-          <button type="button" id="assign-more" class="small-button quick-only" title="Sheet, layer, variation, colour mask and portrait cell, for this file.">All options…</button>
+          <button type="button" id="assign-more" class="small-button quick-only" title="Choose various options and parameters for how a part or image is loaded and used.">All options…</button>
         </div>
       </div>
-      <label class="field full-only">Sheet
+      <label class="field full-only">Image
         <select id="assign-sheet">
-          <option value="FG">Portrait (FG, face picture)</option>
-          <option value="TV">Walk (TV)</option>
+          <option value="FG">Portrait</option>
+          <option value="TV">Walk (4 Directions)</option>
           <option value="XP">Walk, XP (4 × 4 frames, any size)</option>
           <option value="RM2K">Walk, 2000/2003 (rows up, right, down, left)</option>
-          <option value="DIR8">Walk, 8 directions (3 × 8 frames: the walk rows, then the diagonals)</option>
-          <option value="TVD">Damage (TVD)</option>
-          <option value="SV">Battler (SV)</option>
+          <option value="DIR8">Walk (8 Directions)</option>
+          <option value="TVD">Damage</option>
+          <option value="SV">Battler</option>
           <option value="PIC">Asset: icons, faces, tiles, window skins, backgrounds, enemies… any picture</option>
-          <option value="icon">Variation icon</option>
+          <option value="icon">Icon</option>
         </select>
       </label>
-      <label class="field">Part (type a new name for a new category, e.g. AccC)
+      <label class="field">Part
         <input id="assign-part" type="text" maxlength="30" autocomplete="off">
       </label>
-      <div id="assign-part-chips" class="part-chips" aria-label="Parts to pick from"></div>
+      <div id="assign-part-chips" class="part-chips" aria-label="Selectable parts"></div>
       <div class="assign-row">
         <label class="field full-only">Layer number (optional)
           <input id="assign-layer" type="text" maxlength="2" placeholder="e.g. 1 or 2">
@@ -700,11 +700,11 @@
         </label>
         <label class="field">Asset type
           <select id="assign-body"></select>
-          <input id="assign-new-body" type="text" placeholder="New folder name" aria-label="New body type folder name" hidden>
+          <input id="assign-new-body" type="text" placeholder="New folder name" aria-label="New asset type" hidden>
         </label>
       </div>
       <div class="assign-variable">
-      <label class="lock full-only"><input type="checkbox" id="assign-mask"> This is a colour mask (<code>_c</code>) for the image with the same name</label>
+      <label class="lock full-only"><input type="checkbox" id="assign-mask"> Tag as a colour mask (<code>_c</code>) for an image with the same name</label>
       <p id="assign-mask-note" class="muted small full-only"></p>
       <div id="assign-face-fields" class="assign-row">
         <label class="field full-only">Portrait cell
@@ -719,7 +719,7 @@
       <p class="small full-only">Read as <code id="assign-result"></code></p>
       <label class="lock full-only"><input type="checkbox" id="assign-remember" checked> Remember for this pack</label>
       <div class="dialog-actions">
-        <button value="remove" id="assign-remove" class="full-only" title="Take this file out of the generator (the file on your computer stays). Put it back in Files… → Removed.">Remove file</button>
+        <button value="remove" id="assign-remove" class="full-only" title="Remove the file from available list of parts and assets in PixMix, the file will stay in your system.">Remove file</button>
         <button value="cancel">Cancel</button>
         <button value="skip" id="assign-skip">Skip</button>
         <button value="ok" class="primary" id="assign-ok">Add</button>
@@ -733,24 +733,24 @@
         <h3 id="paint-title">Colour mask</h3>
         <button value="close" class="small-button primary">Done</button>
       </div>
-      <p class="muted small">Pick a colour slot, then paint over the picture: what you paint is recoloured with that slot's colours. "Keep as drawn" paints pixels out of the mask. Painting goes over the part's own mask (or the one the generator made) and is remembered; the character updates as you paint.</p>
+      <p class="muted small">Choose a colour slot, then paint over the picture. What is painted over will then be recoloured with the colour slot’s own. “No mask” paints pixels to be unaffected. Painting from a chosen colour slot will override the part’s colour mask. The preview image will update as you paint.</p>
       <div class="paint-tools">
         <label class="lock">Image <select id="paint-layer"></select></label>
         <label class="lock"><input type="radio" name="paint-tool" value="brush" checked> Brush</label>
         <label class="lock" id="paint-size-box">Size <input id="paint-size" type="number" min="1" max="12" value="2" style="width:52px"></label>
-        <label class="lock" title="Click a colour in the picture: every pixel of (nearly) that colour is painted."><input type="radio" name="paint-tool" value="colour"> All of one colour</label>
-        <label class="lock" id="paint-tolerance-box" hidden>how near <input id="paint-tolerance" type="number" min="0" max="80" value="12" style="width:52px"></label>
+        <label class="lock" title="Select a colour in the image. Every pixel within a threshold of colour similarity will be painted too."><input type="radio" name="paint-tool" value="colour"> Same colour and similar</label>
+        <label class="lock" id="paint-tolerance-box" hidden>Threshold <input id="paint-tolerance" type="number" min="0" max="80" value="12" style="width:52px"></label>
         <label class="lock">Zoom <select id="paint-zoom">
           <option value="1">1x</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="6">6x</option><option value="8">8x</option><option value="12">12x</option>
         </select></label>
-        <label class="lock" title="How strongly the mask colours show over the picture.">Mask shown <input id="paint-opacity" type="range" min="0" max="100" value="60"></label>
+        <label class="lock" title="Visibility of the mask overlaying the image.">Mask opacity <input id="paint-opacity" type="range" min="0" max="100" value="60"></label>
         <button type="button" id="paint-undo" class="small-button">Undo</button>
-        <button type="button" id="paint-clear" class="small-button" title="Take away everything painted on this image: it goes back to its own mask.">Clear painting</button>
+        <button type="button" id="paint-clear" class="small-button" title="Clear all changes painted on this image and revert back to the previous mask.">Clear painting</button>
       </div>
       <div id="paint-slots" class="paint-slots"></div>
       <div class="paint-body">
         <div class="paint-area"><canvas id="paint-canvas" width="0" height="0"></canvas></div>
-        <div class="live-preview column" id="paint-live" title="The character as it looks now."></div>
+        <div class="live-preview column" id="paint-live" title="Preview image changes in real-time."></div>
       </div>
     </form>
   </dialog>
@@ -758,19 +758,18 @@
   <dialog id="templates-dialog" class="assign-form-dialog templates-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3>Sheet templates</h3>
+        <h3>Image templates</h3>
         <button value="close" class="small-button">Close</button>
       </div>
-      <div id="template-hints" class="template-hints" hidden title="Parts whose frames are another size than the sheet's."></div>
+      <div id="template-hints" class="template-hints" hidden></div>
       <div id="template-suggest" class="template-hints" hidden></div>
       <div id="template-grid" class="template-grid"></div>
       <div class="dialog-actions">
-        <button type="button" id="restore-sheets" class="small-button" title="Portrait, Walk, Damage and Battler back to standard: their own names, parts, automatic size, 4 directions, and back in the list if removed. Added sheets stay.">Reset standard sheets</button>
+        <button type="button" id="restore-sheets" class="small-button" title="Uses RPG Maker asset standards as the default.">Reset to default images</button>
         <div class="menu" id="add-sheet-menu">
-          <button type="button" class="small-button menu-button" id="add-sheet-menu-button" aria-haspopup="menu" aria-expanded="false" title="Another sheet with a frame size and grid of its own (exported as name_sheet.png).">+ Add a sheet ▾</button>
+          <button type="button" class="small-button menu-button" id="add-sheet-menu-button" aria-haspopup="menu" aria-expanded="false" title="Add another image template with a custom frames and grid size.">+ Add an image template ▾</button>
           <div class="menu-list" role="menu" hidden>
-            <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="A sheet of your own: pick what it is made of, its size, grid and directions.">New sheet</button>
-            <div class="menu-group" title="Other RPG Maker pictures, made of pictures you assign as Asset parts (Files → assign, Sheet: Asset).">Assets</div>
+            <button type="button" class="menu-item" id="add-sheet" data-base="TV" title="A sheet of your own: pick what it is made of, its size, grid and directions.">New Image</button>
             <div id="add-asset-items"></div>
           </div>
         </div>
@@ -781,33 +780,33 @@
   <dialog id="depth-dialog" class="assign-form-dialog depth-dialog">
     <form method="dialog" class="assign-form">
       <div class="files-head">
-        <h3>8-dir depth</h3>
+        <h3>8 Directional settings</h3>
         <button value="close" class="small-button">Done</button>
       </div>
-      <p class="muted small">Each diagonal is made from the two pictures it lies between (down-left: the down and the left picture), turned like 3D shapes. Head turn and Body turn set how far they turn; tell it how deep things are on each picture: <b>click</b> a pixel to put a point, <b>click</b> a point to pick it and type its values, <b>drag</b> it or use the arrow keys to move it, <b>scroll</b> over it to bring that spot nearer (red) or push it away (blue). Pick one diagonal to set it on its own (its turn, and points only for it). The diagonals change as you go.</p>
+      <p class="muted small">Each diagonal frame is created from 2 of the 4 pre-existing directions and skewed. Apply depth points to manually set perceived depth in the image and adjust placement by dragging or using the arrow keys. Adjust the neckline to determine where the head or body turn. For more complex shapes, paint regions corresponding with different body parts.</p>
       <div class="depth-tools">
         <span class="muted small">Image</span>
         <div class="export export-toggles" id="depth-view">
-          <button type="button" data-view="down" class="on" title="Facing down: used for down-left and down-right.">Down</button>
-          <button type="button" data-view="left" title="Facing left: used for down-left and up-left.">Left</button>
-          <button type="button" data-view="right" title="Facing right: used for down-right and up-right.">Right</button>
-          <button type="button" data-view="up" title="Facing up: used for up-left and up-right.">Up</button>
+          <button type="button" data-view="down" class="on" title="Facing down is used for down-left and down-right diagonals.">Down</button>
+          <button type="button" data-view="left" title="Facing left is used for down-left and up-left diagonals.">Left</button>
+          <button type="button" data-view="right" title="Facing right is used for down-right and up-right diagonals.">Right</button>
+          <button type="button" data-view="up" title="Facing up is used for up-left and up-right diagonals.">Up</button>
         </div>
         <span class="muted small">Diagonal</span>
         <div class="export export-toggles" id="depth-diag"></div>
         <span class="muted small">Frame</span>
         <div class="export export-toggles" id="depth-frame">
-          <button type="button" data-frame="all" class="on" title="Points for every frame of the animation.">All</button>
-          <button type="button" data-frame="0" title="Points for frame 1 only (and the ones for all).">1</button>
-          <button type="button" data-frame="1" title="Points for frame 2 only (and the ones for all).">2</button>
-          <button type="button" data-frame="2" title="Points for frame 3 only (and the ones for all).">3</button>
+          <button type="button" data-frame="all" class="on" title="Includes depth points for every frame in the current image animation.">All</button>
+          <button type="button" data-frame="0" title="Includes points for frame 1.">1</button>
+          <button type="button" data-frame="1" title="Includes points for frame 2.">2</button>
+          <button type="button" data-frame="2" title="Includes points for frame 3.">3</button>
         </div>
       </div>
       <div class="depth-tools">
-        <label class="lock" title="How far the head (face, hair, eyes...) turns, in degrees.">Head turn <input id="depth-angle" type="range" min="0" max="70" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
-        <label class="lock" title="How far the body (and clothes) turns, in degrees.">Body turn <input id="depth-body" type="range" min="0" max="70" step="1"> <input id="depth-body-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
-        <label class="lock" title="How round the body is before any points, in % of the frame's width: 0 is flat (only squeezed).">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
-        <label class="lock" title="Head and body: above the neck line turns by Head turn, below it by Body turn (whatever part it is drawn in). On or off for every picture and frame at once; its height is per picture (and frame): drag the dashed line on the picture, or type where it is in % of the frame's height. Painted regions win over it."><input type="checkbox" id="depth-neck-on"> Neck <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
+        <label class="lock" title="How far the head area turns to skew by degree.">Head turn <input id="depth-angle" type="range" min="0" max="70" step="1"> <input id="depth-angle-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
+        <label class="lock" title="How far the body area turns to skew by degree.">Body turn <input id="depth-body" type="range" min="0" max="70" step="1"> <input id="depth-body-n" type="number" class="tpl-num" min="0" max="70" step="1">°</label>
+        <label class="lock" title="How round the body is (before points are considered) in percentage of the frame’s width.">Roundness <input id="depth-round" type="range" min="0" max="0.5" step="0.01"> <input id="depth-round-n" type="number" class="tpl-num" min="0" max="50" step="1"></label>
+        <label class="lock" title="The area above the neckline skews from “Head turn”. The area below the neckline skews from “Body turn”. Painted regions override the neckline."><input type="checkbox" id="depth-neck-on"> Neckline <input id="depth-neck-n" type="number" class="tpl-num" min="10" max="95" step="1"></label>
         <label class="lock" title="On a diagonal the arm and leg on the far side are drawn higher (further away on the ground): by this many pixels; the painted far arm and leg, else everything on the far side below the neck. 0: off.">Far side up <input id="depth-lift-n" type="number" class="tpl-num" min="0" max="4" step="1"> px</label>
         <label class="lock" title="Fill in the outline of the nearer picture from the other picture the diagonal lies between (only right next to it, so nothing sticks out on its own)."><input type="checkbox" id="depth-sides" checked> Use both pictures</label>
         <label class="lock" title="Show the painted parts (head red, body and arms & legs in their colours) over the picture; untick to see the picture alone."><input type="checkbox" id="depth-show" checked> Show depth</label>
@@ -1056,7 +1055,7 @@
         <label>Saturation <input type="range" id="adjust-saturation" min="0" max="200" step="1" value="100"><input type="number" id="adjust-saturation-n" min="0" max="200" step="1" value="100"> %</label>
         <label>Brightness <input type="range" id="adjust-brightness" min="0" max="200" step="1" value="100"><input type="number" id="adjust-brightness-n" min="0" max="200" step="1" value="100"> %</label>
       </div>
-      <div class="live-preview" id="adjust-live" title="The character as it looks now."></div>
+      <div class="live-preview" id="adjust-live" title="Preview image changes in real-time."></div>
       <div class="adjust-compare">
         <span class="muted small">Before</span><canvas id="adjust-before" width="256" height="1"></canvas>
         <span class="muted small">After</span><canvas id="adjust-after" width="256" height="1"></canvas>

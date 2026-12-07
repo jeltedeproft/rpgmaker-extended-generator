@@ -189,6 +189,7 @@ try {
   await click('#save-setup');
   await sleep(300);
   check('Save setup opens from the Save menu, and the menu closes', await evaluate(`document.getElementById('setup-dialog').open && document.querySelector('#save-menu .menu-list').hidden`));
+  check('Save setup has every Export setup choice (with pictures too)', await evaluate(`!document.getElementById('setup-pictures-box').hidden && !!document.getElementById('setup-pictures-box').offsetParent`));
   await evaluate(`document.getElementById('setup-dialog').close()`);
   // Save setup keeps it in Gallery → Setups.
   await evaluate(`(() => { document.getElementById('save-setup').click(); document.getElementById('setup-name').value = 'Smoke setup'; document.getElementById('setup-dialog').close('ok'); document.getElementById('open-gallery').click(); document.querySelector('#gallery-tabs [data-gallery-tab="setups"]').click(); })()`);

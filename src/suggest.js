@@ -356,7 +356,7 @@ export function readingsOf(width, height, fileName = '') {
   if (fits(9, 6, 1.34)) add('SV', `Battler: 9 × 6 frames of ${frames(9, 6)}`, 9, 6);
   if (width % 3 === 0 && width / 3 === height) add('TVD', `Damage: 3 frames of ${frames(3, 1)}`, 3, 1);
   add('FG', `Portrait (face picture), ${width}×${height}`, 1, 1);
-  if (width <= 64 && height <= 64) add('icon', 'Variation icon', 1, 1);
+  if (width <= 64 && height <= 64) add('icon', 'Icon', 1, 1);
   if (!/^!?\$/.test(fileName) && width % 12 === 0 && height % 8 === 0) add('cut', `8 characters: cut into 8 first (4 × 2 of ${frames(4, 2)})`, 4, 2);
   // A face set: 8 square faces (96px in VX Ace, 144px in MV/MZ).
   if (width % 4 === 0 && height % 2 === 0 && width / 4 === height / 2 && width / 4 >= 48) add('cut', `A face set: cut into 8 portraits (4 × 2 of ${frames(4, 2)})`, 4, 2);

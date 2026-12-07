@@ -357,8 +357,7 @@ $('export-setup').addEventListener('click', () => openSetupDialog('export'));
 function openSetupDialog(mode) {
   setupMode = mode;
   $('setup-title').textContent = mode === 'keep' ? 'Save setup' : 'Export setup';
-  $('setup-ok').textContent = mode === 'keep' ? 'Keep in Gallery' : 'Save file';
-  $('setup-pictures-box').hidden = mode === 'keep';
+  $('setup-ok').textContent = mode === 'keep' ? 'Keep in Gallery' : 'Export';
   const packs = state.library.packs.map((p) => p.name);
   $('setup-packs').replaceChildren(...packs.map((name) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: name, checked: true }), ` ${name}`,
@@ -387,7 +386,7 @@ $('setup-dialog').addEventListener('close', () => {
   const setup = makeSetup(state.settings, packs, state.customGradients.filter((g) => g.id !== ADJUSTING_ID).map(customGradientToJson),
     { name, author: $('setup-author').value.trim(), note: $('setup-note').value.trim(), characters, include: [...checked('setup-parts'), ...checked('setup-options')], sets: checked('setup-sets') });
   const json = JSON.stringify(setup, null, 2);
-  keepSetup(setup, 'saved');
+  keepSetup(setup, 'saved', $('setup-pictures').checked ? { pictures: packs } : {});
   if (setupMode === 'keep') {
     toast(`Kept the setup "${name}" in Gallery → Setups.`, 5000, { label: 'Show', run: () => openGallery('setups') });
     return;
@@ -2550,7 +2549,7 @@ async function renderPreview() {
       return finishExtra(x, extraImage(x, state.character, byId));
     } catch (err) {
       console.error(err);
-      problems.push(`${x.name || 'Sheet'}: could not be drawn (${err.message})`);
+      problems.push(`${x.name || 'Image'}: could not be drawn (${err.message})`);
       return { sheet: x, image: null, error: err.message };
     }
   });
@@ -3397,7 +3396,7 @@ async function openAssignDialog(entry, queue = null) {
   const bodies = bodyChoices();
   const folderBody = suggestedBody(dirOf(entry.path), bodies, { words: true });
   const loaded = entry.variant ? entry : null;
-  $('assign-title').textContent = loaded ? 'Reassign a file' : 'Assign a file';
+  $('assign-title').textContent = loaded ? 'Reassign a file' : 'Assign file';
   $('assign-ok').textContent = loaded ? 'Reassign' : 'Add';
   $('assign-current').textContent = loaded ? `Now read as: ${readingOf(loaded)}` : (entry.reason ? `Not read: ${entry.reason}` : '');
   $('assign-queue').textContent = queue ? (queue.length ? `${queue.length} more after this one.` : 'This is the last one.') : '';
@@ -3550,7 +3549,7 @@ async function renderSuggestions(entry, fill = false) {
     renderPartChips();
     return;
   }
-  if (assigningGuess) box.append(el('span', { className: 'muted', textContent: `Suggested image: ${SHEET_NAMES[assigningGuess.sheet] || 'Variation icon'} (${assigningGuess.why}).` }));
+  if (assigningGuess) box.append(el('span', { className: 'muted', textContent: `Suggested image: ${SHEET_NAMES[assigningGuess.sheet] || 'Icon'} (${assigningGuess.why}).` }));
   const fileName = entry.path.split('/').pop();
   // The file name, or else its folders' names ("Female Brows/Female Brow 10.png" is eyebrows).
   const named = partsInPath(entry.path, [...new Set([...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])]);
@@ -4670,7 +4669,7 @@ function removeBodyRow(unused) {
   const pick = el('select', { title: 'Empty folder to remove.' }, unused.length
     ? [el('option', { value: '', textContent: 'Choose empty folder…' }), ...bodyOptions(unused)]
     : [el('option', { value: '', textContent: 'No empty folders' })]);
-  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove folder', disabled: true,
+  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', disabled: true,
     title: 'Only empty folders can be removed: move a folder\'s parts elsewhere (or remove them) first.' });
   pick.addEventListener('change', () => { remove.disabled = !pick.value; });
   remove.addEventListener('click', () => removeEmptyBodies([pick.value]));
@@ -4753,7 +4752,7 @@ function folderRow(d, bodies) {
   target.addEventListener('change', update);
   update();
   move.addEventListener('click', () => moveFolder(d, target.value));
-  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove folder', title: 'Take every file of this folder out of the generator. Put them back under "Removed".' });
+  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take every file of this folder out of the generator. Put them back under "Removed".' });
   remove.addEventListener('click', () => removeFolder(d));
   const what = [
     `${d.files.size} file${d.files.size === 1 ? '' : 's'}`,
@@ -5735,11 +5734,11 @@ function saveKeptSetups(list) {
 }
 
 /** Keeps a setup in the Gallery (the same one twice is kept once, the newest first). */
-function keepSetup(data, how) {
+function keepSetup(data, how, extra = {}) {
   if (!data || typeof data !== 'object') return;
   const json = JSON.stringify(data);
   const list = keptSetups().filter((s) => s.json !== json);
-  list.unshift({ id: newSheetKey(), name: data.name || 'Setup', author: data.author || '', note: data.note || '', how, date: new Date().toISOString().slice(0, 10), json });
+  list.unshift({ id: newSheetKey(), name: data.name || 'Setup', author: data.author || '', note: data.note || '', how, date: new Date().toISOString().slice(0, 10), json, ...extra });
   saveKeptSetups(list.slice(0, 40));
   if (!$('gallery-setups').hidden) renderSetups();
 }
@@ -5779,8 +5778,18 @@ function renderSetups() {
       useSetup(data, state.library.packs.map((p) => p.name));
       renderSetups();
     });
-    const save = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download it as a setup file to share.' });
-    save.addEventListener('click', () => downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${safeFileName(s.name)}.setup.json`));
+    const save = el('button', { type: 'button', className: 'small-button', textContent: 'Export',
+      title: s.pictures?.length ? 'Download it as a .zip with the pictures of its folders, to share.' : 'Download it as a setup file to share.' });
+    save.addEventListener('click', () => {
+      const json = JSON.stringify(data, null, 2);
+      const open = (s.pictures || []).filter((p) => state.library.packs.some((x) => x.name === p));
+      if (open.length) {
+        withBusy('Packing the setup', () => saveSetupZip(s.name, json, open)).catch((err) => toast(`Could not save the zip: ${err.message}`));
+        return;
+      }
+      downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(s.name)}.setup.json`);
+      if (s.pictures?.length) toast('Its folders are not open, so only the setup file is saved (no pictures).', 6000);
+    });
     const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it out of the Gallery (what it set stays).' });
     del.addEventListener('click', () => {
       saveKeptSetups(keptSetups().filter((x) => x.id !== s.id));
@@ -5788,7 +5797,7 @@ function renderSetups() {
     });
     return el('div', { className: 'setup-card' }, [
       el('div', { className: 'setup-card-head' }, [el('strong', { textContent: s.name }), use, save, del]),
-      el('div', { className: 'muted small', textContent: `${s.how === 'loaded' ? 'Loaded' : 'Saved'} ${s.date}${s.author ? ` · by ${s.author}` : ''} · ${data ? setupSummary(data) : 'could not be read'}` }),
+      el('div', { className: 'muted small', textContent: `${s.how === 'loaded' ? 'Loaded' : 'Saved'} ${s.date}${s.author ? ` · by ${s.author}` : ''} · ${data ? setupSummary(data) : 'could not be read'}${s.pictures?.length ? ' · with pictures' : ''}` }),
       s.note ? el('div', { className: 'small', textContent: s.note }) : null,
     ].filter(Boolean));
   }));
@@ -7923,7 +7932,7 @@ function openFocus(sheet, extraId = null) {
 // with them.
 function depthTarget() {
   const extra = focusExtra()?.sheet;
-  if (extra) return { sheet: extra, name: extra.name || 'Sheet' };
+  if (extra) return { sheet: extra, name: extra.name || 'Image' };
   return { sheet: ((state.settings.sheetOptions ||= {}).TV ||= {}), name: sheetLabel('TV') };
 }
 $('focus-depth').addEventListener('click', () => {
@@ -8004,7 +8013,7 @@ function drawFocus() {
   const canvas = $('focus-canvas');
   const extra = focusExtra();
   if (focusExtraId) {
-    $('focus-title').textContent = `${ex ? 'Extract' : 'Focus Mode'}: ${extra?.sheet.name || 'Sheet'}`;
+    $('focus-title').textContent = `${ex ? 'Extract' : 'Focus Mode'}: ${extra?.sheet.name || 'Image'}`;
     if (!extra?.image) {
       canvas.width = 0;
       canvas.height = 0;
@@ -8581,7 +8590,7 @@ function showSheetOptions() {
   for (const b of document.querySelectorAll('#export-buttons [data-export^="extra:"]')) b.remove();
   const all = document.querySelector('#export-buttons [data-export="all"]');
   for (const x of extraSheets().filter((s) => !s.off)) {
-    const button = el('button', { type: 'button', className: exportPick.has(`extra:${x.id}`) ? 'on' : '', textContent: x.name || 'Sheet', title: WALK_LAYOUTS[x.base] ? `Your walk sheet for ${WALK_LAYOUTS[x.base].note}` : `Your sheet, from the ${SHEET_NAMES[x.base]} parts` });
+    const button = el('button', { type: 'button', className: exportPick.has(`extra:${x.id}`) ? 'on' : '', textContent: x.name || 'Image', title: WALK_LAYOUTS[x.base] ? `Your walk sheet for ${WALK_LAYOUTS[x.base].note}` : `Your sheet, from the ${SHEET_NAMES[x.base]} parts` });
     button.dataset.export = `extra:${x.id}`;
     all.before(button);
   }
@@ -8748,7 +8757,7 @@ function renderExtraPreviews() {
       ...(asset && x.image ? assetPreviews(x) : []),
       ...(asset ? [assetMadeOf(x)] : []),
       el('figcaption', { title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from },
-        [el('span', { className: 'sheet-label', textContent: x.sheet.name || 'Sheet' }), ...(anim?.[1] ? [' ', anim[1]] : [])]),
+        [el('span', { className: 'sheet-label', textContent: x.sheet.name || 'Image' }), ...(anim?.[1] ? [' ', anim[1]] : [])]),
       ...(wholeBox ? [wholeBox] : []),
     ]);
     if (x.sheet.id === newSheetId) {
@@ -8872,7 +8881,7 @@ function renderTemplates() {
   };
   /** One row: on, name, parts, width, height, columns, rows, Remove. Every sheet alike. */
   const row = ({ on, onToggle, name, placeholder, onName, base, onBase, size, onSize, onRemove, onCrop = null, cropped = false, xp = false, dir8 = null, auto = null, id = '', asset = null }) => {
-    const label = name || placeholder || 'Sheet';
+    const label = name || placeholder || 'Image';
     const tick = el('input', { type: 'checkbox', checked: on, title: 'Untick to leave it out of the preview and the export.' });
     tick.addEventListener('change', () => onToggle(tick.checked));
     // The standard sheets show their name as text of their own, so it looks (and is) changeable.
@@ -8963,7 +8972,7 @@ function renderTemplates() {
     on: !x.off,
     onToggle: (on) => { x.off = !on || undefined; sheetsChanged(); },
     name: x.name, placeholder: 'name',
-    onName: (v) => { x.name = v || 'Sheet'; sheetsChanged(); },
+    onName: (v) => { x.name = v || 'Image'; sheetsChanged(); },
     base: x.base,
     onBase: (v) => { x.base = v; sheetsChanged(); renderTemplates(); },
     size: x,
@@ -8971,7 +8980,7 @@ function renderTemplates() {
     // By id: the list may have been read again since this row was drawn (a setup, another tab).
     onRemove: () => { state.settings.extraSheets = extraSheets().filter((s) => s.id !== x.id && s !== x); sheetsChanged(); renderTemplates(); },
     cropped: !!x.crop,
-    onCrop: () => openCrop(x.name || 'Sheet', () => x.crop, (c) => { x.crop = c || undefined; }, () => x,
+    onCrop: () => openCrop(x.name || 'Image', () => x.crop, (c) => { x.crop = c || undefined; }, () => x,
       x.base === 'FG' ? null : () => (state.extraComposites || []).find((e) => e.sheet.id === x.id)?.uncut),
     dir8: { get: () => x, set: (v, redraw = true) => { Object.assign(x, v); sheetsChanged(); if (redraw) renderTemplates(); } },
   }));
@@ -10071,7 +10080,7 @@ $('export-preview').addEventListener('click', () => {
     }
     if ($('export-for').value !== 'unite') {
       for (const x of state.extraComposites || []) {
-        if (x.image && want(`extra:${x.sheet.id}`)) pair(x.sheet.name || 'Sheet', (z) => toCanvas(enlarged(x.image, z)));
+        if (x.image && want(`extra:${x.sheet.id}`)) pair(x.sheet.name || 'Image', (z) => toCanvas(enlarged(x.image, z)));
       }
     }
   }
@@ -10275,7 +10284,7 @@ $('save-character').addEventListener('click', () => {
   const figure = (image, caption) => el('figure', {}, [toCanvas(image), el('figcaption', { className: 'muted small', textContent: `${caption} (${image.width} x ${image.height})` })]);
   const sheets = [
     ...SHEET_KEYS.filter((s) => sheetOn(s) && state.composites[s]?.image).map((s) => figure(state.composites[s].image, sheetLabel(s))),
-    ...(state.extraComposites || []).filter((x) => x.image).map((x) => figure(x.image, x.sheet.name || 'Sheet')),
+    ...(state.extraComposites || []).filter((x) => x.image).map((x) => figure(x.image, x.sheet.name || 'Image')),
   ];
   $('save-character-preview').replaceChildren(...(sheets.length ? sheets : [el('p', { className: 'muted small', textContent: 'Nothing is drawn yet: put on some parts first.' })]));
   $('save-character-dialog').showModal();
