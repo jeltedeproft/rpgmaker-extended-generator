@@ -1408,7 +1408,7 @@ try {
       await evaluate(`[...document.querySelectorAll('#part-list button')].find(b => b.textContent.startsWith('Clothing')).click()`);
       await sleep(800);
       const tabs = await evaluate(`[...document.querySelectorAll('#variant-tabs button')].map(b => b.textContent).join(',')`);
-      check('parts are split into sections per image', tabs.startsWith('All (') && ['Walk (', 'Damage (', 'Battler ('].every((t) => tabs.includes(t)), tabs);
+      check('parts are split into sections per image', tabs.startsWith('All parts (') && ['Walk (', 'Damage (', 'Battler ('].every((t) => tabs.includes(t)), tabs);
       const all = await evaluate(`document.querySelectorAll('#variants .variant, #other-variants .variant').length`);
       await evaluate(`[...document.querySelectorAll('#variant-tabs button')].find(b => b.textContent.startsWith('Damage')).click()`);
       await sleep(2500);
@@ -1737,13 +1737,13 @@ try {
     await evaluate(`(() => {
       document.getElementById('open-templates').click();
       window.__assetItems = document.querySelectorAll('#add-asset-items button').length;
-      [...document.querySelectorAll('#add-asset-items button')].find((b) => b.textContent.startsWith('IconSet')).click();
+      [...document.querySelectorAll('#add-asset-items button')].find((b) => b.textContent.startsWith('Icon set')).click();
     })()`);
     await sleep(1500);
     const assetSheet = await evaluate(`(() => {
       const n = window.__assetItems;
       const engines = document.querySelectorAll('.tpl-engines select').length;
-      const fig = [...document.querySelectorAll('#extra-previews figure')].some((f) => f.textContent.includes('IconSet'));
+      const fig = [...document.querySelectorAll('#extra-previews figure')].some((f) => f.textContent.includes('Icon set'));
       const rm = [...document.querySelectorAll('#template-grid button')].filter((b) => b.textContent === 'Remove').pop();
       rm?.click();
       document.getElementById('templates-dialog').close();

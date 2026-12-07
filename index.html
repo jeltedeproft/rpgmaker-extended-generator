@@ -28,7 +28,7 @@
       <div class="menu" id="save-menu">
         <button type="button" class="menu-button" id="save-menu-button" aria-haspopup="menu" aria-expanded="false" disabled>Save ▾</button>
         <div class="menu-list" role="menu" hidden>
-          <button type="button" class="menu-item" id="save-character" disabled title="Add current asset to the Gallery.">Save to Gallery…</button>
+          <button type="button" class="menu-item" id="save-character" disabled title="Add current asset to the Gallery.">Save to the Gallery…</button>
           <button type="button" class="menu-item" id="open-multi" disabled title="Compile a multi-image asset.">Save and Assemble…</button>
           <button type="button" class="menu-item" id="save-set" disabled title="Save a select group of currently used parts (with their colours) to use on other assets.">Save set…</button>
           <button type="button" class="menu-item" id="save-setup" disabled title="Keep user generated rules for how files are read. What assets are assigned, colour masks, new folders, sets, colours, rules, and all other options can be customised.">Save setup…</button>
@@ -107,14 +107,14 @@
       </div>
       <p id="piece-note" class="muted small" hidden>A part that has been split. Recolour it, move it, or turn it in Focus Mode.</p>
       <div id="editor-tabs" class="files-tabs editor-tabs" role="tablist" hidden></div>
-      <p id="focus-hint" class="muted small focus-hint">Squash and Stretch, and Image in Focus Mode (click the preview images in the right-hand panel).</p>
+      <p id="focus-hint" class="muted small focus-hint">Click preview image to enter Focus Mode to Squash and Stretch, and utilise other advanced options.</p>
       <div class="editor-body">
       <div class="editor-main">
       <div id="variant-tabs" class="files-tabs variant-tabs" data-tab="parts" hidden></div>
       <div id="tile-pictures-box" class="small muted tile-pictures" data-tab="parts" hidden title="Icons are small pictures that represent parts and their previewed recolour guesses.">Pictures
         <span id="tile-pictures" class="segmented" role="radiogroup">
           <button type="button" data-value="auto" role="radio" title="Icon, or part shown in the preview image after being recoloured.">Icon or Part (Recoloured)</button>
-          <button type="button" data-value="icons" role="radio" title="Always the Icon">Icon (Always)</button>
+          <button type="button" data-value="icons" role="radio" title="Always the Icon.">Icon (Always)</button>
           <button type="button" data-value="parts" role="radio" title="Always the part as shown in the preview.">Part (Always)</button>
         </span>
       </div>
@@ -496,7 +496,7 @@
             <label class="lock"><input type="checkbox" id="extract-fill" checked> Fill extracted space with neighbouring colours.</label>
             <label class="extract-row">Add as <select id="extract-part"></select></label>
             <label class="extract-row">Add remaining as <select id="extract-rest-part"></select></label>
-            <div class="extract-row"><button type="button" id="extract-add" class="primary">Add as parts</button><button type="button" id="extract-save" class="small-button" title="Both pictures as PNG files.">Save as PNG</button></div>
+            <div class="extract-row"><button type="button" id="extract-add" class="primary">Add as parts</button><button type="button" id="extract-save" class="small-button" title="Both pictures as PNG files.">Save to the Gallery</button></div>
             <div class="extract-row" id="extract-part-row"><span class="muted small" id="extract-part-text">Selected part:</span>
               <button type="button" id="extract-split" class="small-button" title="The highlighted pixels will be extracted as a part of its own.">Split off as its own part</button>
               <button type="button" id="extract-hide" class="small-button" title="The highlighted pixels will be hidden on this image.">Hide selection</button>
@@ -1024,7 +1024,7 @@
         <button value="close" class="small-button">Close</button>
       </div>
       <div class="files-tools">
-        <input id="pick-search" type="search" placeholder="Filter, e.g. p05 or a pack name">
+        <input id="pick-search" type="search" placeholder="Filter by name">
       </div>
       <div id="pick-list" class="variants pick-list"></div>
     </form>
@@ -1042,15 +1042,15 @@
       <canvas id="gradient-preview" width="256" height="16"></canvas>
       <div class="dialog-actions">
         <button value="cancel">Cancel</button>
-        <button value="ok" class="primary">Use this colour</button>
+        <button value="ok" class="primary">Use</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="adjust-dialog">
     <form method="dialog" class="gradient-form">
-      <h3 id="adjust-title">Adjust colour</h3>
-      <p class="muted small" id="adjust-note">Shift the chosen gradient to a colour the colour sheets don't have. The character updates as you slide.</p>
+      <h3 id="adjust-title">Adjust</h3>
+      <p class="muted small" id="adjust-note">Shift a chosen gradient. The image updates in real-time.</p>
       <div class="adjust-rows">
         <label>Hue <input type="range" id="adjust-hue" min="-180" max="180" step="1" value="0"><input type="number" id="adjust-hue-n" min="-180" max="180" step="1" value="0"> °</label>
         <label>Saturation <input type="range" id="adjust-saturation" min="0" max="200" step="1" value="100"><input type="number" id="adjust-saturation-n" min="0" max="200" step="1" value="100"> %</label>
@@ -1065,7 +1065,7 @@
       <div class="dialog-actions">
         <button value="reset" id="adjust-reset" type="button">Reset</button>
         <button value="cancel">Cancel</button>
-        <button value="ok" class="primary">Use this colour</button>
+        <button value="ok" class="primary">Use</button>
       </div>
     </form>
   </dialog>
@@ -1077,17 +1077,17 @@
         <h3>Accessibility</h3>
         <button value="close" class="small-button">Done</button>
       </div>
-      <p class="muted small">Kept in this browser, the same for every pack.</p>
+      <p class="muted small">Accessibility settings are remembered by PixMix.</p>
       <div class="view-grid">
         <label for="view-theme">Light or dark</label>
         <select id="view-theme">
-          <option value="system">Follow the system</option>
+          <option value="system">Use system setting</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
         <label for="view-accent">Accent colour</label>
-        <span class="view-pair"><select id="view-accent"></select> <input type="color" id="view-accent-custom" title="Your accent colour." hidden></span>
-        <label for="view-contrast" title="Text and lines in one colour on one background, with outlined buttons; the pictures keep their colours.">High contrast</label>
+        <span class="view-pair"><select id="view-accent"></select> <input type="color" id="view-accent-custom" title="The current accent colour." hidden></span>
+        <label for="view-contrast" title="Text in one colour on a contrasting background, with contrasting outlined buttons.">High contrast</label>
         <span class="view-pair"><select id="view-contrast"></select>
           <span id="view-hc-custom" class="view-pair" hidden>
             <label class="lock">Text <input type="color" id="view-hc-text"></label>
@@ -1095,7 +1095,7 @@
             <span id="view-hc-ratio" class="muted small"></span>
           </span>
         </span>
-        <label for="view-size" title="Text, buttons and pictures bigger.">UI size</label>
+        <label for="view-size" title="Change the size of the user interface.">UI size</label>
         <select id="view-size">
           <option value="1">Normal (100%)</option>
           <option value="1.25">Large (125%)</option>
@@ -1104,17 +1104,17 @@
         <span></span>
         <label class="lock"><input type="checkbox" id="view-bold"> Bold text</label>
         <span></span>
-        <label class="lock" title="The pictures on the left, the parts on the right."><input type="checkbox" id="view-left"> Left-handed: pictures on the left, parts on the right</label>
-        <label for="view-vision" title="See the pictures, part pictures and colours as someone with colour blindness does, to check your character reads well for them. Only on this screen: exports keep their colours.">See the pictures as with</label>
+        <label class="lock" title="When ticked the layout of parts and preview images are inverted."><input type="checkbox" id="view-left"> Left-handed mode</label>
+        <label for="view-vision" title="View images, parts, and colours in the same way as someone with a particular visual impairment would.">Visual setting</label>
         <select id="view-vision"></select>
       </div>
       <div class="dialog-actions">
-        <button type="button" id="view-reset" class="small-button" title="Light or dark, accent colour, high contrast and colour blindness back to standard.">Reset colours to standard</button>
+        <button type="button" id="view-reset" class="small-button" title="Accessibility settings return to PixMix defaults.">Reset to default</button>
       </div>
     </form>
   </dialog>
   <!-- When the colours picked make the page unreadable: a way out no setting can restyle. -->
-  <button type="button" id="view-emergency" hidden style="all: initial; position: fixed; z-index: 2147483647; left: 50%; top: 10px; transform: translateX(-50%); background: #ffd700; color: #000; font: bold 16px sans-serif; padding: 10px 16px; border: 3px solid #000; border-radius: 6px; cursor: pointer;">Can't read the screen? Click here to reset the colours</button>
+  <button type="button" id="view-emergency" hidden style="all: initial; position: fixed; z-index: 2147483647; left: 50%; top: 10px; transform: translateX(-50%); background: #ffd700; color: #000; font: bold 16px sans-serif; padding: 10px 16px; border: 3px solid #000; border-radius: 6px; cursor: pointer;">Can’t read the screen? Click here to reset the colours!</button>
   <svg width="0" height="0" style="position: absolute" aria-hidden="true">
     <filter id="vision-filter" color-interpolation-filters="linearRGB"><feColorMatrix id="vision-matrix" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>
   </svg>

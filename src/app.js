@@ -178,7 +178,7 @@ function busyDone() {
   $('busy').classList.add('done');
   $('busy-fill').classList.remove('indeterminate');
   $('busy-fill').style.width = '';
-  $('busy-label').textContent = '✓ Done: everything is loaded';
+  $('busy-label').textContent = '✓ Done: Everything was loaded';
   busy.timer = setTimeout(() => ($('busy').hidden = true), 4000);
   if (document.hidden) {
     document.title = `✓ Done · ${busy.title}`;
@@ -194,7 +194,7 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   state.lastPack = null;
   const pngs = entries.filter((e) => /\.png$/i.test(e.path));
   if (!pngs.length) {
-    toast('No PNG files found in that folder.');
+    toast('No PNG files were found in that folder.');
     return 0;
   }
   // The same folder opened twice (or a copy of it) would add every part again.
@@ -202,13 +202,13 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   // Files dropped by hand are always read (an earlier "Skip" for a folder doesn't apply to them).
   const twin = !loose && sameFolder(state.library.packs, keys);
   if (twin && !(await openAgainAnswer(packName, twin))) {
-    toast(`Skipped "${packName}": it has the same files as "${twin.pack.name}".`);
+    toast(`Skipped "${packName}": It has the same files as "${twin.pack.name}".`);
     return 0;
   }
   const partsBefore = state.library.variants.size;
   const gradientFilesBefore = state.library.gradientFiles.length;
   const texts = entries.filter((e) => TEXT_FILE_RE.test(e.path));
-  busyStep(`Opening "${packName}": reading ${pngs.length} file names`);
+  busyStep(`Opening "${packName}": Reading ${pngs.length} files.`);
   await nextFrame();
   const pack = addPack(state.library, packName, [...pngs, ...texts]);
   state.lastPack = pack;
@@ -220,7 +220,7 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   pack.presets = [];
   const jsons = entries.filter((x) => /\.json$/i.test(x.path)).slice(0, 200);
   for (const [i, e] of jsons.entries()) {
-    busyStep(`Opening "${packName}": reading character presets`, i, jsons.length);
+    busyStep(`Opening "${packName}": Reading asset and image presets.`, i, jsons.length);
     try {
       const text = await readText(e.src);
       const data = JSON.parse(text);
@@ -235,13 +235,13 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
     try {
       return { path: t.path, text: (await readText(t.src)).slice(0, 6000) };
     } catch {
-      return { path: t.path, text: '(could not read this file)' };
+      return { path: t.path, text: '(Could not read this file)' };
     }
   }));
   await applyCuts(pack.name, pngs);
   applyRememberedAssignments(pack.name);
   // Sprites named for one sheet but sized for another are read as the sheet they fit.
-  busyStep(`Opening "${packName}": checking picture sizes`);
+  busyStep(`Opening "${packName}": Checking picture sizes.`);
   const sprites = libraryFiles(state.library).filter((f) => f.pack === pack.name && f.role !== 'icon' && !f.layer.vxace && f.layer.sheet !== 'FG');
   await Promise.all(sprites.map(async (f) => {
     const ref = f.role === 'mask' ? f.layer.mask : f.layer.base;
@@ -261,7 +261,7 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   const addedParts = state.library.variants.size - partsBefore;
   const addedGradientFiles = state.library.gradientFiles.length - gradientFilesBefore;
 
-  busyStep(`Opening "${packName}": loading colours`);
+  busyStep(`Opening "${packName}": Loading colours.`);
   const newGradientFiles = { gradientFiles: state.library.gradientFiles.slice(state.loadedGradientFiles) };
   state.loadedGradientFiles = state.library.gradientFiles.length;
   const { gradients, errors } = await loadGradients(newGradientFiles);
@@ -271,14 +271,14 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   // Files still to assign count as something read: the folder is remembered, so after a reload
   // they are back in the "To assign" list.
   const toAssign = state.library.unrecognized.filter((u) => u.pack === pack.name).length;
-  const assignNote = toAssign ? ` ${toAssign} file${toAssign > 1 ? 's' : ''} to assign: see "Files…".` : '';
+  const assignNote = toAssign ? ` ${toAssign} file${toAssign > 1 ? 's' : ''} to assign: See "Files…".` : '';
   syncKnownBodies();
   if (pack.setup) offerSetup(pack);
   // Pictures dropped or picked by hand that aren't named like parts: show how each could be used.
   const asking = ask && toAssign > 0 && askLater(pack.name);
   if (!addedParts) {
     if (!asking) toast(toAssign
-      ? `No parts read from the names in "${pack.name}" yet.${assignNote}`
+      ? `No parts read from "${pack.name}" yet.${assignNote}`
       : `Nothing usable in "${pack.name}": ${unsupportedHint(addedGradientFiles)} See the import report.`, 12000);
     if (state.character) renderAll();
     else {
@@ -290,18 +290,18 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   // A mask goes with the image it fits, when two images have the same name.
   const pairs = maskPairs(state.library, pack.name);
   if (pairs.length) {
-    busyStep(`Opening "${packName}": matching colour masks`);
+    busyStep(`Opening "${packName}": Matching colour masks.`);
     await ensureLayers(pairs.flatMap((p) => [p.owner, p.other]));
     state.library.warnings.push(...fitMasks(pairs));
   }
   // Made colour masks last: the real ones are where they belong by now.
   for (const v of state.library.variants.values()) if (v.pack === pack.name) applyAutoMask(v);
-  busyStep(`Opening "${packName}": drawing the character`);
+  busyStep(`Opening "${packName}": Drawing image.`);
   ensureCharacter();
   checkLookalikes(pack.name).then(() => findSameFiles(pack.name, true)).catch((e) => console.error(e));
   offerFrameHints(pack.name);
   const gradientsShown = uniqueGradients(allGradients()).length;
-  toast(`Added "${pack.name}": ${addedParts} parts. Now ${state.library.variants.size} parts across ${state.library.bodyTypes.size} body type(s), ${gradientsShown} distinct colours.${assignNote}`, toAssign ? 8000 : 4000);
+  toast(`Added "${pack.name}": ${addedParts} parts. Now ${state.library.variants.size} parts across ${state.library.bodyTypes.size} asset type(s), ${gradientsShown} distinct colours.${assignNote}`, toAssign ? 8000 : 4000);
   showApp();
   renderAll();
   return addedParts;
@@ -346,7 +346,7 @@ function useSetup(data, packs) {
   showSheetOptions();
   renderSets();
   afterFilesChanged();
-  toast(`Using the setup "${data.name || 'setup'}": ${counts.files} file(s) read as set, ${counts.parts} colour mask(s), ${counts.sets} set(s)${characters.length ? `, ${characters.length} character(s) in the Gallery` : ''}.`, 8000);
+  toast(`Using the setup "${data.name || 'setup'}": ${counts.files} file(s) read as set, ${counts.parts} colour mask(s), ${counts.sets} set(s)${characters.length ? `, ${characters.length} asset(s) in the Gallery` : ''}.`, 8000);
 }
 
 /** The setup dialog keeps the setup in the Gallery ("keep") or downloads it ("export"). */
@@ -357,7 +357,7 @@ $('export-setup').addEventListener('click', () => openSetupDialog('export'));
 function openSetupDialog(mode) {
   setupMode = mode;
   $('setup-title').textContent = mode === 'keep' ? 'Save setup' : 'Export setup';
-  $('setup-ok').textContent = mode === 'keep' ? 'Keep in Gallery' : 'Save';
+  $('setup-ok').textContent = mode === 'keep' ? 'Keep in the Gallery' : 'Save';
   const packs = state.library.packs.map((p) => p.name);
   $('setup-packs').replaceChildren(...packs.map((name) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: name, checked: true }), ` ${name}`,
@@ -368,11 +368,11 @@ function openSetupDialog(mode) {
   const sets = state.settings.sets || [];
   $('setup-sets').replaceChildren(...(sets.length ? sets.map((s) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: s.name, checked: true }), ` ${s.name}`,
-  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save set adds them.' })]));
+  ])) : [el('span', { className: 'muted small', textContent: 'None yet. “Save set…” adds them.' })]));
   const characters = galleryEntries();
   $('setup-characters').replaceChildren(...(characters.length ? characters.map((c) => el('label', { className: 'lock' }, [
     el('input', { type: 'checkbox', value: c.id, checked: false }), ` ${c.name}`,
-  ])) : [el('span', { className: 'muted small', textContent: 'None yet: Save → Save to Gallery adds them.' })]));
+  ])) : [el('span', { className: 'muted small', textContent: 'None yet. “Save to the Gallery…” adds them.' })]));
   $('setup-pictures').checked = false;
   $('setup-dialog').showModal();
 }
@@ -388,14 +388,14 @@ $('setup-dialog').addEventListener('close', () => {
   const json = JSON.stringify(setup, null, 2);
   keepSetup(setup, 'saved', $('setup-pictures').checked ? { pictures: packs } : {});
   if (setupMode === 'keep') {
-    toast(`Kept the setup "${name}" in Gallery → Setups.`, 5000, { label: 'Show', run: () => openGallery('setups') });
+    toast(`Saved the setup “${name}” to the Gallery.`, 5000, { label: 'Show', run: () => openGallery('setups') });
     return;
   }
   if (!$('setup-pictures').checked) {
     downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(name)}.setup.json`);
     return;
   }
-  withBusy('Packing the setup', () => saveSetupZip(name, json, packs)).catch((err) => toast(`Could not save the zip: ${err.message}`));
+  withBusy('Packing the setup', () => saveSetupZip(name, json, packs)).catch((err) => toast(`Could not save the archive (.zip): ${err.message}`));
 });
 
 /**
@@ -421,7 +421,7 @@ async function saveSetupZip(name, json, packNames) {
   const top = packNameFromEntries(entries, '');
   files.push({ name: `${top ? `${top}/` : ''}${safeFileName(name)}.setup.json`, bytes: new TextEncoder().encode(json) });
   downloadBlob(new Blob([zipFiles(files)], { type: 'application/zip' }), `${safeFileName(name)}.zip`);
-  toast(`Saved ${safeFileName(name)}.zip: ${files.length - 1} file(s) and the setup. Others open it with Load pack.`, 7000);
+  toast(`Saved ${safeFileName(name)}.zip: ${files.length - 1} file(s) and the setup as a pack.`, 7000);
 }
 
 /** A zip (a shared setup, or a pack of parts): opened as a folder; just a setup applies to the open folders. */
@@ -431,7 +431,7 @@ async function openZip(file) {
   if (!entries.some((e) => /\.png$/i.test(e.path))) {
     const setupFile = entries.find((e) => /\.json$/i.test(e.path));
     const data = setupFile && JSON.parse(await readText(setupFile.src));
-    if (!isSetup(data)) throw new Error('it has no pictures and no setup');
+    if (!isSetup(data)) throw new Error('No images or setups detected!');
     useSetup(data, state.library.packs.map((p) => p.name));
     return;
   }
@@ -499,16 +499,16 @@ async function askHowToUse(files) {
     return;
   }
   const name = entry.path.split('/').pop();
-  $('use-title').textContent = `How do you want to use ${name}?`;
-  $('use-note').textContent = `${image.width} × ${image.height} px. Every way it could be used; the lines show the frames. Pick one.${rest.length ? ` ${rest.length} more after this one.` : ''}`;
+  $('use-title').textContent = 'Assign this part or asset.';
+  $('use-note').textContent = `${image.width} × ${image.height} px. Every way it could be used; the lines show the frames. Pick one.${rest.length ? ` ${rest.length} more in the queue.` : ''}`;
   $('use-skip-all').hidden = !rest.length;
   $('use-options').replaceChildren(...readingsOf(image.width, image.height, name).map((r) => {
-    const option = el('button', { type: 'button', className: `use-option${r.best ? ' best' : ''}`, title: r.best ? 'Best guess, from its size' : '' }, [
+    const option = el('button', { type: 'button', className: `use-option${r.best ? ' best' : ''}`, title: r.best ? 'Best guess based on detected size.' : '' }, [
       gridPicture(image, r.cols, r.rows),
       el('span', { textContent: r.label }),
       ...(r.standard || r.best ? [el('span', { className: 'use-tags' }, [
-        ...(r.standard ? [el('span', { className: 'use-standard', textContent: r.standard, title: `The ${r.standard} standard size.` })] : []),
-        ...(r.best ? [el('span', { className: 'use-best', textContent: 'best guess' })] : []),
+        ...(r.standard ? [el('span', { className: 'use-standard', textContent: r.standard, title: `The ${r.standard} default size.` })] : []),
+        ...(r.best ? [el('span', { className: 'use-best', textContent: 'Best guess' })] : []),
       ])] : []),
     ]);
     option.addEventListener('click', async () => {
@@ -542,7 +542,7 @@ function wearAssigned(entry, part, label) {
   const name = entry.path.split('/').pop();
   const v = libraryFiles(state.library).find((x) => x.pack === entry.pack && x.path === entry.path && x.role === 'image')?.variant;
   if (!v || !state.character || (v.bodyType !== state.character.bodyType && state.character.bodyType !== ALL_BODIES)) {
-    toast(`${name}: ${v?.bodyType || ''} ${part}, an asset. Wear it to see it on the ${label} sheet (under the preview).`, 9000);
+    toast(`${name}: ${v?.bodyType || ''} ${part}, an asset. Use it to see it on the ${label} preview image.`, 9000);
     return;
   }
   state.character.parts[v.part] = v.id;
@@ -550,7 +550,7 @@ function wearAssigned(entry, part, label) {
   withBusy(`Drawing ${name}`, async () => {
     await ensureVariants(variantsToDecode(state.character, state.library));
     renderAll();
-  }).then(() => toast(`${name}: worn as ${v.part}. It is on the ${label} sheet under the preview; click it for a close up.`, 9000));
+  }).then(() => toast(`${name}: used as ${v.part}. It is on the ${label} preview image.`, 9000));
 }
 
 /** The part an asset is assigned as, by its type. */
@@ -575,16 +575,16 @@ $('use-dialog').addEventListener('close', () => {
   const answer = $('use-dialog').returnValue;
   if (answer === 'next') askNext();
   else if (answer !== 'picked') {
-    if (useQueue.length) toast(`${useQueue.length + 1} file(s) left to assign: see Files → To assign.`);
+    if (useQueue.length) toast(`${useQueue.length + 1} file(s) left to assign. See “Files…” to assign.`);
     useQueue = [];
   }
 });
 
 /** Why a folder gave no parts, in words a user can act on. */
 function unsupportedHint(gradientFiles) {
-  if (gradientFiles) return `only colour sheets were found (${gradientFiles}); they've been added to the colour lists.`;
-  return 'no files are named like MV/MZ generator parts (FG_..., TV_..., SV_...) or VX Ace ones (Face/..., Mini/...). '
-    + 'XP and 2000/2003 sprites can be assigned by hand (Files → To assign); cut a 2000/2003 charset into its 8 characters first (Cut…).';
+  if (gradientFiles) return `Only gradients were found (${gradientFiles}); they've been added to the colour and colour slot lists.`;
+  return 'No files detected are named like RPG Maker generator parts. MV/MZ (FG_..., TV_..., SV_...) or VX Ace ones (Face/..., Mini/...). '
+    + 'RPG Maker XP and 2000/2003 sprites can be assigned in “Files…”.';
 }
 
 /** The Files menu: how many files wait to be assigned, and how many look-alikes there are. */
@@ -600,7 +600,7 @@ function setFilesLabel(toAssign = toAssignCount) {
   // look-alikes and notes are on their own menu items.
   const notes = [toAssign && `${toAssign} to assign`, alikeCount && `${alikeCount} look-alike${alikeCount === 1 ? '' : 's'}`, reportCount && `${reportCount} note${reportCount === 1 ? '' : 's'} in the import report`].filter(Boolean);
   $('files-menu-button').replaceChildren('Files', ...(toAssign ? [el('span', { className: 'count-badge', textContent: toAssign > 999 ? '999+' : String(toAssign) })] : []), ' ▾');
-  $('files-menu-button').title = notes.length ? notes.join(', ') : 'Files, look-alikes and the import report';
+  $('files-menu-button').title = notes.length ? notes.join(', ') : 'Files, look-alikes, and the import reports.';
 }
 
 /** Buttons that need a folder open (the Load menu works before: sample kit, sets). */
@@ -801,7 +801,7 @@ function renderSidebar() {
   const select = $('body-type');
   select.replaceChildren(
     ...(lib.bodyTypes.size > 1 && !lib.bodyTypes.has(ALL_BODIES)
-      ? [el('option', { value: ALL_BODIES, textContent: 'All body types', title: 'Every body type\'s parts in one list.' })] : []),
+      ? [el('option', { value: ALL_BODIES, textContent: 'All asset types', title: 'Every part from every asset type in one list.' })] : []),
     ...[...lib.bodyTypes.keys()].map((name) => el('option', { value: name, textContent: name })),
   );
   select.value = state.character.bodyType;
@@ -842,7 +842,7 @@ function renderSidebar() {
     }
     const open = openPartGroups.has(part) || selectedInside;
     const fold = el('span', { className: 'part-fold', role: 'button', textContent: `${open ? '▾' : '▸'} ${inside.length}`,
-      title: `${open ? 'Fold' : 'Show'} ${inside.length} more of ${part} (extra items and pieces).` });
+      title: `${open ? 'Fold' : 'Show'} ${inside.length} more of ${part}.` });
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
       if (openPartGroups.has(part) || selectedInside) {
@@ -858,7 +858,7 @@ function renderSidebar() {
   $('part-list').replaceChildren(...rows);
 
   renderSets();
-  const openPacks = el('button', { type: 'button', className: 'packs-head', textContent: 'Packs and Files', title: 'The packs and files you opened: take one out, or forget them all.' });
+  const openPacks = el('button', { type: 'button', className: 'packs-head', textContent: 'Packs and Files', title: 'The files you opened and the packs loaded.' });
   openPacks.addEventListener('click', () => openFilesDialog('packs'));
   $('packs').replaceChildren(openPacks, el('div', { className: 'packs-list' }, listedPacks().map((p) => el('div', { textContent: `• ${p.pack.name} (${filesText(p.count)})`, title: p.pack.name }))));
 }
@@ -885,10 +885,10 @@ function listedPacks() {
 
 /** The part editor's tabs: [id, label, what's in it]. "All" shows everything on one long page. */
 const EDITOR_TABS = [
-  ['parts', 'Parts', 'Pick the part'],
-  ['colours', 'Colours', 'Colours, colour masks and matching colours'],
-  ['images', 'Per image', 'Which picture the part uses on the portrait, walk, damage and battler'],
-  ['all', 'All', 'Everything on one page'],
+  ['parts', 'Parts', 'Choose your parts.'],
+  ['colours', 'Colours', 'Colours, colour masks, and colour matches.'],
+  ['images', 'Per image', 'Which image the part uses in the asset preview images.'],
+  ['all', 'All', 'Everything on one page.'],
 ];
 
 /** Shows the chosen tab of the part editor; tabs with nothing in them for this part are left out. */
@@ -898,8 +898,8 @@ function renderEditorTabs() {
     || (tab === 'parts' ? $('variants').children.length > 0 : [...editor.querySelectorAll(`[data-tab="${tab}"]`)].some((s) => !s.hidden));
   // On the Colours page: Colours are the ones the worn parts use, All every colour there is.
   const colours = state.selectedPart === ALL_COLOURS;
-  const available = EDITOR_TABS.filter(([id]) => has(id)).map(([id, label, title]) => (colours && id === 'colours' ? [id, label, 'The colours of the parts you wear']
-    : colours && id === 'all' ? [id, label, 'Every colour, also ones no part you wear uses yet: pick them now, they apply when you put such a part on'] : [id, label, title]));
+  const available = EDITOR_TABS.filter(([id]) => has(id)).map(([id, label, title]) => (colours && id === 'colours' ? [id, label, 'The colours of the parts in use.']
+    : colours && id === 'all' ? [id, label, 'Every colour, including ones no part is currently using.'] : [id, label, title]));
   const wanted = state.settings.editorTab || 'parts';
   // A tab this part doesn't have (a piece has no part list): the first that fits.
   const active = available.some(([id]) => id === wanted) ? wanted : ['parts', 'colours'].find(has);
@@ -973,13 +973,13 @@ async function renderEditor() {
     const counts = Object.fromEntries(SHEET_KEYS.map((s) => [s, [...imagesOf.values()].filter((list) => list.includes(s)).length]));
     const tab = counts[state.tileSheet] ? state.tileSheet : '';
     const shown = (v) => !tab || imagesOf.get(v).includes(tab);
-    const tabs = [['', `All (${imagesOf.size})`], ...SHEET_KEYS.filter((s) => counts[s]).map((s) => [s, `${SHEET_NAMES[s]} (${counts[s]})`])];
+    const tabs = [['', `All parts (${imagesOf.size})`], ...SHEET_KEYS.filter((s) => counts[s]).map((s) => [s, `${SHEET_NAMES[s]} (${counts[s]})`])];
     const styleCount = (s) => [...listed.own, ...listed.others].filter((v) => styleOf(v) === s).length;
-    const styleTabs = kinds.size > 1 ? [['', 'Both styles'], ['mvmz', `MV/MZ (${styleCount('mvmz')})`], ['vxace', `VX Ace (${styleCount('vxace')})`]] : [];
+    const styleTabs = kinds.size > 1 ? [['', 'VX Ace and MV/MZ styles'], ['mvmz', `MV/MZ (${styleCount('mvmz')})`], ['vxace', `VX Ace (${styleCount('vxace')})`]] : [];
     $('variant-tabs').hidden = tabs.length < 3 && !styleTabs.length;
     $('variant-tabs').replaceChildren(...(tabs.length < 3 ? [] : tabs).map(([s, label]) => {
       const b = el('button', { type: 'button', className: s === tab ? 'active' : '', textContent: label,
-        title: s ? `Only the ${part} parts that have a ${SHEET_NAMES[s].toLowerCase()} picture, shown as that picture` : `Every ${part} part` });
+        title: s ? `Only the ${part} parts that have a ${SHEET_NAMES[s].toLowerCase()} image` : `Every ${part} part` });
       b.addEventListener('click', () => {
         state.tileSheet = s;
         renderEditor();
@@ -987,7 +987,7 @@ async function renderEditor() {
       return b;
     }), ...(styleTabs.length ? [el('span', { className: 'tab-gap' })] : []), ...styleTabs.map(([s, label]) => {
       const b = el('button', { type: 'button', className: 'style-tab' + (s === style ? ' active' : ''), textContent: label,
-        title: s ? `Only the ${s === 'vxace' ? 'VX Ace' : 'MV/MZ'} parts (VX Ace parts are painted and drawn smaller)` : 'VX Ace and MV/MZ parts together' });
+        title: s ? `Only the ${s === 'vxace' ? 'VX Ace' : 'MV/MZ'} parts.` : 'VX Ace and MV/MZ parts together' });
       b.addEventListener('click', () => {
         state.settings.partStyle = s;
         saveSettings();
@@ -999,14 +999,14 @@ async function renderEditor() {
     $('tile-pictures-box').hidden = !!tab || ![...own, ...others].some((v) => v.icon);
     showTilePictures();
     for (const variant of own.filter(shown)) $('variants').append(variantTile(key, variant, sheets));
-    if (!$('variants').children.length) $('variants').append(el('p', { className: 'muted small', textContent: `No ${part} parts here${others.some(shown) ? ': see the other body types below' : ''}.` }));
+    if (!$('variants').children.length) $('variants').append(el('p', { className: 'muted small', textContent: `No ${part} parts here${others.some(shown) ? ': See the other asset types below' : ''}.` }));
     if (others.some(shown)) {
       $('other-bodies').hidden = false;
       // Folded away at first for every part; it stays open while you look at the same part.
       if (state.otherBodiesPart !== key) $('other-bodies').open = false;
       state.otherBodiesPart = key;
       const chosenThere = others.some((v) => v.id === state.character.parts[key]);
-      $('other-bodies-label').textContent = `Parts from other body types (${others.filter(shown).length})${chosenThere ? ': your choice is one of these' : ''}`;
+      $('other-bodies-label').textContent = `Parts from other asset types (${others.filter(shown).length})${chosenThere ? ': You chose one of these' : ''}`;
       for (const variant of others.filter(shown)) $('other-variants').append(variantTile(key, variant, sheets));
     }
     renderOffsets();
@@ -1042,7 +1042,7 @@ function variantTile(key, variant, sheets = undefined) {
   const label = variant ? variantLabel(state.library, variant, state.character.bodyType) : 'None';
   const vx = variant && styleOf(variant) === 'vxace' && state.library.packs.some((p) => p.format !== 'vxace');
   const tile = el('button', { className: 'variant' + (selected ? ' selected' : '') + (vx ? ' vx' : ''), title: variant ? `${label}${vx ? ' (VX Ace part)' : ''}
-${variant.id}${selected ? '\nWorn: click again to take it off' : ''}` : 'None' });
+${variant.id}${selected ? '\nCurrently using this part. Click it again to remove.' : ''}` : 'None' });
   const thumb = el('div', { className: 'placeholder', textContent: variant ? '?' : '∅' });
   // The variant on one line, where it's from (pack, body type) on the next: neither is cut short
   // to make room for the other.
@@ -1241,11 +1241,11 @@ function renderSheetParts() {
     const chosen = choice && choice !== HIDDEN && lib.variants.get(choice);
     const label = choice === HIDDEN ? 'Hidden'
       : chosen ? `Use ${variantLabel(lib, chosen, state.character.bodyType)}`
-        : `As chosen (${variant.pid}${ownHas ? '' : ': nothing here'})`;
+        : `Chosen part (${variant.pid}${ownHas ? '' : ': Nothing here!'})`;
     const shown = itemOnSheet(state.character, key, variant, sheet, lib);
     const drawable = shown && sheetLayers(shown, sheet, lib).length;
     const thumb = el('div', { className: 'placeholder', textContent: drawable ? '…' : '∅' });
-    const button = el('button', { type: 'button', className: 'sheet-pick', title: `What this part shows on the ${SHEET_NAMES[sheet].toLowerCase()} image: click to see the choices.` }, [
+    const button = el('button', { type: 'button', className: 'sheet-pick', title: `How this part is drawn on the ${SHEET_NAMES[sheet].toLowerCase()} preview image. Click to see more.` }, [
       thumb, el('span', { textContent: `${label} ▾` }),
     ]);
     if (drawable) {
@@ -1257,7 +1257,7 @@ function renderSheetParts() {
     button.addEventListener('click', () => openPickDialog(key, sheet));
     const blank = !state.character.hidden?.[key] && choice !== HIDDEN && !drawable;
     const note = blank
-      ? el('span', { className: 'blank', textContent: usable.length ? '⚠ blank: pick a stand-in' : '⚠ blank, no other picture' })
+      ? el('span', { className: 'blank', textContent: usable.length ? '⚠ Blank! Choose a stand-in!' : '⚠ Blank! No images!' })
       : el('span', { className: 'muted small', textContent: choice === HIDDEN ? 'hidden' : '' });
     rows.push(el('span', { textContent: SHEET_NAMES[sheet] }), button, note);
   }
@@ -1289,7 +1289,7 @@ async function setSheetChoice(key, sheet, value) {
 let picking = null;
 function openPickDialog(key, sheet) {
   picking = { key, sheet };
-  $('pick-title').textContent = `${key} on the ${SHEET_NAMES[sheet].toLowerCase()} image`;
+  $('pick-title').textContent = `${key} on the ${SHEET_NAMES[sheet].toLowerCase()} preview image`;
   $('pick-search').value = '';
   renderPickList();
   if (!$('pick-dialog').open) $('pick-dialog').showModal();
@@ -1319,7 +1319,7 @@ function renderPickList() {
   const query = $('pick-search').value.trim().toLowerCase();
   const ownHas = sheetLayers(variant, sheet, lib).length > 0;
   const tiles = [
-    pickTile(`As chosen (${variant.pid})`, ownHas ? `${variant.id}: its own picture.` : `${variant.id} has no picture here.`, !choice,
+    pickTile(`Chosen image (${variant.pid})`, ownHas ? `${variant.id}: its own picture.` : `${variant.id} has no picture here.`, !choice,
       () => (ownHas ? partThumbnail(key, variant, [sheet]) : Promise.resolve(null)), ''),
     ...usable
       .filter((v) => !query || `${variantLabel(lib, v, state.character.bodyType)} ${v.id}`.toLowerCase().includes(query))
@@ -5412,7 +5412,7 @@ async function drawMulti() {
   const { walk, face } = await makeMulti();
   if (token !== multiToken) return;
   const figure = (image, caption) => el('figure', {}, [toCanvas(image), el('figcaption', { className: 'muted small', textContent: `${caption} (${image.width} x ${image.height})` })]);
-  $('multi-preview').replaceChildren(...(walk ? [figure(walk, 'Walk sheets')] : []), ...(face ? [figure(face, 'Faces')] : []));
+  $('multi-preview').replaceChildren(...(walk ? [figure(walk, 'Walk')] : []), ...(face ? [figure(face, 'Face')] : []));
 }
 
 $('open-multi').addEventListener('click', () => {
@@ -5637,11 +5637,11 @@ function galleryCard(item, observer) {
   });
   const buttons = [use];
   if (item.id) {
-    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save to Gallery (or Keep current character) then updates this one.' });
+    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save to the Gallery… (or Keep current character) then updates this one.' });
     edit.addEventListener('click', async () => {
       await load();
       editingGalleryId = item.id;
-      toast(`Editing "${item.name}": Save → Save to Gallery updates it there.`, 6000);
+      toast(`Editing "${item.name}": Save → Save to the Gallery… updates it there.`, 6000);
     });
     const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Keep a copy of it in the Gallery, e.g. to change one of them.' });
     copy.addEventListener('click', () => {
@@ -5782,7 +5782,7 @@ function renderSetups() {
       const json = JSON.stringify(data, null, 2);
       const open = (s.pictures || []).filter((p) => state.library.packs.some((x) => x.name === p));
       if (open.length) {
-        withBusy('Packing the setup', () => saveSetupZip(s.name, json, open)).catch((err) => toast(`Could not save the zip: ${err.message}`));
+        withBusy('Packing the setup', () => saveSetupZip(s.name, json, open)).catch((err) => toast(`Could not save the archive (.zip): ${err.message}`));
         return;
       }
       downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(s.name)}.setup.json`);
@@ -6171,7 +6171,7 @@ function openAdjustDialog(slot, current, start = null, note = '') {
   adjusting = { slot, base, previous: current?.id ?? null };
   $('adjust-note').textContent = base === SOURCE_BASE
     ? 'Shift the colours this part is drawn in (no gradient needed). The character updates as you slide.'
-    : "Shift the chosen gradient to a colour the colour sheets don't have. The character updates as you slide.";
+    : "Shift a chosen gradient. The image updates in real-time.";
   $('adjust-title').textContent = `Adjust ${slotTitle(slot).toLowerCase()} colour`;
   $('adjust-name').value = `${base.label} (adjusted)`;
   setAdjustValues(start || (origin ? { hue: 0, saturation: 100, brightness: 100, ...current.adjust } : { hue: 0, saturation: 100, brightness: 100 }));
