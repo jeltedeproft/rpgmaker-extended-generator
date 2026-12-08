@@ -948,6 +948,10 @@ async function renderEditor() {
   $('sheet-parts-box').hidden = !worn || isPiece;
   if (worn && !isPiece) renderSheetParts();
   $('piece-note').hidden = !isPiece;
+  if (isPiece) {
+    $('piece-whole').textContent = `All of ${itemOfKey(key)}`;
+    $('piece-whole').title = `Choose the ${itemOfKey(key)}`;
+  }
   renderSplitBoxes();
 
   $('variants').replaceChildren();
@@ -1319,7 +1323,7 @@ function renderPickList() {
   const query = $('pick-search').value.trim().toLowerCase();
   const ownHas = sheetLayers(variant, sheet, lib).length > 0;
   const tiles = [
-    pickTile(`Chosen image (${variant.pid})`, ownHas ? `${variant.id}: its own picture.` : `${variant.id} has no picture here.`, !choice,
+    pickTile(`Chosen image (${variant.pid})`, ownHas ? `${variant.id}: Currently selected part.` : `${variant.id}: Nothing drawn on this preview image.`, !choice,
       () => (ownHas ? partThumbnail(key, variant, [sheet]) : Promise.resolve(null)), ''),
     ...usable
       .filter((v) => !query || `${variantLabel(lib, v, state.character.bodyType)} ${v.id}`.toLowerCase().includes(query))
@@ -1428,7 +1432,7 @@ function renderClip() {
   const own = scopedClip(entry, scope);
   const shown = clipIn(entry, scope);
   const others = selectedItems(state.character, state.library).map((i) => i.key).filter((k) => k !== itemOfKey(key));
-  const missing = shown?.by && !others.includes(shown.by) ? [el('option', { value: shown.by, textContent: `${shown.by} (not worn)` })] : [];
+  const missing = shown?.by && !others.includes(shown.by) ? [el('option', { value: shown.by, textContent: `${shown.by} (not used)` })] : [];
   $('clip-by').replaceChildren(...others.map((k) => el('option', { value: k, textContent: k })), ...missing);
   // A frame follows its sheet's choice, if it has one, else the one for all pictures.
   const sheetKey = scope?.[0].includes('|') && entry?.at?.[scope[0].split('|')[0]] ? scope[0].split('|')[0] : null;
@@ -1436,7 +1440,7 @@ function renderClip() {
   const widerName = sheetKey ? `the ${sheetLabel(sheetKey).toLowerCase()}` : 'all images';
   const follow = $('clip-mode').querySelector('[value="="]');
   follow.hidden = !scope;
-  follow.textContent = `For ${widerName}`;
+  follow.textContent = `As ${widerName}`;
   $('clip-mode').value = scope && !own ? '=' : own?.mode || '';
   if (shown?.by) $('clip-by').value = shown.by;
   $('clip-by').disabled = !others.length;
@@ -1447,7 +1451,7 @@ function renderClip() {
   const pictures = entry?.at ? Object.keys(entry.at).length : 0;
   $('clip-note').textContent = scope && !own
     ? `As for ${widerName}${wider?.mode ? `: ${CLIP_WORDS[wider.mode].toLowerCase()} ${wider.by}` : ': shown everywhere'}. Pick another choice to set it here only.`
-    : !scope && pictures ? `${pictures} picture(s) or frame(s) have a choice of their own (For: pick one to see it).` : '';
+    : !scope && pictures ? `${pictures} image(s) or frame(s) have more options (pick one to preview).` : '';
   renderCovers(others);
 }
 
@@ -1462,7 +1466,7 @@ function renderCovers(worn) {
   const own = partOfKey(itemOfKey(key));
   const others = [...worn, ...partNames(state.library, state.character.bodyType).filter((p) => p !== own && !worn.includes(p))];
   $('cover-box').hidden = !others.length;
-  $('cover-box').replaceChildren(el('span', { className: 'small', textContent: 'Clip Content (these only show inside it):', title: 'For a hood, hat, helmet or mask: the ticked parts only show inside its outline.' }), ...others.map((other) => {
+  $('cover-box').replaceChildren(el('span', { className: 'small', textContent: 'Clip Content:', title: 'Ticked parts only show inside its outline.' }), ...others.map((other) => {
     const scope = clipScope();
     const now = clipIn(clips[other], scope);
     const box = el('input', { type: 'checkbox', checked: now?.mode === 'inside' && now?.by === key });
@@ -1519,11 +1523,7 @@ function renderPieces() {
       renderEditor();
     });
     return b;
-  }), ...(pieces.length && state.selectedPart !== key ? [(() => {
-    const b = el('button', { type: 'button', className: 'small-button', textContent: `All of ${key}`, title: `Pick the whole ${key}` });
-    b.addEventListener('click', () => { state.selectedPart = key; renderSidebar(); renderEditor(); });
-    return b;
-  })()] : []));
+  }));
 }
 
 /** The pieces of a split item that were cut out by hand (Extract → Split off as a piece). */
@@ -1559,6 +1559,13 @@ function pieceLabel(key) {
   return `${item} - ${where}${alike > 1 ? (meta.cell ? ` - ${meta.n}` : ` ${meta.n}`) : ''}`;
 }
 
+// A piece picked: back to its whole part.
+$('piece-whole').addEventListener('click', () => {
+  state.selectedPart = itemOfKey(state.selectedPart);
+  renderSidebar();
+  renderEditor();
+});
+
 async function splitSelected(gap) {
   // A piece picked: its part is split again (a new gap).
   const key = itemOfKey(state.selectedPart);
@@ -1567,7 +1574,7 @@ async function splitSelected(gap) {
   const old = state.character.split?.[key];
   const split = makeSplit(state.character, state.library, key, gap, $('split-frames').checked, state.settings, handCuts(old));
   if (split.count < 2) {
-    toast(`${key} is on one picture only, in one piece: nothing to split. Cut a piece out by hand: close up → Extract → Split off as a piece.`);
+    toast(`${key} has nothing to split. Use the extract feature in Focus Mode to split parts manually.`);
     return;
   }
   (state.character.split ||= {})[key] = { ...split, ...(old?.links ? { links: old.links } : {}) };
@@ -1609,7 +1616,7 @@ async function splitAll(only = null) {
   keptWhole.clear();
   const { split, whole } = splitWorn(only);
   renderAll();
-  toast(split ? `Split ${split} part${split === 1 ? '' : 's'} into pieces${whole ? `; ${whole} ${whole === 1 ? 'is' : 'are'} one piece` : ''}.` : 'Every worn part is one piece already: nothing to split.');
+  toast(split ? `Split ${split} part${split === 1 ? '' : 's'} into pieces${whole ? `; ${whole} ${whole === 1 ? 'is' : 'are'} one part` : ''}.` : 'Every used part has nothing to split. Use the extract feature in Focus Mode to split parts manually.');
 }
 
 /**
@@ -1624,8 +1631,8 @@ function splitEverythingToggle() {
     renderSplitBoxes();
     if (box.checked) splitAll();
   });
-  return el('label', { className: 'lock', title: 'Every part you wear, of every kind, is split into pieces where transparent gaps separate it, now and whenever you pick, randomize or load one. The same tick box on every part. Joining a part keeps it whole.' },
-    [box, ' Split every part (all kinds)']);
+  return el('label', { className: 'lock', title: 'Every part used is split into individual parts where transparent gaps separate.' },
+    [box, ' Split every part']);
 }
 
 /** Split all of one kind of part (all the Eyes...): now, and the ones worn later. */
@@ -1637,7 +1644,7 @@ function splitPartToggle(part) {
     saveSettings();
     if (box.checked) splitAll((key) => partOfKey(key) === part);
   });
-  return el('label', { className: 'lock', title: every ? 'Split every part is ticked: every kind is split' : `Every ${part} you wear is split into pieces where transparent gaps separate it, now and whenever you pick, randomize or load one` },
+  return el('label', { className: 'lock', title: every ? 'Every part will be split when this is ticked.' : `Every ${part} used is split into individual parts where transparent gaps separate them.` },
     [box, ` Split all ${part} parts`]);
 }
 
@@ -1648,7 +1655,7 @@ function renderSplitBoxes() {
   const show = key !== ALL_COLOURS && itemOfKey(key) === key && !!state.character;
   box.hidden = !show;
   if (!show) return box.replaceChildren();
-  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part one piece again (and stop splitting them automatically).' });
+  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all parts', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part into one again (and stop splitting them automatically).' });
   join.addEventListener('click', joinAll);
   box.replaceChildren(splitPartToggle(partOfKey(key)), splitEverythingToggle(), join);
 }
@@ -1659,7 +1666,7 @@ function joinAll() {
     state.settings.splitEverything = false;
     delete state.settings.splitParts;
     saveSettings();
-    toast('Joined every part, and turned off splitting them automatically.');
+    toast('Re-joined every split part, and turned off splitting them automatically.');
   }
   for (const key of Object.keys(state.character.split || {})) {
     for (const piece of pieceKeys(state.character, key)) {

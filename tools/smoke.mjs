@@ -1122,7 +1122,7 @@ try {
     check('split all Eyes parts splits the eyes', pieces > 0, `${pieces} pieces`);
     await evaluate(eyesPage);
     await sleep(500);
-    await evaluate(`[...document.querySelectorAll('#split-boxes button')].find(b => b.textContent === 'Join all').click()`);
+    await evaluate(`[...document.querySelectorAll('#split-boxes button')].find(b => b.textContent === 'Join all parts').click()`);
     await sleep(1200);
     check('join all joins them again', (await evaluate(`document.querySelectorAll('#part-list button.piece').length`)) === 0);
     // Split every part: also the parts put on later.
@@ -1143,7 +1143,7 @@ try {
     check('split every part also splits parts worn later', before > 0 && eyesPieces > 1 && synced, `${before} pieces, then ${eyesPieces} for the new eyes, synced ${synced}`);
     await evaluate(eyesPage);
     await sleep(500);
-    await evaluate(`[...document.querySelectorAll('#split-boxes button')].find(b => b.textContent === 'Join all').click()`);
+    await evaluate(`[...document.querySelectorAll('#split-boxes button')].find(b => b.textContent === 'Join all parts').click()`);
     await sleep(1200);
     check('join all turns automatic splitting off', (await evaluate(`document.querySelectorAll('#part-list button.piece').length`)) === 0 && !(await evaluate(`document.querySelector('#split-boxes .split-everything').checked`)));
     // Colours: a tab per colour, All first; Recolour all only here.
