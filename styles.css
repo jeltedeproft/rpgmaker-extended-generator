@@ -726,7 +726,8 @@ html:has(#focus-dialog[open]) { overflow: hidden; }
 .focus-part-box:has(> :not([hidden])) { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
 .stretch-own { outline: 1px solid #ffd640; }
 #cover-box > span:first-child { flex-basis: 100%; }
-.focus-side .layer-panel h3, .focus-side .layer-panel > p.muted { display: none; }
+/* The close up is of one image: no heading or image dropdown over its layers. */
+.focus-side .layer-panel-head, .focus-side .layer-panel > p.muted { display: none; }
 #focus-note { display: none; }
 @media (max-width: 800px) { .focus-body { grid-template-columns: 1fr; } }
 #focus-note.warn { color: var(--accent); }

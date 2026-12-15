@@ -573,6 +573,7 @@ try {
         const btn = (t) => [...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === t);
         btn('+ Line across').click();
         await wait(300);
+        const gone = document.getElementById('layer-sheet').offsetParent === null && !btn('Save them (zip)') && !!btn('Add as alternate parts');
         const only = document.querySelector('#taller-panel .stretch-item label input');
         only.click();
         await wait(200);
@@ -587,9 +588,10 @@ try {
         const back = document.getElementById('walk-canvas').height === 48;
         document.getElementById('focus-taller').open = false;
         document.getElementById('focus-dialog').close();
-        return [layout, tall, own, back].join();
+        await wait(300);
+        return [layout, tall, own, back, gone, document.getElementById('layer-sheet').offsetParent !== null].join();
       })()`);
-      check('close up: Selected part and Squash and Stretch sections, no Visibility, Pieces or image dropdown; one frame stretched on its own', out === 'true,true,true,true', out);
+      check('close up: Selected part and Squash and Stretch sections, no Visibility, Pieces or image dropdown; one frame stretched on its own', out === 'true,true,true,true,true,true', out);
       await sleep(500);
     }
     // Per-frame width and height, and the setup's choices of what it holds.

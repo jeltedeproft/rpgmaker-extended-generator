@@ -7055,7 +7055,6 @@ function renderTaller() {
     el('div', { className: 'stretch-item' }, ['Body width ', pctOf((s) => s, 'width', 'How wide everything below the first line across is, around the middle: 100 = as it is'), ' %']),
     el('div', { className: 'stretch-item' }, [
       button('Add as alternate parts', 'Stretched copies of the worn parts (and their colour masks) join the part lists, e.g. Clothing "p11 (stretched)"', () => addStretchedParts().catch((err) => toast(`Could not add them: ${err.message}`))),
-      button('Save them (zip)', 'The stretched copies of the worn parts as files, to keep in your parts folder', () => saveStretchedParts().catch((err) => toast(`Could not save them: ${err.message}`))),
     ]),
     el('p', { className: 'muted small', textContent: 'Left: the frame with its lines, right: the result. Drag a line; Shift-drag bends it at that point (shoulders above the neck); click one and use the arrow keys (Shift: 10). Drag a box, or its corner to size it. Colour masks are stretched along.' }),
   );
@@ -7278,21 +7277,7 @@ async function addStretchedParts() {
     if (p?.entries) p.entries.push(...mine.map(({ path, src }) => ({ path, src })));
   }
   afterFilesChanged();
-  toast(`Added ${files.length} stretched picture${files.length > 1 ? 's' : ''} as alternates: "(${group})" in the part lists, e.g. p01 (${group}). Wearing them, turn squash and stretch off, or they are stretched twice. They last until the page is closed; "Save them (zip)" keeps them as files.`, 14000);
-}
-
-async function saveStretchedParts() {
-  if (!TALLER_SHEETS.some((s) => isStretched(stretchOf(s)))) {
-    toast('Nothing is stretched yet.');
-    return;
-  }
-  const files = await withBusy('Stretching the parts', () => stretchedPartFiles('stretched'));
-  if (!files.length) {
-    toast('None of the worn parts could be stretched.');
-    return;
-  }
-  const zip = zipFiles(await Promise.all(files.map(async (f) => ({ name: f.path, bytes: await fileBytes(f.src) }))));
-  downloadBlob(new Blob([zip], { type: 'application/zip' }), `${safeFileName(state.character.name || 'character')}_stretched_parts.zip`);
+  toast(`Added ${files.length} stretched picture${files.length > 1 ? 's' : ''} as alternates: "(${group})" in the part lists, e.g. p01 (${group}). Wearing them, turn squash and stretch off, or they are stretched twice. They last until the page is closed; to keep them, export the setup with their pack (Gallery → Setups).`, 14000);
 }
 
 // ---------- extract mode: a piece of a picture (e.g. the eyes) made a part of its own ----------
