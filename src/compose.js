@@ -649,7 +649,7 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
     const turned = !painted && turnedPiece(layer, item, piece);
     let base = turned || (painted && layer.base.pixels ? cellOf(layer.base, paintedIndex(paintedColour)) : layer.base.pixels);
     if (!base) {
-      problems.push(`${layer.base.path}: not decoded`);
+      problems.push(`${layer.base.path}: Not decoded.`);
       continue;
     }
     // Pixels marked by hand: hidden on this sheet (clip.cut), or cut out as a piece of their own.
@@ -672,7 +672,7 @@ export function composeSheet(sheet, character, library, gradientsById, settings)
     const maskRef = layer.paint || layer.mask;
     const mask = (turned && maskRef?.follow && maskRef.source?.pixels && maskRef.follow(maskRef.source.pixels, turned)) || (maskRef?.pixels ?? null);
     if (mask && (mask.width !== base.width || mask.height !== base.height)) {
-      problems.push(`${layer.mask.path}: mask is ${mask.width}x${mask.height}, image is ${base.width}x${base.height}`);
+      problems.push(`${layer.mask.path}: Colour mask is ${mask.width}x${mask.height} and image is ${base.width}x${base.height}.`);
     }
     // Colour sync: a VX Ace part with no painted colour picked takes the MV/MZ colour it follows
     // (a gradient, or a hue, saturation and brightness shift), over its whole picture.

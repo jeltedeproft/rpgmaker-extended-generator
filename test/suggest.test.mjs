@@ -182,7 +182,7 @@ test('readings say which standard their frame size is, and a face set is offered
   // A VX Ace character sheet: 8 characters of 32px frames.
   assert.equal(readingsOf(384, 256, 'Actor1.png').find((r) => r.use === 'cut' && r.cols === 4).standard, 'VX / VX Ace');
   // A VX Ace face set: 8 faces of 96 x 96.
-  const face = readingsOf(384, 192, 'Actor1_face.png').find((r) => /face set/.test(r.label));
+  const face = readingsOf(384, 192, 'Actor1_face.png').find((r) => /face set/i.test(r.label));
   assert.deepEqual([face.cols, face.rows, face.standard], [4, 2, 'VX / VX Ace']);
   assert.ok(!readingsOf(144, 192).some((r) => /RPG Maker/.test(r.label)));
 });

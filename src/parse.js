@@ -278,7 +278,7 @@ function addVxAce(library, packName, vx, path, src) {
     const variant = getVariant(library, packName, { bodyType, part: vx.part, pid: vx.pid, basePid: vx.pid });
     for (const l of vx.layers) {
       if (variant.layers.some((x) => x.sheet === vx.sheet && x.key === l.key)) {
-        library.warnings.push(`${path}: a second ${l.key} for ${vx.part} ${vx.pid}, keeping the first`);
+        library.warnings.push(`${path}: A second ${l.key} for ${vx.part} ${vx.pid} detected and excluded.`);
         continue;
       }
       variant.layers.push({
@@ -352,10 +352,10 @@ export function addPack(library, packName, entries) {
     }
     const parsed = readAs && parsePartPath(path.slice(0, path.length - fileName.length) + readAs);
     if (!parsed) {
-      library.unrecognized.push({ pack: name, path, src, reason: 'Name does not match TYPE_Part_pNN[_c].png' });
+      library.unrecognized.push({ pack: name, path, src, reason: 'The asset name does not match TYPE_Part_pNN[_c].png' });
       continue;
     }
-    library.warnings.push(`${path}: read as ${readAs}`);
+    library.warnings.push(`${path}: Image read as ${readAs}.`);
     library.readAs.set(`${name}|${path}`, { readAs, bodyType: parsed.bodyType, how: 'odd' });
     addParsed(library, name, parsed, path, src);
   }
@@ -439,7 +439,7 @@ export function libraryFiles(library) {
  * whose image is taken out goes to the list too. Variants left empty are removed.
  * @returns {{src:any}|null} the file, or null when it isn't in the library
  */
-export function unassignFile(library, packName, path, reason = 'Unassigned') {
+export function unassignFile(library, packName, path, reason = 'Asset unassigned') {
   const all = libraryFiles(library).filter((f) => f.pack === packName && f.path === path);
   if (!all.length) return library.unrecognized.find((u) => u.pack === packName && u.path === path) || null;
   // One file can be in several parts (a VX Ace file is read for Male and Female, its colours as
@@ -459,14 +459,14 @@ function takeOut(library, packName, { variant, layer, role }) {
     layer.base = null;
     if (layer.mask?.auto) layer.mask = null; // made from this image: it goes with it
     if (layer.mask) {
-      library.unrecognized.push({ pack: packName, path: layer.mask.path, src: layer.mask.src, reason: 'Its image was reassigned' });
+      library.unrecognized.push({ pack: packName, path: layer.mask.path, src: layer.mask.src, reason: 'Asset was reassigned' });
       layer.mask = null;
     }
   }
   variant.layers = variant.layers.filter((l) => l.base || l.mask);
   if (!variant.layers.some((l) => l.base) && !variant.icon) {
     for (const l of variant.layers) {
-      library.unrecognized.push({ pack: packName, path: l.mask.path, src: l.mask.src, reason: 'Its image was reassigned' });
+      library.unrecognized.push({ pack: packName, path: l.mask.path, src: l.mask.src, reason: 'Asset was reassigned' });
     }
     library.variants.delete(variant.id);
     const parts = library.bodyTypes.get(variant.bodyType)?.parts;
@@ -554,7 +554,7 @@ export function fixWrongSheets(library, packName) {
     const file = unassignFile(library, packName, f.path);
     if (!file || assignFile(library, packName, f.path, file.src, readAs, bodyType)) continue;
     library.readAs.set(`${packName}|${f.path}`, { readAs, bodyType, how: 'odd', bySize: true });
-    notes.push(`${f.path}: ${size.w}×${size.h}px is the size of a ${SHEETS[to].label.toLowerCase()} sheet, not a ${SHEETS[f.layer.sheet].label.toLowerCase()} one: read as ${readAs}`);
+    notes.push(`${f.path}: ${size.w}×${size.h}px is the size of a ${SHEETS[to].label.toLowerCase()} image, not ${SHEETS[f.layer.sheet].label.toLowerCase()}. Image read as ${readAs}.`);
   }
   return notes;
 }
@@ -640,7 +640,7 @@ export function attachWaitingMasks(library, packName) {
     const bodyType = image.variant.bodyType;
     if (assignFile(library, packName, u.path, u.src, readAs, bodyType)) continue;
     library.readAs.set(`${packName}|${u.path}`, { readAs, bodyType, how: 'odd' });
-    moved.push({ path: u.path, readAs, bodyType, text: `${u.path}: read as the colour mask of ${image.path}, the image of that name next to it` });
+    moved.push({ path: u.path, readAs, bodyType, text: `${u.path}: Read as the colour mask of ${image.path}.` });
   }
   const waiting = libraryFiles(library).filter((f) => f.pack === packName && f.role === 'mask' && !f.layer.base);
   for (const mask of waiting) {
@@ -651,7 +651,7 @@ export function attachWaitingMasks(library, packName) {
     const file = unassignFile(library, packName, mask.path);
     if (!file || assignFile(library, packName, mask.path, file.src, readAs, bodyType)) continue;
     library.readAs.set(`${packName}|${mask.path}`, { readAs, bodyType, how: 'odd' });
-    moved.push({ path: mask.path, readAs, bodyType, text: `${mask.path}: was waiting for an image, now the colour mask of ${image.path}` });
+    moved.push({ path: mask.path, readAs, bodyType, text: `${mask.path}: Image in queue is now the colour mask of ${image.path}.` });
   }
   return moved;
 }
@@ -664,7 +664,7 @@ export function restoreToAssign(library, packName, path) {
   const i = library.removed.findIndex((u) => u.pack === packName && u.path === path);
   if (i === -1) return null;
   const [{ src }] = library.removed.splice(i, 1);
-  const entry = { pack: packName, path, src, reason: 'Put back to reassign' };
+  const entry = { pack: packName, path, src, reason: 'Excluded to reassign' };
   library.unrecognized.push(entry);
   return entry;
 }
@@ -684,7 +684,7 @@ function filledLayer(library, name, parsed) {
 
 function addParsed(library, name, parsed, path, src) {
   if (parsed.unknownSuffixes.length) {
-    library.warnings.push(`${path}: ignored suffix ${parsed.unknownSuffixes.join(', ')}`);
+    library.warnings.push(`${path}: Suffix ignored ${parsed.unknownSuffixes.join(', ')}.`);
   }
   // A second image for the same layer (e.g. "FG_FrontHair_p17_c1].png", a slightly different
   // headband next to FG_FrontHair_p17_c1.png) becomes an alternate: "p17 (alt)". It replaces that
@@ -694,7 +694,7 @@ function addParsed(library, name, parsed, path, src) {
     for (let n = 1; filledLayer(library, name, parsed); n++) {
       parsed = { ...parsed, pid: withTag(original, n > 1 ? `alt ${n}` : 'alt'), alt: true };
     }
-    library.warnings.push(`${path}: a second image for ${original} ${parsed.layer}, added as ${parsed.pid}`);
+    library.warnings.push(`${path}: An alternative image for ${original} ${parsed.layer}, added as ${parsed.pid}.`);
   }
 
   const variant = getVariant(library, name, parsed);
@@ -718,7 +718,7 @@ function addParsed(library, name, parsed, path, src) {
     if (layer.mask && !layer.mask.auto) (library.spareMasks ||= []).push({ pack: name, path, src });
     else layer.mask = { src, pixels: null, path };
   } else {
-    if (layer.base) library.warnings.push(`${path}: duplicate layer, keeping the first`);
+    if (layer.base) library.warnings.push(`${path}: Duplicate layer detected and excluded.`);
     else {
       layer.base = { src, pixels: null, path };
       layer.slotId = parsed.slotId;
@@ -763,7 +763,7 @@ export function fitMasks(pairs) {
     if (fits <= own + 0.1) continue;
     other.mask = mask;
     owner.mask = null;
-    moved.push(`${mask.path}: fits ${other.base.path} better than ${owner.base.path}, so it is its colour mask`);
+    moved.push(`${mask.path}: Fits ${other.base.path} better than ${owner.base.path}, so it is its colour mask.`);
   }
   return moved;
 }
@@ -790,7 +790,7 @@ function claimSpareMasks(library, name) {
       layer.mask = { src: mask.src, pixels: null, path: mask.path };
     }
   }
-  for (const m of spare) library.warnings.push(`${m.path}: duplicate mask, keeping the first`);
+  for (const m of spare) library.warnings.push(`${m.path}: Duplicate colour mask detected and excluded.`);
 }
 
 /** Masks without a base image can't be drawn: drop them (with a warning). */
@@ -802,7 +802,7 @@ function finishPack(library, name) {
         if (variant.pack !== name) continue;
         variant.layers = variant.layers.filter((l) => {
           if (!l.base && !l.warned) {
-            library.warnings.push(`${l.mask.path}: mask has no matching base image`);
+            library.warnings.push(`${l.mask.path}: Colour mask has no matching image.`);
             l.warned = true;
           }
           return !!l.base;

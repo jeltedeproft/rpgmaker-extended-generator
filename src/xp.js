@@ -68,11 +68,11 @@ export function walkToRm2k(image) {
  * is read (layout, on the picture's ref), how it is made from a walk sheet, and its name.
  */
 export const WALK_LAYOUTS = {
-  XP: { layout: 'xp', toWalk: xpToWalk, fromWalk: walkToXp, label: 'Walk, RPG Maker XP', note: 'RPG Maker XP, 4 x 4 frames' },
-  RM2K: { layout: 'rm2k', toWalk: rm2kToWalk, fromWalk: walkToRm2k, label: 'Walk, RPG Maker 2000/2003', note: 'RPG Maker 2000/2003, rows up, right, down, left' },
+  XP: { layout: 'xp', toWalk: xpToWalk, fromWalk: walkToXp, label: 'Top-view (RPG Maker XP)', note: 'RPG Maker XP (4 x 4 frames)' },
+  RM2K: { layout: 'rm2k', toWalk: rm2kToWalk, fromWalk: walkToRm2k, label: 'Top-view (RPG Maker 2000/2003)', note: 'RPG Maker 2000/2003 (Rows up, right, down, and left)' },
   // 8 directions: the walk rows, then the diagonals (dir8.js). Made in app.js: the diagonals are
   // drawn from each part's own diagonal rows, so there is no fromWalk.
-  DIR8: { layout: 'dir8', toWalk: (image) => split8(image).walk, fromWalk: null, label: 'Walk, 8 directions', note: '8 directions: down, left, right, up, down-left, down-right, up-left, up-right' },
+  DIR8: { layout: 'dir8', toWalk: (image) => split8(image).walk, fromWalk: null, label: 'Top-view (8 directions)', note: '8 directions: down, left, right, up, down-left, down-right, up-left, up-right' },
 };
 const BY_LAYOUT = Object.fromEntries(Object.values(WALK_LAYOUTS).map((w) => [w.layout, w]));
 

@@ -15,12 +15,12 @@ import { walkToXp, walkToRm2k } from './xp.js';
 
 /** [id, label] in the order offered; the first is the preset. */
 export const EXPORT_TARGETS = [
-  ['mz', 'RPG Maker MV / MZ'],
-  ['vx', 'RPG Maker VX / VX Ace'],
+  ['mz', 'RPG Maker MV/MZ'],
+  ['vx', 'RPG Maker VX/VX Ace'],
   ['xp', 'RPG Maker XP'],
-  ['rm2k', 'RPG Maker 2000 / 2003'],
-  ['unite', 'RPG Maker Unite (zip)'],
-  ['any', 'Other engines (plain sprite sheets)'],
+  ['rm2k', 'RPG Maker 2000/2003'],
+  ['unite', 'RPG Maker Unite'],
+  ['any', 'Other engines'],
 ];
 
 /** The target for a saved choice ("rm" was MV/MZ and the older ones together). */
@@ -28,12 +28,12 @@ export const targetOf = (id) => (EXPORT_TARGETS.some(([t]) => t === id) ? id : '
 
 /** Where the files go, per target, for the export's help text. */
 export const TARGET_HELP = {
-  mz: 'Walk sheets are saved as $name.png (one character; with $ any size works) for img/characters, battlers for img/sv_actors, portraits (144 x 144) for img/faces.',
-  vx: 'Walk and damage sheets as $name.png for Graphics/Characters (with $ any size works), portraits made 96 x 96 for Graphics/Faces. VX and VX Ace have no side view battlers: the battler is left out.',
-  xp: 'Walk sheets as name.png with XP\'s 4 x 4 frames (it stands on the first) for Graphics/Characters. XP has no faces and its battlers are front view pictures: portrait, damage and battler are left out.',
-  rm2k: 'A charset (288 x 256: the character in the first of 8 places, frames 24 x 32) for CharSet, and a faceset (192 x 192: the face, 48 x 48, in the first of 16 places) for FaceSet, in 256 colours as 2000 and 2003 need. Damage and battler are left out: their battle sets have other poses.',
-  unite: 'A zip with a folder per sheet: one picture per animation, its frames side by side, as RPG Maker Unite\'s asset manager takes them.',
-  any: 'The sheets as they are, for any engine: name_portrait.png, name_walk.png (3 frames across, rows down, left, right, up), name_damage.png and name_battler.png.',
+  mz: 'Top-view images are exported as $name.png.',
+  vx: 'Top-view images are exported as $name.png. RPG Maker VX/VX Ace typically doesn’t use Side-view battlers.',
+  xp: 'Top-view images are exported as name.png. RPG Maker XP typically doesn’t use Faces or Side-view battlers.',
+  rm2k: 'Top-view images are exported as name.png. RPG Maker 2000/2003 typically doesn’t use Damage or Side-view battlers.',
+  unite: 'All images in the archive are separated by folder, with one image per animation.',
+  any: 'The images are not formatted to fit any preset.',
 };
 
 /** Whether the "!" (no 6-pixel lift) choice means anything for this target. */
@@ -82,7 +82,7 @@ const isWalkGrid = (frame) => frame.cols === 3 && frame.rows === 4;
 
 /**
  * One sheet as the target engine reads it: {image, file, indexed?} (indexed: save in 256 colours),
- * or {skip: reason} when the engine has no such picture or can't read this one.
+ * or {skip: true} when the engine has no such picture or can't read this one.
  * @param {string} target see EXPORT_TARGETS
  * @param {'FG'|'TV'|'TVD'|'SV'} key the sheet
  * @param {{w:number, h:number, cols:number, rows:number}} frame its frames
@@ -96,19 +96,19 @@ export function exportSheet(target, key, image, frame, name, { noShift = false }
     return { image, file: `${name}_${{ FG: 'portrait', TV: 'walk', TVD: 'damage', SV: 'battler' }[key]}.png` };
   }
   if (target === 'vx') {
-    if (key === 'SV') return { skip: 'VX and VX Ace have no side view battlers' };
+    if (key === 'SV') return { skip: true };
     if (key === 'FG') return { image: image.width === 96 && image.height === 96 ? image : fitFrames(image, one, 96, 96), file: `${name}_face.png` };
     return { image, file: key === 'TV' ? dollar : `${noShift ? '!' : ''}$${name}_damage.png` };
   }
   if (target === 'xp') {
-    if (key !== 'TV') return { skip: { FG: 'XP has no faces', TVD: 'XP has no damage sheets', SV: 'XP battlers are front view pictures' }[key] };
-    if (!isWalkGrid(frame)) return { skip: 'XP walks need 4 directions of 3 frames' };
+    if (key !== 'TV') return { skip: true };
+    if (!isWalkGrid(frame)) return { skip: true };
     return { image: walkToXp(image), file: `${name}.png` };
   }
   if (target === 'rm2k') {
     if (key === 'FG') return { image: inFirstPlace(fitFrames(image, one, 48, 48), 192, 192), file: `${name}_faceset.png`, indexed: true };
-    if (key !== 'TV') return { skip: key === 'SV' ? '2003 battle sets have their own poses' : '2000 and 2003 have no damage sheets' };
-    if (!isWalkGrid(frame)) return { skip: '2000 and 2003 walks need 4 directions of 3 frames' };
+    if (key !== 'TV') return { skip: true };
+    if (!isWalkGrid(frame)) return { skip: true };
     const small = frame.w === 24 && frame.h === 32 ? image : fitFrames(image, frame, 24, 32);
     return { image: inFirstPlace(walkToRm2k(small), 288, 256), file: `${name}_charset.png`, indexed: true };
   }

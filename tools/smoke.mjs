@@ -140,7 +140,7 @@ try {
     await evaluate(`document.querySelector('#adjust-dialog button[value="cancel"]').click()`);
     await sleep(300);
   }
-  // Duplicate and delete a colour; Reset colours to default brings a deleted one back.
+  // Duplicate and delete a colour; Reset default colours brings a deleted one back.
   {
     const hairSlot = `[...document.querySelectorAll('#slots .slot')].find(w => /^Hair$/.test(w.querySelector('.slot-head').textContent.trim()))`;
     await evaluate(`${hairSlot}.querySelector('.swatch:not(.add)').click()`);
@@ -149,7 +149,7 @@ try {
     const before = await own();
     await evaluate(`[...${hairSlot}.querySelectorAll('.swatch.add')].find(b => b.textContent === 'Duplicate').click()`);
     await sleep(800);
-    check('a colour can be duplicated', (await own()) === before + 1 && await evaluate(`${hairSlot}.textContent.includes('Your colours')`), `${before} -> ${await own()}`);
+    check('a colour can be duplicated', (await own()) === before + 1 && await evaluate(`${hairSlot}.textContent.includes('Chosen colours')`), `${before} -> ${await own()}`);
     await evaluate(`[...${hairSlot}.querySelectorAll('.swatch.add')].find(b => b.textContent === 'Delete').click()`);
     await sleep(800);
     check('your colour can be deleted', (await own()) === before && await evaluate(`${hairSlot}.querySelector('.swatch.source').classList.contains('selected')`));
@@ -157,8 +157,8 @@ try {
     await sleep(500);
     await evaluate(`[...${hairSlot}.querySelectorAll('.swatch.add')].find(b => b.textContent === 'Delete').click()`);
     await sleep(800);
-    check('a colour of the colour sheets can be deleted', (await own()) === before - 1 && await evaluate(`/Reset colours to default/.test(${hairSlot}.textContent)`));
-    await evaluate(`[...${hairSlot}.querySelectorAll('.swatch.add')].find(b => b.textContent.startsWith('Reset colours')).click()`);
+    check('a colour of the colour sheets can be deleted', (await own()) === before - 1 && await evaluate(`/Reset default colours/.test(${hairSlot}.textContent)`));
+    await evaluate(`[...${hairSlot}.querySelectorAll('.swatch.add')].find(b => b.textContent.startsWith('Reset default colours')).click()`);
     await sleep(800);
     check('reset colours to default brings it back', (await own()) === before);
   }
@@ -615,7 +615,7 @@ try {
         const options = [...f.options].map((o) => o.value).join();
         const preset = f.value;
         f.value = 'rm2k'; f.dispatchEvent(new Event('change'));
-        const rm2k = document.getElementById('export-shift-box').hidden && /charset/.test(document.getElementById('export-help-text').textContent);
+        const rm2k = document.getElementById('export-shift-box').hidden && /2000.2003/.test(document.getElementById('export-help-text').textContent);
         f.value = 'mz'; f.dispatchEvent(new Event('change'));
         const mz = !document.getElementById('export-shift-box').hidden;
         document.getElementById('export-dialog').close();
@@ -850,7 +850,7 @@ try {
       await sleep(800);
       await evaluate(`(() => { const p = document.getElementById('assign-part'); p.value = 'AccC'; p.dispatchEvent(new Event('input')); document.getElementById('assign-remember').checked = false; })()`);
       check('assign dialog previews the name', (await evaluate(`document.getElementById('assign-result').textContent`)).includes('_AccC_p'));
-      check('a new part name is said to be new', await evaluate(`document.getElementById('assign-part-chips').textContent.includes('will be a new part')`));
+      check('a new part name is said to be new', await evaluate(`document.getElementById('assign-part-chips').textContent.includes('will be added as a new part')`));
       await evaluate(`(() => { const p = document.getElementById('assign-part'); p.value = ''; p.dispatchEvent(new Event('input')); })()`);
       check('every part can be clicked under the Part field', await evaluate(`document.querySelectorAll('#assign-part-chips .chip').length >= 6`));
       await evaluate(`[...document.querySelectorAll('#assign-part-chips .chip')].find(b => b.textContent === 'Cloak').click()`);
@@ -1201,7 +1201,7 @@ try {
       await sleep(1000);
       check('unhide', (await evaluate(faceSig)) === beforeHide);
     }
-    // Adjust: shift a chosen colour's hue, previewed live, kept under "Your colours".
+    // Adjust: shift a chosen colour's hue, previewed live, kept under "Chosen colours".
     {
       const beforeAdjust = await evaluate(faceSig);
       await evaluate(`[...document.querySelectorAll('.slot .swatch.add')].find(b => b.textContent.startsWith('Hue') && !b.disabled).click()`);
@@ -1814,7 +1814,7 @@ try {
       const rows = document.querySelectorAll('#credit-list .credit');
       const lines = document.querySelectorAll('#credit-list .credit input[type="text"]').length;
       const side = document.querySelectorAll('#packs .packs-list div').length;
-      const unused = [...rows].some((r) => r.textContent.includes('Not used by this character'));
+      const unused = [...rows].some((r) => r.textContent.includes('Not used by this asset'));
       document.getElementById('files-dialog').close();
       return [rows.length, lines, side, unused].join();
     })()`);

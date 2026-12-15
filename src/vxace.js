@@ -31,9 +31,9 @@ const SHARED_SLOT = {
  * "painted:N" (cell N, counting from 0); no colour = the first cell.
  */
 export const PAINTED_SLOTS = [
-  { id: 'vx:skin', label: 'Skin tone', rgb: 0xf2c09a, count: 4 },
-  { id: 'vx:hair', label: 'Hair colour', rgb: 0x8a5a30, count: 8 },
-  { id: 'vx:eyes', label: 'Eye colour', rgb: 0x3060c0, count: 8 },
+  { id: 'vx:skin', label: 'Skin', rgb: 0xf2c09a, count: 4 },
+  { id: 'vx:hair', label: 'Hair', rgb: 0x8a5a30, count: 8 },
+  { id: 'vx:eyes', label: 'Eye', rgb: 0x3060c0, count: 8 },
   ...['Clothing', 'Cloak', 'AccA', 'AccB', 'Glasses', 'BeastEars', 'FacialMark', 'Tail', 'Wing'].map((part) => ({
     id: `vx:${part}`, label: `${part} colour`, rgb: 0x9a9aa8, count: 8,
   })),

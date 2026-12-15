@@ -14,7 +14,7 @@ import { SHEET_KEYS, PART_SHEETS } from './format.js';
 export const CHARACTER_FILE_VERSION = 3;
 
 export function createCharacter(bodyType) {
-  return { name: 'New character', bodyType, parts: {}, colors: {}, offsets: {}, itemColors: {}, split: {} };
+  return { name: 'New asset', bodyType, parts: {}, colors: {}, offsets: {}, itemColors: {}, split: {} };
 }
 
 /** Item keys worn for a part, first item first: ["AccA", "AccA 2", ...]. */
@@ -478,7 +478,7 @@ export function fromGeneratorSettings(data, library, gradients = [], name = 'Cha
   const wanted = String(data.gender || '').toLowerCase();
   const bodyType = [...library.bodyTypes.keys()].find((b) => b.toLowerCase() === wanted)
     || [...library.bodyTypes.keys()][0];
-  if (bodyType?.toLowerCase() !== wanted) missing.push(`body type ${data.gender}`);
+  if (bodyType?.toLowerCase() !== wanted) missing.push(`Asset type ${data.gender}`);
   const partByLower = new Map(PART_ORDER.map((p) => [p.toLowerCase(), p]));
   for (const p of library.bodyTypes.get(bodyType)?.parts.keys() || []) partByLower.set(p.toLowerCase(), p);
 
@@ -537,13 +537,13 @@ export function deserializeCharacter(json, library, gradients = [], fileName = '
   if (isGeneratorSettings(data)) {
     return fromGeneratorSettings(data, library, gradients, fileName.replace(/\.json$/i, '') || 'Character');
   }
-  if (data.format !== 'rpgmaker-xgen-character') throw new Error('Not a character file');
-  if (data.version > CHARACTER_FILE_VERSION) throw new Error('Character file is from a newer version');
+  if (data.format !== 'rpgmaker-xgen-character') throw new Error('Not an asset.');
+  if (data.version > CHARACTER_FILE_VERSION) throw new Error('Asset is from a newer version.');
 
   const saved = data.character;
   const missing = [];
   const bodyType = library.bodyTypes.has(saved.bodyType) || saved.bodyType === ALL_BODIES ? saved.bodyType : [...library.bodyTypes.keys()][0];
-  if (bodyType !== saved.bodyType) missing.push(`body type ${saved.bodyType}`);
+  if (bodyType !== saved.bodyType) missing.push(`Asset type ${saved.bodyType}`);
 
   const character = {
     name: saved.name || 'Character',

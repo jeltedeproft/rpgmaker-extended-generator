@@ -149,7 +149,7 @@ export function recommendColours(slotId, gradients, words = [], count = 4) {
   }
   if (target === null && slotId in SLOT_COLOUR) {
     target = SLOT_COLOUR[slotId];
-    why = 'usual colour of this slot';
+    why = 'Usual colour slot';
   }
   if (target === null) return null;
   const cats = preferredCategories(slotId);

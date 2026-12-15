@@ -13,5 +13,5 @@ test('zips made elsewhere: deflated files are unpacked, folders and __MACOSX lef
   const zip = Uint8Array.from(atob('UEsDBBQAAAAIAPdBe10AAAAAAgAAAAAAAAAFAAAAUGFjay8DAFBLAwQUAAAACAD3QXtd41E9jQoAAAAXAAAACgAAAFBhY2svYS50eHTLSM3JyVfIQCcBUEsDBBQAAAAIAPdBe105nPsGBgAAAAQAAAAVAAAAX19NQUNPU1gvUGFjay8uX2EudHh0yyrNywYAUEsBAhQAFAAAAAgA90F7XQAAAAACAAAAAAAAAAUAAAAAAAAAAAAQAP1BAAAAAFBhY2svUEsBAhQAFAAAAAgA90F7XeNRPY0KAAAAFwAAAAoAAAAAAAAAAAAAAIABJQAAAFBhY2svYS50eHRQSwECFAAUAAAACAD3QXtdOZz7BgYAAAAEAAAAFQAAAAAAAAAAAAAAgAFXAAAAX19NQUNPU1gvUGFjay8uX2EudHh0UEsFBgAAAAADAAMArgAAAJAAAAAAAA=='), (c) => c.charCodeAt(0));
   const files = await unzip(zip);
   assert.deepEqual(files.map((f) => [f.name, new TextDecoder().decode(f.bytes)]), [['Pack/a.txt', 'hello hello hello hello']]);
-  await assert.rejects(unzip(new Uint8Array(40)), /not a zip/);
+  await assert.rejects(unzip(new Uint8Array(40)), /Not an archive/);
 });

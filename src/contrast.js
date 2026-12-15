@@ -3,13 +3,13 @@
 
 export const CONTRASTS = {
   off: ['Off'],
-  auto: ['Automatic black / white'],
+  auto: ['Automatic (black on white or white on black)'],
   accent: ['Accent colour'],
   yellowBlack: ['Yellow on black', '#ffff00', '#000000'],
   blackYellow: ['Black on yellow', '#000000', '#ffff00'],
   blueWhite: ['Blue on white', '#000080', '#ffffff'],
   whiteBlue: ['White on blue', '#ffffff', '#000080'],
-  custom: ['Your own colours…'],
+  custom: ['Chosen colours…'],
 };
 export const hexToRgb = (hex) => {
   const v = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim())?.[1];

@@ -16,12 +16,12 @@ export const PROFILE_SIZE = 12;
 export function guessSheet(width, height, fileName = '') {
   // "$Name.png" (or "!$Name.png"): one character of any size, 3 x 4 frames (RPG Maker's big sprites).
   if (/^!?\$/.test(fileName) && width % 3 === 0 && height % 4 === 0) {
-    return { sheet: 'TV', why: `"$" at the start of the name: one character, 3×4 frames of ${width / 3}×${height / 4}px` };
+    return { sheet: 'TV', why: `The name starts with “$”: One image, 3×4 frames of ${width / 3}×${height / 4}px` };
   }
   for (const [sheet, s] of Object.entries(DEFAULT_SIZE)) {
-    if (s.w === width && s.h === height) return { sheet, why: `${width}×${height}px is RPG Maker's ${SHEETS[sheet].label.toLowerCase()} size` };
+    if (s.w === width && s.h === height) return { sheet, why: `${width}×${height}px is the ${SHEETS[sheet].label.toLowerCase()} image size` };
   }
-  if (width <= 64 && height <= 64) return { sheet: 'icon', why: 'small enough for a variation icon' };
+  if (width <= 64 && height <= 64) return { sheet: 'icon', why: 'PixMix icon sized' };
   // Not RPG Maker's size: go by the frame grid (3×4 walk, 3×1 damage, 9×6 battler, square face).
   const grids = [
     ['TV', 3, 4], ['TVD', 3, 1], ['SV', 9, 6],
@@ -30,16 +30,16 @@ export function guessSheet(width, height, fileName = '') {
     if (width % cols || height % rows) continue;
     const fw = width / cols;
     const fh = height / rows;
-    if (fw === fh) return { sheet, why: `splits into ${cols}×${rows} square frames of ${fw}px, like a ${SHEETS[sheet].label.toLowerCase()} sheet` };
+    if (fw === fh) return { sheet, why: `Splits asset into ${cols}×${rows} frames of ${fw}px` };
   }
   // 8 directions: 3 x 8 square frames (the walk rows, then the diagonals).
-  if (width % 3 === 0 && height % 8 === 0 && width / 3 === height / 8) return { sheet: 'DIR8', why: `splits into 3×8 square frames of ${width / 3}px: a walk sheet with diagonals (8 directions)` };
+  if (width % 3 === 0 && height % 8 === 0 && width / 3 === height / 8) return { sheet: 'DIR8', why: `Splits asset into 24 individual images of ${width / 3}×${height / 8}px` };
   // RPG Maker 2000/2003: one character of a charset, 3 x 4 frames of 24 x 32.
   if (width === 72 && height === 128) return { sheet: 'RM2K', why: '72×128px is one RPG Maker 2000/2003 character (3×4 frames of 24×32)' };
   // RPG Maker XP: 4 x 4 frames of any size, taller than wide (32 x 48 and the like).
-  if (height > width && fitsXp(width, height)) return { sheet: 'XP', why: `splits into 4×4 frames of ${width / 4}×${height / 4}px, like an RPG Maker XP character` };
+  if (height > width && fitsXp(width, height)) return { sheet: 'XP', why: `Splits asset into 16 individual images of ${width / 4}×${height / 4}px` };
   if (width === height) return { sheet: 'FG', why: 'square, like a face' };
-  return { sheet: 'TV', why: 'size matches no image; walk is a guess' };
+  return { sheet: 'TV', why: 'Asset size not detected; Top-view is a suggestion' };
 }
 
 /**
@@ -345,21 +345,21 @@ export function readingsOf(width, height, fileName = '') {
     // Characters on a sheet of 8 have 3 x 4 frames each.
     const fw = use === 'cut' && cols * rows === 8 && /characters/.test(label) ? width / cols / 3 : width / cols;
     const fh = use === 'cut' && cols * rows === 8 && /characters/.test(label) ? height / rows / 4 : height / rows;
-    all.push({ use, label, cols, rows, standard: standardOf(use === 'cut' && /face set/.test(label) ? 'FG' : use, fw, fh) });
+    all.push({ use, label, cols, rows, standard: standardOf(use === 'cut' && /face set/i.test(label) ? 'FG' : use, fw, fh) });
   };
   // Only frames shaped like sprites: about square, or taller than wide (walk frames).
   const fits = (cols, rows, most = 2.5) => width % cols === 0 && height % rows === 0 && height / rows >= (width / cols) * 0.75 && height / rows <= (width / cols) * most;
-  if (fits(3, 4)) add('TV', `Walk sheet: 3 × 4 frames of ${frames(3, 4)}`, 3, 4);
-  if (fits(3, 8)) add('DIR8', `Walk in 8 directions: 3 × 8 frames of ${frames(3, 8)}`, 3, 8);
-  if (fitsXp(width, height) && fits(4, 4)) add('XP', `XP walk: 4 × 4 frames of ${frames(4, 4)}`, 4, 4);
+  if (fits(3, 4)) add('TV', 'Top-view asset segmented into 12 images (3 x 4 frames).', 3, 4);
+  if (fits(3, 8)) add('DIR8', 'Top-view asset segmented into 24 images (3 x 8 frames).', 3, 8);
+  if (fitsXp(width, height) && fits(4, 4)) add('XP', 'Top-view asset segmented into 16 images (4 x 4 frames).', 4, 4);
   if (width % 3 === 0 && height % 4 === 0 && (width / 3) * 4 === (height / 4) * 3) add('RM2K', `2000/2003 character: 3 × 4 frames of ${frames(3, 4)}`, 3, 4);
-  if (fits(9, 6, 1.34)) add('SV', `Battler: 9 × 6 frames of ${frames(9, 6)}`, 9, 6);
-  if (width % 3 === 0 && width / 3 === height) add('TVD', `Damage: 3 frames of ${frames(3, 1)}`, 3, 1);
-  add('FG', `Portrait (face picture), ${width}×${height}`, 1, 1);
+  if (fits(9, 6, 1.34)) add('SV', 'Battler asset segmented into 54 images (9 x 6 frames).', 9, 6);
+  if (width % 3 === 0 && width / 3 === height) add('TVD', 'Damage asset (3 frames).', 3, 1);
+  add('FG', 'Portraits, busts, and individual face assets.', 1, 1);
   if (width <= 64 && height <= 64) add('icon', 'Icon', 1, 1);
   if (!/^!?\$/.test(fileName) && width % 12 === 0 && height % 8 === 0) add('cut', `8 characters: cut into 8 first (4 × 2 of ${frames(4, 2)})`, 4, 2);
   // A face set: 8 square faces (96px in VX Ace, 144px in MV/MZ).
-  if (width % 4 === 0 && height % 2 === 0 && width / 4 === height / 2 && width / 4 >= 48) add('cut', `A face set: cut into 8 portraits (4 × 2 of ${frames(4, 2)})`, 4, 2);
+  if (width % 4 === 0 && height % 2 === 0 && width / 4 === height / 2 && width / 4 >= 48) add('cut', 'Face sets segmented into 8 images (4 x 2 frames).', 4, 2);
   // Not a character: an asset (tileset, icon set, window skin...), by its name and size.
   const assets = assetsOf(width, height, fileName);
   for (const a of assets) {
@@ -368,8 +368,8 @@ export function readingsOf(width, height, fileName = '') {
     const g = assetBlocks(a.type, a.engine, width, height) || assetGrid(a.type, a.engine, width, height);
     all.push({ use: 'PIC', asset: a.type, engine: a.engine, sure: a.sure, label: `Asset: ${ASSET_TYPES[a.type].label}`, cols: e.w ? 1 : g.cols, rows: e.w ? 1 : g.rows, standard: ENGINES[a.engine] });
   }
-  all.push({ use: 'PIC', asset: null, label: 'Asset: another picture (enemy, background, picture…)', cols: 1, rows: 1, standard: '' });
-  add('cut', 'Something else: cut it into pieces', 1, 1);
+  all.push({ use: 'PIC', asset: null, label: 'Other assets (enemy battler, titles, window skins, etc).', cols: 1, rows: 1, standard: '' });
+  add('cut', 'Slice into individual images.', 1, 1);
   const sure = all.findIndex((r) => r.sure);
   const best = sure >= 0 ? null : guessSheet(width, height, fileName).sheet;
   const i = sure >= 0 ? sure : all.findIndex((r) => r.use === best);

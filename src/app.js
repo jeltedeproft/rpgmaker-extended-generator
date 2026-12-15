@@ -1705,9 +1705,9 @@ function renderOffsets() {
   $('off-same').checked = !!o.same;
   $('off-same').disabled = !hasFace || !hasSprite;
   $('offsets-note').textContent = !hasSprite
-    ? 'This part only appears on the portrait, so it has no sprite position.'
+    ? 'This part only appears in this image and has no other position.'
     : !hasFace
-      ? 'This part only appears on the sprites, so it has no portrait position.'
+      ? 'This part only appears in this image and has no other position.'
       : '';
   $('off-opacity').value = state.character.opacity?.[state.selectedPart] ?? 100;
   $('off-face-x').value = o.face?.x || 0;
@@ -1761,7 +1761,7 @@ async function renderPiecePreview() {
     canvas.className = `piece-pic piece-${sheet}`;
     pictures.push(el('figure', {}, [canvas, el('figcaption', { className: 'muted small', textContent: SHEET_NAMES[sheet] })]));
   }
-  box.replaceChildren(el('div', { className: 'small', textContent: `${key} on its own` }), el('div', { className: 'piece-pics' }, pictures));
+  box.replaceChildren(el('div', { className: 'small', textContent: key }), el('div', { className: 'piece-pics' }, pictures));
   box.hidden = !pictures.length;
 }
 
@@ -1969,7 +1969,7 @@ function renderImageTransform() {
 
 function markImageTransform() {
   const changed = Object.keys(state.character.sheetTransform || {}).map((s) => SHEET_NAMES[s]);
-  $('image-transform-mark').textContent = changed.length ? `(changed: ${changed.join(', ')})` : '';
+  $('image-transform-mark').textContent = changed.length ? `(Changed: ${changed.join(', ')})` : '';
 }
 
 /** Size: width and height together (their average). */
@@ -2048,7 +2048,7 @@ function cellGroups(sheet) {
     return SV_MOTIONS.map((name, m) => ({ name, cells: [0, 1, 2].map((k) => `${Math.floor(m / 6) * 3 + k},${m % 6}`) }));
   }
   return Array.from({ length: rows }, (_, row) => ({
-    name: sheet === 'TV' && rows === 4 ? DIRECTIONS[row] : sheet === 'TVD' && rows === 1 ? 'All damage frames' : `Row ${row + 1}`,
+    name: sheet === 'TV' && rows === 4 ? DIRECTIONS[row] : sheet === 'TVD' && rows === 1 ? `All ${SHEET_NAMES[sheet]} frames` : `Row ${row + 1}`,
     cells: Array.from({ length: cols }, (_, col) => `${col},${row}`),
   }));
 }
@@ -2068,7 +2068,7 @@ function renderCellOptions() {
   const count = groups[keepGroup]?.cells.length || 0;
   const keepFrame = $('cell-frame').value || 'all';
   $('cell-frame').replaceChildren(
-    el('option', { value: 'all', textContent: count > 1 ? `all ${count} frames` : 'the frame' }),
+    el('option', { value: 'all', textContent: count > 1 ? `All ${count} frames` : 'Frame' }),
     ...(count > 1 ? Array.from({ length: count }, (_, i) => el('option', { value: i, textContent: `frame ${i + 1} only` })) : []),
   );
   $('cell-frame').value = keepFrame === 'all' || Number(keepFrame) < count ? keepFrame : 'all';
@@ -2085,7 +2085,7 @@ function renderCellValues() {
   $('cell-sx').value = first.sx || 100;
   $('cell-sy').value = first.sy || 100;
   const moved = Object.keys(cells).length;
-  $('cell-note').textContent = `Added on top of the Sprites position. ${moved ? `${moved} frame(s) of this sheet have their own position.` : ''}`;
+  $('cell-note').textContent = `Added on top of the Sprites position. ${moved ? `${moved} frame(s) in this image have their own position.` : ''}`;
 }
 
 /** Shows the chosen direction / motion in the preview, standing still on the chosen frame. */
@@ -2237,8 +2237,8 @@ function syncColoursToggle() {
     renderAll();
     refreshTiles();
   });
-  return el('label', { className: 'lock', title: 'A VX Ace part takes the colour picked for its kind (hair, skin, clothing...), gradient or hue, saturation and brightness, like the MV/MZ parts. Picking one of its painted colours keeps that colour instead.' },
-    [box, ' Sync colours: VX Ace parts follow the MV/MZ colours (unless you pick a painted colour)']);
+  return el('label', { className: 'lock', title: 'Every part uses a relative colour slot (hair, skin, etc), gradients, hues, saturation, and brightness. Painted colours are exempt.' },
+    [box, ' Colours of varying presets synchronise with each other. Painted colours are exempt.']);
 }
 
 /**
@@ -2261,11 +2261,11 @@ function paintedSwatches(slot) {
     refreshTiles();
   };
   const followButton = follows ? [el('button', { className: 'swatch add follow' + (chosen === -1 ? ' selected' : ''), textContent: `Same as ${follows.label.toLowerCase()}`,
-    title: `Take the ${follows.label.toLowerCase()} colour of the MV/MZ parts.` })] : [];
+    title: `Take the ${follows.label.toLowerCase()} colour slot for parts.` })] : [];
   followButton[0]?.addEventListener('click', () => pick(null));
   return [...followButton, ...Array.from({ length: count }, (_, i) => {
     const colour = layers.map((l) => (i < cellCount(l.base) ? averageColour(cellOf(l.base, i)) : null)).find(Boolean) || '#888888';
-    const b = el('button', { className: 'swatch painted' + (i === chosen ? ' selected' : ''), title: `Painted colour ${i + 1}` });
+    const b = el('button', { className: 'swatch painted' + (i === chosen ? ' selected' : ''), title: `Painted colour ${i + 1}.` });
     b.style.background = colour;
     b.addEventListener('click', () => pick(i || follows ? `painted:${i}` : null));
     return b;
@@ -2301,7 +2301,7 @@ function renderSlots() {
   const auto = state.selectedPart === ALL_COLOURS ? null
     : autoMaskBox(state.library.variants.get(state.character.parts[itemOfKey(state.selectedPart)]));
   if (!slots.length) {
-    const what = state.selectedPart === ALL_COLOURS ? 'The selected parts have' : 'This part has';
+    const what = state.selectedPart === ALL_COLOURS ? 'These parts have' : 'This part has';
     const paint = paintMaskButton();
     box.replaceChildren(el('p', { className: 'muted', textContent: `${what} no recolourable areas.` }), ...(paint ? [paint] : []), ...(auto ? [auto] : []),
       ...(state.selectedPart === ALL_COLOURS ? [recolourAllToggle()] : []));
@@ -2319,11 +2319,11 @@ function renderSlots() {
       renderSlots();
       renderPreview();
     });
-    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour from a colour slot.' }, [own, ' Own colour for this part']));
+    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour slot.' }, [own, ' Uses own colour for this part']));
   } else {
     const coloured = Object.keys(state.character.colors).length || Object.keys(state.character.itemColors || {}).length;
-    const reset = el('button', { className: 'small-button', textContent: 'Back to source colours', disabled: !coloured,
-      title: 'Remove every gradient: all parts show the colours they are drawn in.' });
+    const reset = el('button', { className: 'small-button', textContent: 'Revert to source colours', disabled: !coloured,
+      title: 'Reset every gradient on parts to their source colour.' });
     reset.addEventListener('click', () => {
       state.character.colors = {};
       state.character.itemColors = {};
@@ -2350,7 +2350,7 @@ function renderSlots() {
   box.replaceChildren(...head, ...(auto ? [auto] : []), ...shown.map((slot) => {
     if (slot.painted) {
       return el('div', { className: 'slot' }, [
-        el('div', { className: 'slot-head' }, [el('span', { className: 'key', style: `background:#${slot.rgb.toString(16).padStart(6, '0')}` }), el('span', { textContent: `${slot.label} (VX Ace, painted)` })]),
+        el('div', { className: 'slot-head' }, [el('span', { className: 'key', style: `background:#${slot.rgb.toString(16).padStart(6, '0')}` }), el('span', { textContent: `${slot.label} (painted)` })]),
         el('div', { className: 'swatches' }, paintedSwatches(slot)),
       ]);
     }
@@ -2361,11 +2361,11 @@ function renderSlots() {
     if (recommended) groups.set('Recommended', recommended.ids.map((id) => gradients.find((g) => g.id === id)));
     for (const g of gradients) {
       if (recommended?.ids.includes(g.id)) continue;
-      const key = g.source === 'custom' ? 'Your colours' : preferred.includes(g.category) || g.category === 'all' ? 'Suggested' : 'Other';
+      const key = g.source === 'custom' ? 'Chosen colours' : preferred.includes(g.category) || g.category === 'all' ? 'Suggested' : 'Other';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(g);
     }
-    const ordered = ['Recommended', 'Suggested', 'Your colours', 'Other'].filter((k) => groups.has(k));
+    const ordered = ['Recommended', 'Suggested', 'Chosen colours', 'Other'].filter((k) => groups.has(k));
     const hex = '#' + slot.rgb.toString(16).padStart(6, '0');
     const wrap = el('div', { className: 'slot' }, [
       el('div', { className: 'slot-head' }, [
@@ -2393,41 +2393,41 @@ function renderSlots() {
         });
         wrap.append(details);
       } else {
-        const label = key === 'Recommended' ? `Recommended for ${slotTitle(slot).toLowerCase()} (${recommended.why}); ★ = best match. Any other colour works too.` : key;
+        const label = key === 'Recommended' ? `Recommended for ${slotTitle(slot).toLowerCase()} (${recommended.why}); ★ = Best match.` : key;
         if (ordered.length > 1) wrap.append(el('div', { className: 'swatch-group', textContent: label }));
         if (key === 'Recommended') swatches.firstChild?.classList.add('top-pick');
         wrap.append(swatches);
       }
     }
-    const add = el('button', { className: 'swatch add', textContent: '+ New', title: 'Make your own gradient.' });
+    const add = el('button', { className: 'swatch add', textContent: '+ New', title: 'Build your own gradient.' });
     add.addEventListener('click', () => openGradientDialog(slot));
     const current = gradients.find((g) => g.id === slotColour(slot.id));
-    const adjust = el('button', { className: 'swatch add', textContent: 'Hue · saturation · brightness…',
-      title: 'Shift the hue, saturation or brightness of the selected gradient.' });
+    const adjust = el('button', { className: 'swatch add', textContent: 'Hue · Saturation · Brightness…',
+      title: 'Shift the hue, saturation, or brightness of the selected gradient.' });
     adjust.addEventListener('click', () => openAdjustDialog(slot, current || null));
     wrap.append(el('div', { className: 'swatches', style: 'margin-top:5px' }, [add, adjust, ...matchPicker(slot, current), ...gradientTools(slot, current)]));
     return wrap;
   }), el('div', { className: 'colour-tools' }, [...tools, colourOptions]));
 }
 
-/** Duplicate or delete the chosen colour; "Reset colours to default" brings deleted ones back. */
+/** Duplicate or delete the chosen colour; "Reset default colours" brings deleted ones back. */
 function gradientTools(slot, current) {
   const tools = [];
   if (current && current.id !== ADJUSTING_ID) {
-    const copy = el('button', { className: 'swatch add', textContent: 'Duplicate', title: 'Copy selected gradient into "Your colours" and to use and modify without affecting the original.' });
+    const copy = el('button', { className: 'swatch add', textContent: 'Duplicate', title: 'Copy selected gradient into "Chosen colours", to use and modify without affecting the original.' });
     copy.addEventListener('click', () => duplicateGradient(slot, current));
-    const del = el('button', { className: 'swatch add', textContent: 'Delete', title: 'Remove selected gradient from the colour lists (and from use). Reset colours to default will restore it.' });
+    const del = el('button', { className: 'swatch add', textContent: 'Delete', title: 'Remove selected gradient from use and the colour list.' });
     del.addEventListener('click', () => deleteGradient(current));
     tools.push(copy, del);
   }
   const deleted = state.settings.hiddenGradients?.length || 0;
   if (deleted) {
-    const reset = el('button', { className: 'swatch add', textContent: 'Reset colours to default', title: 'Bring back every colour you deleted.' });
+    const reset = el('button', { className: 'swatch add', textContent: 'Reset default colours', title: 'Restore every gradient colour that was deleted.' });
     reset.addEventListener('click', () => {
       delete state.settings.hiddenGradients;
       saveSettings();
       renderSlots();
-      toast('The colours you deleted are back in the lists.');
+      toast('Deleted colours were restored to the colour lists.');
     });
     tools.push(reset);
   }
@@ -2445,7 +2445,7 @@ function duplicateGradient(slot, g) {
   renderSlots();
   renderPreview();
   refreshTiles();
-  toast(`"${label}" is in Your colours and on the ${slotTitle(slot).toLowerCase()}.`);
+  toast(`"${label}" is in “Chosen colours” and in ${slotTitle(slot).toLowerCase()}.`);
 }
 
 /**
@@ -2556,7 +2556,7 @@ async function renderPreview() {
       return finishExtra(x, extraImage(x, state.character, byId));
     } catch (err) {
       console.error(err);
-      problems.push(`${x.name || 'Image'}: could not be drawn (${err.message})`);
+      problems.push(`${x.name || 'Image'}: Could not be drawn (${err.message}).`);
       return { sheet: x, image: null, error: err.message };
     }
   });
@@ -2600,7 +2600,7 @@ async function renderPreview() {
 
 /**
  * Files → Packs: every pack opened, top to bottom (the ones the character uses first), each with
- * its file count, its author / licence line for the credits, its readmes and Take out.
+ * its file count, its author / licence line for the credits, its readmes and Remove.
  */
 let lastCredits = '';
 function renderCredits() {
@@ -2617,11 +2617,11 @@ function renderCredits() {
   if (signature === lastCredits) return;
   lastCredits = signature;
   const forgetAll = el('button', { type: 'button', className: 'small-button', textContent: 'Forget all',
-    title: 'Every pack, what you assigned or removed in them, your Gallery, sets, randomize rules and sheet templates. Undo brings the last four back.' });
+    title: 'Every pack (and what was assigned or changed), the Gallery, sets, randomise rules, and templates are removed. Clicking Undo brings the last 4 back.' });
   forgetAll.addEventListener('click', () => forgetEverything());
   $('credit-list').replaceChildren(...packs.map(({ pack, count, removed }) => {
     const c = used.get(pack.name);
-    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Take out', title: pack.folderKey ? 'Take it out and forget the folder (and what you assigned in it)' : 'Take its parts out' });
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: pack.folderKey ? 'Remove and forget folder' : 'Remove parts' });
     remove.addEventListener('click', async () => {
       if (pack.folderKey) await forgetAndUnload(pack.folderKey);
       else {
@@ -2630,7 +2630,7 @@ function renderCredits() {
       }
       renderRecentFolders();
       renderFiles();
-      toast(`Took "${pack.name}" out.`);
+      toast(`Removed “${pack.name}”.`);
     });
     const note = el('input', { type: 'text', value: notes[pack.name] || '', placeholder: 'Author / licence for the credits, e.g. "by Someone, CC-BY 4.0"' });
     note.addEventListener('input', () => { notes[pack.name] = note.value; });
@@ -2639,10 +2639,10 @@ function renderCredits() {
     const block = el('div', { className: 'credit' }, [
       el('div', { className: 'credit-head' }, [
         el('span', { className: 'credit-pack', textContent: pack.name }),
-        el('span', { className: 'muted small', textContent: `${filesText(count)}${removed ? `, ${removed} removed` : ''}${pack.folderKey ? ' · remembered folder' : ''}` }),
+        el('span', { className: 'muted small', textContent: `${filesText(count)}${removed ? `, ${removed} ${removed === 1 ? 'was' : 'were'} removed.` : ''}${pack.folderKey ? ' · Remembered folder' : ''}` }),
         remove,
       ]),
-      el('div', { className: 'muted small', textContent: c ? `This character uses: ${what}` : 'Not used by this character' }),
+      el('div', { className: 'muted small', textContent: c ? `This asset uses: ${what}` : 'Not used by this asset.' }),
       note,
     ]);
     for (const t of pack.textContents || []) {
@@ -2651,9 +2651,9 @@ function renderCredits() {
         el('pre', { className: 'credit-text', textContent: t.text }),
       ]));
     }
-    if (!pack.textContents?.length) block.append(el('div', { className: 'muted small', textContent: 'No readme or credits file in this pack.' }));
+    if (!pack.textContents?.length) block.append(el('div', { className: 'muted small', textContent: 'No readme or credits in this pack.' }));
     return block;
-  }), ...(state.library.packs.length ? [forgetAll] : [el('p', { className: 'muted', textContent: 'No packs open.' })]));
+  }), ...(state.library.packs.length ? [forgetAll] : [el('p', { className: 'muted', textContent: 'No packs are open.' })]));
 }
 
 function currentCreditsText() {
@@ -2733,9 +2733,9 @@ function renderLayers() {
   const canGroup = selected !== ALL_COLOURS && wornKeys().includes(selected);
   const grouped = [...moveGroup].filter((k) => k !== selected && movesWith(k));
   $('move-group-note').hidden = !grouped.length;
-  $('move-group-note').textContent = grouped.length ? `Moves together with: ${grouped.join(', ')} (tick or untick them under Layers).` : '';
+  $('move-group-note').textContent = grouped.length ? `Moves together with: ${grouped.join(', ')} (select or unselect under Layers).` : '';
   if (!topFirst.length) {
-    $('layer-list').replaceChildren(el('li', { className: 'muted', textContent: 'No layers on this image.' }));
+    $('layer-list').replaceChildren(el('li', { className: 'muted', textContent: 'There are no layers in this image.' }));
     return;
   }
   const ids = topFirst.map(drawId);
@@ -2762,13 +2762,13 @@ function renderLayers() {
   const tickFor = (item) => {
     const own = item === selected || (selectedItem && item === selectedItem && !selected.includes(' #'));
     const tick = el('input', { type: 'checkbox', checked: own || movesWith(item), disabled: !canGroup || own,
-      title: own ? 'The selected part' : canGroup ? `Move ${item} together with ${selected}: moving, turning, resizing, mirroring or flipping one changes both by as much` : 'Pick a worn part first' });
+      title: own ? 'Currently selected part.' : canGroup ? `Move ${item} together with ${selected}. Moving, turning, resizing, mirroring, or flipping one applies proportional changes.` : 'Choose a part' });
     tick.addEventListener('change', () => setMovesWith(item, tick.checked));
     return tick;
   };
   const eyeFor = (item, hidden) => {
     const eye = el('button', { type: 'button', className: 'layer-eye' + (hidden ? ' off' : ''), textContent: hidden ? '◌' : '👁',
-      title: hidden ? `Show ${item} again` : `Hide ${item} on this image (it stays worn; the other images keep it)` });
+      title: hidden ? `Show ${item} on this image again.` : `Hide ${item} on this image.` });
     eye.addEventListener('click', () => setHidden(item, !hidden));
     return eye;
   };
@@ -2807,8 +2807,8 @@ function renderLayers() {
     });
   };
   const stepButtons = (block) => {
-    const up = el('button', { type: 'button', textContent: '↑', title: 'Draw above the layer over it.' });
-    const down = el('button', { type: 'button', textContent: '↓', title: 'Draw below the layer under it.' });
+    const up = el('button', { type: 'button', textContent: '↑', title: 'Draw above the selected layer.' });
+    const down = el('button', { type: 'button', textContent: '↓', title: 'Draw below the selected layer.' });
     const shown = (id) => shownIds.has(id);
     up.disabled = stepBlock(ids, block, 1, shown) === ids;
     down.disabled = stepBlock(ids, block, -1, shown) === ids;
@@ -2827,7 +2827,7 @@ function renderLayers() {
     const many = draws.length > 1;
     const open = many && openLayerGroups.has(item);
     const fold = el('button', { type: 'button', className: 'layer-fold', textContent: many ? (open ? '▾' : '▸') : '', disabled: !many,
-      title: many ? `${open ? 'Fold' : 'Show'} the ${draws.length} layers of ${item}` : '' });
+      title: many ? `${open ? 'Fold' : 'Show'} the ${draws.length} layers of ${item}.` : '' });
     fold.addEventListener('click', () => {
       if (openLayerGroups.has(item)) openLayerGroups.delete(item);
       else openLayerGroups.add(item);
@@ -2841,14 +2841,14 @@ function renderLayers() {
     // Cut off by another part (hair under a hood): one click shows it whole again.
     const clip = clipOf(state.character, item, $('layer-sheet').value);
     const scissors = clip ? el('button', { type: 'button', className: 'layer-eye layer-clip', textContent: '✂',
-      title: `${item} ${clip.mode === 'inside' ? `only shows inside the outline of ${clip.by}` : clip.mode === 'over' ? `only shows where it overlaps ${clip.by}` : `is hidden where it overlaps ${clip.by}`}: click to show it whole again` }) : '';
+      title: `${item}: ${clip.mode === 'inside' ? `Only shows inside outline of ${clip.by}.` : clip.mode === 'over' ? `Only shows where overlapping ${clip.by}.` : `Is hidden where overlapping ${clip.by}.`} Click to show it whole again.` }) : '';
     if (scissors) {
       scissors.addEventListener('click', () => {
         delete state.character.clip[item];
         renderAll();
       });
     }
-    const row = el('li', { className: 'layer-row layer-group' + (item === selectedItem ? ' selected' : '') + (isHidden(item) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order.' }, [
+    const row = el('li', { className: 'layer-row layer-group' + (item === selectedItem ? ' selected' : '') + (isHidden(item) ? ' is-hidden' : ''), title: 'Drag up and down, or click the arrows to change the layer order.' }, [
       el('span', { className: 'grip', textContent: '⋮⋮' }), fold, tickFor(item), thumb, pick, scissors, eyeFor(item, isHidden(item)), stepButtons(block),
     ]);
     row.dataset.item = item;
@@ -2892,9 +2892,9 @@ function renderLayers() {
         // A piece of one layer: its row is that layer (no "Layer 1" under it).
         const one = layersOf(draw.item) === 1;
         const pieceRow = el('li', { className: 'layer-row layer-sub layer-piece' + (draw.item === selected ? ' selected' : '') + (isHidden(draw.item) || (one && layerHidden(id)) ? ' is-hidden' : ''),
-          title: one ? 'Drag up or down, or click the arrows to change the layering order of this piece only' : '' }, [
+          title: one ? 'Drag up and down, or click the arrows to change the layer order.' : '' }, [
           el('span', { className: 'grip', textContent: one ? '⋮⋮' : '' }), tickFor(draw.item), drawnThumb(sheet, draw.item, null, true), pname,
-          ...(one ? [!block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body).' }) : '',
+          ...(one ? [!block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Separately drawn from the rest of the selected part.' }) : '',
             layerEye(id, pieceLabel(draw.item)), stepButtons([id])] : [eyeFor(draw.item, isHidden(draw.item))]),
         ]);
         if (one) dragRow(pieceRow, [id], id, id);
@@ -2907,12 +2907,12 @@ function renderLayers() {
       const piece = draw.item !== item;
       const label = split ? `Layer ${k}` : `${item} ${n + 1}`;
       const name = el('button', { type: 'button', className: 'layer-name', textContent: label,
-        title: `${draw.layer.base?.path || draw.layer.key}${piece ? ` (piece ${draw.item.split('#').pop()})` : ''}` });
+        title: `${draw.layer.base?.path || draw.layer.key}${piece ? ` (part ${draw.item.split('#').pop()})` : ''}` });
       name.addEventListener('click', () => pickItem(draw.item));
-      const apart = !block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Drawn apart from the rest of this part (e.g. behind the body).' }) : '';
-      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up or down, or click the arrows to change the layering order of this layer only.' }, [
+      const apart = !block.includes(id) ? el('span', { className: 'muted layer-apart', textContent: 'apart', title: 'Separately drawn from the rest of the selected part.' }) : '';
+      const subRow = el('li', { className: 'layer-row layer-sub' + (draw.item === selected && !split ? ' selected' : '') + (layerHidden(id) ? ' is-hidden' : ''), title: 'Drag up and down, or click the arrows to change the layer order.' }, [
         el('span', { className: 'grip', textContent: '⋮⋮' }), piece && !split ? tickFor(draw.item) : el('span', { className: 'layer-tick-space' }), sub, name, apart,
-        layerEye(id, split ? `${pieceLabel(draw.item)}, layer ${k}` : label), stepButtons([id]),
+        layerEye(id, split ? `${pieceLabel(draw.item)} layer ${k}` : label), stepButtons([id]),
       ]);
       dragRow(subRow, [id], id, id);
       rows.push(subRow);
@@ -3011,7 +3011,7 @@ $('layer-show-all').addEventListener('click', () => {
   c.clip = {};
   for (const s of Object.values(c.sheetParts || {})) for (const [sheet, v] of Object.entries(s)) if (v === HIDDEN) delete s[sheet];
   renderAll();
-  toast(`Showing everything again: ${items.join(', ')}.`);
+  toast(`Showing all ${items.join(', ')} again.`);
 });
 
 /** Mask colours in the selected parts that match no colour slot: those pixels can't be recoloured. */
@@ -3026,7 +3026,7 @@ function unknownMaskColours() {
       if (!unknown.size) continue;
       const colours = [...unknown].sort((a, b) => b[1] - a[1])
         .map(([rgb, n]) => `#${rgb.toString(16).padStart(6, '0')} (${n} px)`).join(', ');
-      lines.push(`${layer.mask.path}: mask colour(s) that match no colour slot and not the image either (drawn as is): ${colours}`);
+      lines.push(`${layer.mask.path}: Mask colours that don’t match a colour slot are drawn as they are: ${colours}.`);
     }
   }
   return lines;
@@ -3035,11 +3035,11 @@ function unknownMaskColours() {
 function renderProblems() {
   const lib = state.library;
   const skipped = lib.unrecognized.slice(0, 30).map((u) => {
-    const assign = el('button', { className: 'small-button assign', textContent: 'Assign…', title: 'Tell the generator what this file is, then the next one.' });
+    const assign = el('button', { className: 'small-button assign', textContent: 'Assign…', title: 'Tell PixMix what these files are in sequence.' });
     assign.addEventListener('click', () => assignOneByOne(u));
-    return el('li', {}, [`Skipped ${u.path} (${u.reason}) `, assign]);
+    return el('li', {}, [`Skipped ${u.path} (${u.reason}). `, assign]);
   });
-  if (lib.unrecognized.length > 30) skipped.push(el('li', { textContent: `… and ${lib.unrecognized.length - 30} more skipped files (see Files…).` }));
+  if (lib.unrecognized.length > 30) skipped.push(el('li', { textContent: `… and ${lib.unrecognized.length - 30} more files skipped.` }));
   const queue = el('button', { className: 'small-button primary', textContent: `Assign skipped files one by one (${lib.unrecognized.length})…` });
   queue.addEventListener('click', () => assignOneByOne(lib.unrecognized[0]));
   const lines = [
@@ -3050,15 +3050,15 @@ function renderProblems() {
   const total = lib.unrecognized.length + lines.length;
   reportCount = total;
   reportText = [
-    `Import report: ${total} note(s)`, '',
-    ...lib.unrecognized.map((u) => `Skipped ${u.path} (${u.reason})`),
+    `Import report: ${total} note(s).`, '',
+    ...lib.unrecognized.map((u) => `Skipped ${u.path} (${u.reason}).`),
     ...lines,
   ].join('\r\n');
   setFilesLabel(lib.unrecognized.length);
   $('open-problems').hidden = !total;
-  $('open-problems').textContent = `Import report… (${total})`;
+  $('open-problems').textContent = `Import report… (${total}).`;
   $('problem-list').replaceChildren(
-    el('p', { className: 'muted small', textContent: `${total} note(s). Skipped files don't stop the rest from loading; "Assign…" adds one by hand.` }),
+    el('p', { className: 'muted small', textContent: `${total} note(s). "Assign…" adds them manually. Skipped files don't stop the rest from loading.` }),
     ...(lib.unrecognized.length ? [queue] : []),
     el('ul', {}, [...skipped, ...lines.slice(0, 500).map((l) => el('li', { textContent: l }))]),
   );
@@ -3151,7 +3151,7 @@ function setCharacter(set) {
 
 /** A set's picture for its card: the icon composite, or its portrait when no part has an icon. */
 function setPicture(set) {
-  const box = el('button', { type: 'button', className: 'set-icon gallery-pics placeholder', textContent: '?', title: `See ${set.name} bigger, with its portrait and walk sprite.` });
+  const box = el('button', { type: 'button', className: 'set-icon gallery-pics placeholder', textContent: '?', title: `See ${set.name} larger.` });
   box.addEventListener('click', () => openSetView(set));
   (async () => {
     const pixels = (await setIcon(set)) || (state.character ? (await characterPicture(setCharacter(set), set.customGradients || [])).face : null);
@@ -3177,7 +3177,7 @@ async function openSetView(set) {
     Object.assign(toCanvas(pixels), { className }), el('figcaption', { className: 'muted small', textContent: label }),
   ]);
   pics.replaceChildren(
-    icon ? figure(icon, 'Variation icons, layered', 'set-view-icon') : el('p', { className: 'muted small', textContent: 'None of these parts has a Variation icon.' }),
+    icon ? figure(icon, 'Layered icons.', 'set-view-icon') : el('p', { className: 'muted small', textContent: 'No parts have an associated icon.' }),
     ...(face ? [figure(face, 'Portrait (only the set)', 'set-view-face')] : []),
     ...(sprite ? [figure(sprite, 'Walk (only the set)', 'set-view-sprite')] : []),
   );
@@ -3198,7 +3198,7 @@ async function openCharacterView(item, use) {
   try {
     const { character, missing } = deserializeCharacter(item.text, state.library, allGradients(), item.fileName || '');
     $('set-view-parts').textContent = `Parts: ${Object.keys(character.parts).filter((k) => character.parts[k]).join(', ')}`
-      + (missing.length ? ` (not in the open folders: ${missing.join(', ')})` : '');
+      + (missing.length ? ` (${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not loaded)` : '');
     const { face, sprite } = await galleryPicture(item.text, item.fileName || '');
     const figure = (pixels, label, className) => el('figure', { className: 'set-view-pic' }, [
       Object.assign(toCanvas(pixels), { className }), el('figcaption', { className: 'muted small', textContent: label }),
@@ -3208,7 +3208,7 @@ async function openCharacterView(item, use) {
       ...(sprite ? [figure(sprite, 'Walk', 'set-view-sprite')] : []),
     );
   } catch (err) {
-    pics.replaceChildren(el('p', { className: 'muted small', textContent: `Can't be drawn: ${err.message}` }));
+    pics.replaceChildren(el('p', { className: 'muted small', textContent: `Couldn’t be drawn: ${err.message}` }));
   }
 }
 
@@ -3221,7 +3221,7 @@ async function putOnSet(set) {
   const { character, missing } = applySet(state.character, set, state.library);
   state.character = character;
   renderAll();
-  toast(missing.length ? `Put on "${set.name}", but missing: ${missing.join(', ')}` : `Put on "${set.name}".`);
+  toast(missing.length ? `Used "${set.name}", but missing ${missing.join(', ')}.` : `Used "${set.name}".`);
 }
 
 /** Sets as cards, like the characters: a big picture, Use, Export and Remove. */
@@ -3229,11 +3229,11 @@ function renderSets() {
   const sets = state.settings.sets || [];
   $('set-list').replaceChildren(...(sets.length ? sets.map((set, i) => {
     const parts = Object.keys(set.parts);
-    const name = el('button', { type: 'button', className: 'set-apply gallery-name', textContent: set.name, title: `Put on: ${parts.join(', ')}` });
+    const name = el('button', { type: 'button', className: 'set-apply gallery-name', textContent: set.name, title: `Uses ${parts.join(', ')}.` });
     name.addEventListener('click', () => putOnSet(set));
-    const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: `Put on: ${parts.join(', ')}` });
+    const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: `Uses ${parts.join(', ')}.` });
     use.addEventListener('click', () => putOnSet(set));
-    const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Download this set as a file; Load pack adds it again.' });
+    const exportOne = el('button', { type: 'button', className: 'small-button', textContent: 'Export', title: 'Export this set.' });
     exportOne.addEventListener('click', () => {
       const json = JSON.stringify({ format: 'rpgmaker-xgen-sets', version: 1, sets: [set] }, null, 2);
       downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(set.name)}.set.json`);
@@ -3244,21 +3244,21 @@ function renderSets() {
       saveSettings();
       renderSets();
     });
-    const copy = el('button', { type: 'button', className: 'small-button set-copy', textContent: 'Copy', title: 'Make a copy of this set, e.g. to change it.' });
+    const copy = el('button', { type: 'button', className: 'small-button set-copy', textContent: 'Copy', title: 'Duplicate this set to edit.' });
     copy.addEventListener('click', () => {
       state.settings.sets.splice(i + 1, 0, { ...structuredClone(set), name: `${set.name} (copy)` });
       saveSettings();
       renderSets();
     });
-    const edit = el('button', { type: 'button', className: 'small-button set-edit', textContent: 'Edit', title: 'Rename it, or leave parts out of it.' });
+    const edit = el('button', { type: 'button', className: 'small-button set-edit', textContent: 'Edit', title: 'Edit or rename.' });
     edit.addEventListener('click', () => openSetDialog(i));
     return el('div', { className: 'gallery-card set' }, [
       setPicture(set),
       name,
-      el('div', { className: 'muted small', textContent: `${parts.length} part${parts.length === 1 ? '' : 's'}: ${parts.join(', ')}`, title: parts.join(', ') }),
+      el('div', { className: 'muted small', textContent: `${parts.length} ${parts.join(', ')} part${parts.length === 1 ? '' : 's'}.`, title: parts.join(', ') }),
       el('div', { className: 'gallery-buttons' }, [use, edit, copy, exportOne, remove]),
     ]);
-  }) : [el('div', { className: 'muted small', textContent: 'None yet. Save → Save set keeps some of the current parts, with their colours, to put on any character.' })]));
+  }) : [el('div', { className: 'muted small', textContent: 'None yet. “Save set…” adds them.' })]));
   $('export-sets').disabled = !sets.length;
 }
 
@@ -3268,7 +3268,7 @@ function openSetDialog(editing = null) {
   editingSet = typeof editing === 'number' ? editing : null;
   const set = editingSet === null ? null : state.settings.sets[editingSet];
   const keys = set ? Object.keys(set.parts) : Object.keys(state.character.parts).filter((k) => state.character.parts[k]);
-  $('set-dialog-title').textContent = set ? `Edit set "${set.name}"` : 'Save as set';
+  $('set-dialog-title').textContent = set ? `Edit set "${set.name}".` : 'Save as set';
   $('set-name').value = set ? set.name : '';
   $('set-colours').checked = set ? !!Object.keys(set.colors || {}).length || !!Object.keys(set.itemColors || {}).length : true;
   $('set-items').replaceChildren(...keys.map((k) => el('label', { className: 'lock' }, [
@@ -3282,7 +3282,7 @@ $('set-dialog').addEventListener('close', () => {
   if ($('set-dialog').returnValue !== 'ok') return;
   const keys = [...$('set-items').querySelectorAll('input:checked')].map((i) => i.value);
   if (!keys.length) {
-    toast('Not saved: tick at least one part.');
+    toast('Select at least one part.');
     return;
   }
   if (editingSet !== null) {
@@ -3292,7 +3292,7 @@ $('set-dialog').addEventListener('close', () => {
     editingSet = null;
     saveSettings();
     renderSets();
-    toast(`Changed the set "${name}".`);
+    toast(`Saved changes to set "${name}".`);
     return;
   }
   const name = $('set-name').value.trim() || keys.join(' + ');
@@ -3338,7 +3338,7 @@ function updateAssignPreview() {
   $('assign-new-body').hidden = !creating;
   const body = $('assign-body').value || $('assign-new-body').value.trim();
   $('assign-ok').disabled = !f.part || !body || (creating && !newBodyName(body, []));
-  $('assign-result').textContent = f.part && body ? `${body}/${buildPartName(f)}` : 'Pick a part and body type.';
+  $('assign-result').textContent = f.part && body ? `${body}/${buildPartName(f)}` : 'Pick an asset type and part.';
 }
 
 const SHEET_WORDS = { FG: 'portrait', TV: 'walk', TVD: 'damage', SV: 'battler' };
@@ -3347,7 +3347,7 @@ const SHEET_WORDS = { FG: 'portrait', TV: 'walk', TVD: 'damage', SV: 'battler' }
 function readingOf(file) {
   const v = file.variant;
   const what = file.role === 'icon' ? 'icon' : `${SHEET_WORDS[file.layer.sheet] || file.layer.sheet} ${file.role === 'mask' ? 'mask' : 'image'}`
-    + (file.role === 'mask' && !file.layer.base ? ' (waiting for its image; not listed as a part until then)' : '');
+    + (file.role === 'mask' && !file.layer.base ? ' (waiting for its associated image)' : '');
   return `${v.bodyType} · ${v.part} ${v.pid} · ${what}`;
 }
 
@@ -3405,8 +3405,8 @@ async function openAssignDialog(entry, queue = null) {
   const loaded = entry.variant ? entry : null;
   $('assign-title').textContent = loaded ? 'Reassign a file' : 'Assign file';
   $('assign-ok').textContent = loaded ? 'Reassign' : 'Add';
-  $('assign-current').textContent = loaded ? `Now read as: ${readingOf(loaded)}` : (entry.reason ? `Not read: ${entry.reason}` : '');
-  $('assign-queue').textContent = queue ? (queue.length ? `${queue.length} more after this one.` : 'This is the last one.') : '';
+  $('assign-current').textContent = loaded ? `Now read as ${readingOf(loaded)}.` : (entry.reason ? `Not read because ${entry.reason[0].toLowerCase()}${entry.reason.slice(1)}.` : '');
+  $('assign-queue').textContent = queue ? (queue.length ? `${queue.length} remaining.` : 'Last one in the queue.') : '';
   $('assign-skip').hidden = !queue;
   $('assign-file').textContent = entry.path;
   $('assign-part').value = '';
@@ -3418,7 +3418,7 @@ async function openAssignDialog(entry, queue = null) {
   $('assign-new-body').value = '';
   assignRanked = [];
 
-  $('assign-slot').replaceChildren(el('option', { value: '', textContent: 'none (not recolourable)' }),
+  $('assign-slot').replaceChildren(el('option', { value: '', textContent: 'None' }),
     ...SLOTS.filter((s) => s.m).map((s) => el('option', { value: s.m, textContent: s.label })));
   slotChosen = false;
   // Start from what it's read as now (reassigning), else guess the sheet from the image size.
@@ -3433,7 +3433,7 @@ async function openAssignDialog(entry, queue = null) {
     $('assign-sheet').value = assigningGuess.sheet;
     $('assign-size').textContent = `${pixels.width}×${pixels.height}px`;
   } catch {
-    $('assign-size').textContent = 'could not read the image';
+    $('assign-size').textContent = 'Could not read the image or asset.';
   }
   if (current) {
     $('assign-sheet').value = current.isIcon ? 'icon' : current.sheet;
@@ -3459,7 +3459,7 @@ async function openAssignDialog(entry, queue = null) {
     $('assign-pid').value = imageReading.basePid.replace(/^p/, '');
     $('assign-body').value = imageReading.bodyType;
     $('assign-mask').checked = true;
-    $('assign-mask-note').textContent = `Filled in as the colour mask of ${image.path.split('/').pop()} (${readingOf(image)}).`;
+    $('assign-mask-note').textContent = `Filled in ${readingOf(image)} as the colour mask of ${image.path.split('/').pop()}.`;
   }
   updateAssignPreview();
   renderPartChips();
@@ -3501,7 +3501,7 @@ function renderPartChips() {
       }
     });
     return b;
-  }), ...(typed && !shown.length ? [el('span', { className: 'muted small', textContent: `"${$('assign-part').value.trim()}" will be a new part.` })] : []));
+  }), ...(typed && !shown.length ? [el('span', { className: 'muted small', textContent: `"${$('assign-part').value.trim()}" will be added as a new part.` })] : []));
 }
 
 let assigningPixels = null;
@@ -3556,14 +3556,14 @@ async function renderSuggestions(entry, fill = false) {
     renderPartChips();
     return;
   }
-  if (assigningGuess) box.append(el('span', { className: 'muted', textContent: `Suggested image: ${SHEET_NAMES[assigningGuess.sheet] || 'Icon'} (${assigningGuess.why}).` }));
+  if (assigningGuess) box.append(el('span', { className: 'muted', textContent: `Suggested image ${SHEET_NAMES[assigningGuess.sheet] || 'Icon'} (${assigningGuess.why}).` }));
   const fileName = entry.path.split('/').pop();
   // The file name, or else its folders' names ("Female Brows/Female Brow 10.png" is eyebrows).
   const named = partsInPath(entry.path, [...new Set([...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])]);
   const profile = pixels && sheet !== 'icon' && sheet !== 'PIC' ? shapeProfile(pixels, sheet) : null;
   let refs = [];
   if (profile) {
-    const waiting = el('span', { className: 'muted', textContent: 'Comparing with the loaded parts…' });
+    const waiting = el('span', { className: 'muted', textContent: 'Comparing with loaded parts…' });
     box.append(waiting);
     refs = (await shapeReferences(sheet)).filter((r) => !(r.pack === entry.pack && r.path === entry.path));
     if (token !== suggestToken || assigning !== entry) return;
@@ -3574,7 +3574,7 @@ async function renderSuggestions(entry, fill = false) {
   assignRanked = ranked;
   renderPartChips();
   if (!ranked.length) {
-    box.append(el('span', { className: 'muted', textContent: 'No loaded part sits in the same place.' }));
+    box.append(el('span', { className: 'muted', textContent: 'No loaded part detected in the same place.' }));
     return;
   }
   box.append(el('span', { textContent: named.length ? 'By its name and where it sits:' : 'Sits where these parts sit:' }), ...ranked.map((r) => {
@@ -5627,7 +5627,7 @@ function galleryCard(item, observer) {
       note.title = missing.join(', ');
     }
   }).catch((err) => {
-    note.textContent = `Can't be drawn: ${err.message}`;
+    note.textContent = `Couldn’t be drawn: ${err.message}`;
   });
   observer.observe(pics);
   const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use' });
@@ -9847,7 +9847,7 @@ function renderTemplateSuggest() {
   $('template-suggest').replaceChildren(...missing.map(([key, w]) => {
     const add = el('button', { type: 'button', className: 'small-button', textContent: `Add a ${w.label} sheet` });
     add.addEventListener('click', () => addSheet(key));
-    return el('div', { className: 'layer-head' }, [el('span', { className: 'small', textContent: `Your files include ${w.label.replace('Walk, ', '')} characters.` }), add]);
+    return el('div', { className: 'layer-head' }, [el('span', { className: 'small', textContent: `Your files include ${w.label.replace(/^.*\((.*)\)$/, '$1')} characters.` }), add]);
   }));
 }
 tidyExtraSheets();
@@ -10111,8 +10111,7 @@ async function exportPngs(want) {
     if (!state.composites[key]) continue;
     const t = targetSheet(key);
     if (t.skip) {
-      // Asked for by itself: say why it was left out.
-      skipped.push(`${sheetLabel(key)} (${t.skip})`);
+      skipped.push(sheetLabel(key));
       continue;
     }
     const image = enlarged(t.image, zoom);

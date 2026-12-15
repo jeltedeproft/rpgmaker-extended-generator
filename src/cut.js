@@ -4,10 +4,10 @@
 /** Grids offered for cutting: [columns, rows, label]. */
 export const CUT_PRESETS = [
   [4, 2, '8 characters (4 x 2)'],
-  [12, 8, 'Every frame of 8 characters (12 x 8)'],
-  [3, 4, 'Frames of one walk sheet (3 x 4)'],
-  [9, 6, 'Frames of a battler (9 x 6)'],
-  [1, 4, 'Rows (walk directions)'],
+  [12, 8, 'Frames of 8 images (12 x 8)'],
+  [3, 4, 'Frames of a Top-view image (3 x 4)'],
+  [9, 6, 'Frames of a Side-view image (9 x 6)'],
+  [1, 4, 'Rows (Top-view directions)'],
   [3, 1, 'Columns'],
 ];
 

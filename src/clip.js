@@ -3,7 +3,7 @@
 
 /** How a part is clipped by another. */
 export const CLIP_MODES = {
-  inside: 'inside the outline of',
+  inside: 'Inside outline of',
   over: 'only where it overlaps',
   outside: 'except where it overlaps',
 };

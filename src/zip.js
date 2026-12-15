@@ -88,13 +88,13 @@ export async function unzip(zip) {
       break;
     }
   }
-  if (end < 0) throw new Error('not a zip file');
+  if (end < 0) throw new Error('Not an archive file');
   const count = v.getUint16(end + 10, true);
   let at = v.getUint32(end + 16, true);
   const dec = new TextDecoder();
   const files = [];
   for (let n = 0; n < count; n++) {
-    if (v.getUint32(at, true) !== 0x02014b50) throw new Error('damaged zip file');
+    if (v.getUint32(at, true) !== 0x02014b50) throw new Error('Damaged archive file');
     const method = v.getUint16(at + 10, true);
     const size = v.getUint32(at + 20, true);
     const nameLength = v.getUint16(at + 28, true);
@@ -108,7 +108,7 @@ export async function unzip(zip) {
     const data = zip.subarray(start, start + size);
     if (method === 0) files.push({ name, bytes: data });
     else if (method === 8) files.push({ name, bytes: await inflate(data) });
-    else throw new Error(`${name}: packed in a way that can't be read (method ${method})`);
+    else throw new Error(`${name}: Is packed in a way that can't be read (method ${method})`);
   }
   return files;
 }

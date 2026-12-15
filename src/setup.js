@@ -21,14 +21,14 @@ const BY_PART = ['autoMasks', 'removedParts', 'maskEdits', 'lookalikes'];
  * Sets, characters and folders are picked one by one besides these.
  */
 export const SETUP_PARTS = [
-  ['files', 'How files are read: part categories, body and asset types of your files', ['assignments', 'organizedFiles']],
-  ['cuts', 'Cut sheets', ['cuts']],
-  ['masks', 'Colour masks, made and painted', ['autoMasks', 'maskEdits']],
-  ['removed', 'Removed and hidden parts', ['removedParts', 'lookalikes']],
-  ['bodies', 'Body types you made or removed', ['createdBodies', 'removedBodies']],
-  ['sheets', 'Sheet rules: sheet sizes and added sheets', ['templates', ...SHEET_OPTIONS]],
+  ['files', 'How files are read, such as part categories and asset types', ['assignments', 'organizedFiles']],
+  ['cuts', 'Image templates', ['cuts']],
+  ['masks', 'Colour masks', ['autoMasks', 'maskEdits']],
+  ['removed', 'Removed and hidden chosen parts', ['removedParts', 'lookalikes']],
+  ['bodies', 'Asset types added or removed', ['createdBodies', 'removedBodies']],
+  ['sheets', 'Image sizes and added templates', ['templates', ...SHEET_OPTIONS]],
   ['rules', 'Randomise rules', ['randomRules']],
-  ['colours', 'Your colours, and colours you deleted', ['customGradients', 'hiddenGradients']],
+  ['colours', 'Chosen colours', ['customGradients', 'hiddenGradients']],
   ['split', 'Split every part, and split all of a kind', ['splitEverything', 'splitParts'], 'option'],
   ['recolourAll', 'Recolour all: parts without a colour mask follow the colours', ['recolourAll'], 'option'],
   ['flipGradient', 'Flip gradient direction', ['flipGradient'], 'option'],
@@ -86,7 +86,7 @@ export function isSetup(data) {
  * @returns {{settings:object, customGradients:object[], characters:Array<{name:string, text:string}>, counts:{files:number, parts:number, sets:number}}}
  */
 export function applySetup(settings, setup, packs) {
-  if (!isSetup(setup)) throw new Error('not a setup file');
+  if (!isSetup(setup)) throw new Error('A setup file is not detected.');
   const next = structuredClone(settings);
   let files = 0;
   let parts = 0;
