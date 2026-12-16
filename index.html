@@ -49,7 +49,7 @@
         <button type="button" class="menu-button" id="rules-menu-button" aria-haspopup="menu" aria-expanded="false" disabled>Rules ▾</button>
         <div class="menu-list" role="menu" hidden>
           <button type="button" class="menu-item" id="random-rules" disabled title="How often each part is chosen, coloured, or omit conditions.">Randomise rules…</button>
-          <button type="button" class="menu-item" id="open-templates" disabled title="Grid and frame size for each image.">Image rules...</button>
+          <button type="button" class="menu-item" id="open-templates" disabled title="Grid and frame size for each image.">Image rules…</button>
         </div>
       </div>
       <span class="divider"></span>
@@ -111,7 +111,7 @@
       <div class="editor-body">
       <div class="editor-main">
       <div id="variant-tabs" class="files-tabs variant-tabs" data-tab="parts" hidden></div>
-      <div id="tile-pictures-box" class="small muted tile-pictures" data-tab="parts" hidden title="Icons are small pictures that represent parts and their previewed recolour guesses.">Pictures
+      <div id="tile-pictures-box" class="small muted tile-pictures" data-tab="parts" hidden title="Icons are small images that represent parts and their previewed recolour guesses.">Images
         <span id="tile-pictures" class="segmented" role="radiogroup">
           <button type="button" data-value="auto" role="radio" title="Icon, or part shown in the preview image after being recoloured.">Icon or Part (Recoloured)</button>
           <button type="button" data-value="icons" role="radio" title="Always the Icon.">Icon (Always)</button>
@@ -231,7 +231,7 @@
           <label class="small">Bridge gaps up to <input type="number" id="split-gap" min="0" max="8" step="1" value="0"> px</label>
           <label class="lock small" title="Separate by frame, not by image."><input type="checkbox" id="split-frames"> One part per frame</label>
         </div>
-        <p class="muted small">Each picture gets its own pieces: Beard - Portrait, Beard - Walk 1, Beard - Walk 2... To cut a piece out by hand, open the close up, Extract, From: the part's picture, and pick it: Split off as a piece.</p>
+        <p class="muted small">Each image gets its own pieces: Beard - Portrait, Beard - Walk 1, Beard - Walk 2... To cut a piece out by hand, open Focus Mode, Extract, From: the part's image, and select it: Split off as a piece.</p>
         <p id="pieces-status" class="note small"></p>
         <div id="pieces-list" class="pieces-list"></div>
       </div>
@@ -445,7 +445,7 @@
           <details open id="focus-layers"><summary>Layers</summary></details>
           <details id="focus-colours"><summary>Colours</summary></details>
           <details id="focus-part"><summary title="Click and drag the mouse, or click and press the arrow keys to move a part. Pressing shift whilst moving increases the range from 1 pixel to 10.">Selected part</summary>
-            <p id="focus-part-none" class="muted small">Click a part in the image or pick one under Layers.</p>
+            <p id="focus-part-none" class="muted small">Click a part in the image or select one under Layers.</p>
             <div id="focus-position"></div>
             <div id="focus-visibility" class="focus-part-box"></div>
             <div id="focus-pieces-split" class="focus-part-box"></div>
@@ -481,14 +481,14 @@
             <label class="extract-row">From <select id="extract-source"></select></label>
             <div class="extract-row"><span class="muted small">Show</span><span class="export-toggles" id="extract-view">
               <button type="button" data-view="picture">Image</button><button type="button" data-view="mask" title="Each colour slot is a region on a colour mask.">Colour mask</button><button type="button" data-view="piece">The part</button><button type="button" data-view="rest">What is left</button></span></div>
-            <div class="extract-row"><span class="muted small">Pick with</span><span class="export-toggles" id="extract-tool">
+            <div class="extract-row"><span class="muted small">Select with</span><span class="export-toggles" id="extract-tool">
               <button type="button" data-tool="colour" title="Choose by colour. Every pixel of that colour will be selected in the affected area.">Colour</button><button type="button" data-tool="pixel" title="Click or drag over pixels.">Pixels</button><button type="button" data-tool="area" title="Click and drag to create an area that colours are affected within.">Area</button></span></div>
             <div class="extract-row">
               <label title="Increase or decrease the sensitivity in which colours by similar ranges and values are treated as the same.">Tolerance <input type="number" id="extract-tolerance" class="tpl-num" min="0" max="128" value="12"></label>
               <label class="lock"><input type="checkbox" id="extract-touching"> Touching only</label>
               <label class="lock" title="Only select colours by colour mask, not the image."><input type="checkbox" id="extract-by-mask"> By colour mask</label>
             </div>
-            <div class="extract-row" id="extract-area-row" hidden><span class="muted small" id="extract-area-text"></span><button type="button" id="extract-area-all" class="small-button">Select all in the chosen area.</button><button type="button" id="extract-area-clear" class="small-button">No area</button></div>
+            <div class="extract-row" id="extract-area-row" hidden><span class="muted small" id="extract-area-text"></span><button type="button" id="extract-area-all" class="small-button">Select all in the chosen area</button><button type="button" id="extract-area-clear" class="small-button">No area</button></div>
             <div class="extract-row">
               <button type="button" id="extract-grow" class="small-button" title="Increase area by 1 pixel">Grow</button><button type="button" id="extract-shrink" class="small-button" title="Decrease area by 1 pixel">Shrink</button><button type="button" id="extract-invert" class="small-button" title="Invert selection.">Invert</button><button type="button" id="extract-undo" class="small-button" title="Undo (Ctrl + Z)">Undo</button><button type="button" id="extract-clear" class="small-button">Clear</button>
             </div>
@@ -496,7 +496,7 @@
             <label class="lock"><input type="checkbox" id="extract-fill" checked> Fill extracted space with neighbouring colours.</label>
             <label class="extract-row">Add as <select id="extract-part"></select></label>
             <label class="extract-row">Add remaining as <select id="extract-rest-part"></select></label>
-            <div class="extract-row"><button type="button" id="extract-add" class="primary">Add as parts</button><button type="button" id="extract-save" class="small-button" title="Both pictures as PNG files.">Save to the Gallery</button></div>
+            <div class="extract-row"><button type="button" id="extract-add" class="primary">Add as parts</button><button type="button" id="extract-save" class="small-button" title="Both images as PNG files.">Save to the Gallery</button></div>
             <div class="extract-row" id="extract-part-row"><span class="muted small" id="extract-part-text">Selected part:</span>
               <button type="button" id="extract-split" class="small-button" title="The highlighted pixels will be extracted as a part of its own.">Split off as its own part</button>
               <button type="button" id="extract-hide" class="small-button" title="The highlighted pixels will be hidden on this image.">Hide selection</button>
@@ -609,7 +609,7 @@
         <h3>Importing JSON files</h3>
         <button value="close" class="small-button">Cancel</button>
       </div>
-      <p class="muted small">These JSON files can be loaded as an asset, used as a set, or both at once. Each image shows what is included, pick one option per file.</p>
+      <p class="muted small">These JSON files can be loaded as an asset, used as a set, or both at once. Each image shows what is included, choose one option per file.</p>
       <div class="files-tools">
         <span class="muted small">Previews:</span>
         <button type="button" class="small-button" data-json-all="character">As an asset</button>
@@ -683,7 +683,7 @@
           <option value="DIR8">Walk (8 Directions)</option>
           <option value="TVD">Damage</option>
           <option value="SV">Battler</option>
-          <option value="PIC">Asset: icons, faces, tiles, window skins, backgrounds, enemies… any picture</option>
+          <option value="PIC">Asset: icons, faces, tiles, window skins, backgrounds, enemies… any image</option>
           <option value="icon">Icon</option>
         </select>
       </label>
@@ -733,7 +733,7 @@
         <h3 id="paint-title">Colour mask</h3>
         <button value="close" class="small-button primary">Done</button>
       </div>
-      <p class="muted small">Choose a colour slot, then paint over the picture. What is painted over will then be recoloured with the colour slot’s own. “No mask” paints pixels to be unaffected. Painting from a chosen colour slot will override the part’s colour mask. The preview image will update as you paint.</p>
+      <p class="muted small">Choose a colour slot, then paint over the image. What is painted over will then be recoloured with the colour slot’s own. “No mask” paints pixels to be unaffected. Painting from a chosen colour slot will override the part’s colour mask. The preview image will update as you paint.</p>
       <div class="paint-tools">
         <label class="lock">Image <select id="paint-layer"></select></label>
         <label class="lock"><input type="radio" name="paint-tool" value="brush" checked> Brush</label>
@@ -828,7 +828,7 @@
         <label class="lock" title="The brush size can be changed and is measured in pixels.">Brush <input id="depth-brush-size" type="number" class="tpl-num" min="1" max="8" step="1" value="2"></label>
         <button type="button" id="depth-regions-swap" class="small-button" title="Swaps the left arm/leg region with the right arm/leg region.">Swap Left and Right</button>
         <button type="button" id="depth-regions-mirror" class="small-button">Mirror onto Right</button>
-        <button type="button" id="depth-regions-alike" class="small-button">Apply to similar images and frames.</button>
+        <button type="button" id="depth-regions-alike" class="small-button">Apply to similar images and frames</button>
         <button type="button" id="depth-regions-clear" class="small-button" title="Remove all the painted regions in this image.">Clear paint</button>
       </div>
       <div class="depth-tools" id="depth-point-tools">
@@ -907,7 +907,7 @@
       <label class="export-for">Export for
         <select id="export-for" title="Each preset reads its images by its own rules, from name, to frame layout, to grid sizes, and colours. Select “Other Engines” if they read the images as they are."></select>
       </label>
-      <div class="export-label muted small">Images <span>Pick one or more</span></div>
+      <div class="export-label muted small">Images <span>Select one or more</span></div>
       <div class="export export-toggles" id="export-buttons">
         <button type="button" data-export="FG" title="A face, bust, or full body image.">Portrait</button>
         <button type="button" data-export="TV">Walk</button>

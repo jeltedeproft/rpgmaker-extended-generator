@@ -48,7 +48,7 @@ export const ASSET_TYPES = {
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
   title: { label: 'Titles', folder: 'img/titles1 (background) and titles2 (frame)', note: 'background and frame as two parts',
     engines: { MZ: { w: 816, h: 624 }, VXA: { w: 544, h: 416 }, XP: { w: 640, h: 480 }, RM2K: { w: 320, h: 240 } } },
-  picture: { label: 'Picture (any)', folder: 'img/pictures', note: 'any size',
+  picture: { label: 'Image (any)', folder: 'img/pictures', note: 'any size',
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
 };
 

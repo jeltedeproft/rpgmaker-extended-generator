@@ -633,7 +633,7 @@ try {
     check('a walk GIF is saved', await evaluate(`/_walk(_[a-z]+)?\.gif/.test(document.getElementById('toast').textContent)`), await evaluate(`document.getElementById('toast').textContent`));
     await evaluate(`(() => { document.getElementById('export-images').click(); const f = document.getElementById('export-for'); f.value = 'unite'; f.dispatchEvent(new Event('change')); document.querySelector('#export-buttons [data-export="all"]').click(); document.getElementById('export-now').click(); f.value = 'mz'; f.dispatchEvent(new Event('change')); document.querySelector('#export-format [data-format="png"]').click(); })()`);
     await sleep(1500);
-    check('a Unite zip is saved, one picture per animation', await evaluate(`document.getElementById('toast').textContent.includes(': 24 pictures for Unite')`), await evaluate(`document.getElementById('toast').textContent`));
+    check('a Unite zip is saved, one picture per animation', await evaluate(`document.getElementById('toast').textContent.includes(': 24 images for Unite')`), await evaluate(`document.getElementById('toast').textContent`));
     await toggle('smooth-pixels', true);
     await sleep(900);
     check('pixel-art smoothing redraws a turned part', (await evaluate(walkSigOf('walk-canvas'))) !== roomless);
@@ -1496,7 +1496,7 @@ try {
     // Remove folder next to Create folder: a created, empty folder goes.
     await evaluate(`(() => { const r = document.querySelector('#files-list .folder-new'); r.querySelector('input').value = 'Smoke folder'; [...r.querySelectorAll('button')].find(b => b.textContent === 'Create folder').click(); })()`);
     await sleep(400);
-    await evaluate(`(() => { const r = [...document.querySelectorAll('#files-list .folder-new')].find(r => /Remove a body type folder/.test(r.textContent)); const s = r.querySelector('select'); s.value = 'Smoke folder'; s.dispatchEvent(new Event('change')); r.querySelector('button').click(); })()`);
+    await evaluate(`(() => { const r = [...document.querySelectorAll('#files-list .folder-new')].find(r => /Remove an asset type folder/.test(r.textContent)); const s = r.querySelector('select'); s.value = 'Smoke folder'; s.dispatchEvent(new Event('change')); r.querySelector('button').click(); })()`);
     await sleep(400);
     check('an empty folder can be removed next to Create folder', !(await evaluate(`[...document.querySelectorAll('#files-list .body-to option')].some(o => o.value === 'Smoke folder')`)));
     if (await evaluate(`document.getElementById('files-dialog').open`)) await evaluate(`document.querySelector('#files-dialog button[value="close"]').click()`);

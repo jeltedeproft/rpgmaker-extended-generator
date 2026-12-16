@@ -241,7 +241,7 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   await applyCuts(pack.name, pngs);
   applyRememberedAssignments(pack.name);
   // Sprites named for one sheet but sized for another are read as the sheet they fit.
-  busyStep(`Opening "${packName}": Checking picture sizes.`);
+  busyStep(`Opening "${packName}": Checking image sizes.`);
   const sprites = libraryFiles(state.library).filter((f) => f.pack === pack.name && f.role !== 'icon' && !f.layer.vxace && f.layer.sheet !== 'FG');
   await Promise.all(sprites.map(async (f) => {
     const ref = f.role === 'mask' ? f.layer.mask : f.layer.base;
@@ -500,7 +500,7 @@ async function askHowToUse(files) {
   }
   const name = entry.path.split('/').pop();
   $('use-title').textContent = 'Assign this part or asset.';
-  $('use-note').textContent = `${image.width} × ${image.height} px. Every way it could be used; the lines show the frames. Pick one.${rest.length ? ` ${rest.length} more in the queue.` : ''}`;
+  $('use-note').textContent = `${image.width} × ${image.height} px. Every way it could be used; the lines show the frames. Choose one.${rest.length ? ` ${rest.length} more in the queue.` : ''}`;
   $('use-skip-all').hidden = !rest.length;
   $('use-options').replaceChildren(...readingsOf(image.width, image.height, name).map((r) => {
     const option = el('button', { type: 'button', className: `use-option${r.best ? ' best' : ''}`, title: r.best ? 'Best guess based on detected size.' : '' }, [
@@ -940,7 +940,7 @@ async function renderEditor() {
   $('reassign-part').hidden = isColours || isPiece || !worn;
   if (worn) {
     const v = state.library.variants.get(state.character.parts[itemOfKey(key)]);
-    $('reassign-part').title = `Now read as ${v ? `${v.bodyType} ${v.part} ${v.pid}, ${styleOf(v) === 'vxace' ? 'a VX Ace part' : 'an MV/MZ part'}` : 'unknown'}. Read wrong (another part, or VX Ace instead of MV/MZ)? Tell the generator what its file is`;
+    $('reassign-part').title = `Now read as ${v ? `${v.bodyType} ${v.part} ${v.pid}, ${styleOf(v) === 'vxace' ? 'a VX Ace part' : 'an MV/MZ part'}` : 'unknown'}. Read wrong (another part, or VX Ace instead of MV/MZ)? Tell PixMix what its file is`;
   }
   $('pieces').hidden = !worn || isPiece;
   $('clip-box').hidden = !worn;
@@ -1450,8 +1450,8 @@ function renderClip() {
   $('clip-grow').value = shown?.grow || 0;
   const pictures = entry?.at ? Object.keys(entry.at).length : 0;
   $('clip-note').textContent = scope && !own
-    ? `As for ${widerName}${wider?.mode ? `: ${CLIP_WORDS[wider.mode].toLowerCase()} ${wider.by}` : ': shown everywhere'}. Pick another choice to set it here only.`
-    : !scope && pictures ? `${pictures} image(s) or frame(s) have more options (pick one to preview).` : '';
+    ? `As for ${widerName}${wider?.mode ? `: ${CLIP_WORDS[wider.mode].toLowerCase()} ${wider.by}` : ': shown everywhere'}. Choose another option to set it here only.`
+    : !scope && pictures ? `${pictures} image(s) or frame(s) have more options (choose one to preview).` : '';
   renderCovers(others);
 }
 
@@ -1510,12 +1510,12 @@ function renderPieces() {
     ? Object.entries(split.pieces.reduce((a, p) => ({ ...a, [p.sheet]: (a[p.sheet] || 0) + 1 }), {})).map(([s, n]) => `${sheetLabel(s).toLowerCase()} ${n}`).join(', ')
     : split?.sheets && Object.entries(split.sheets).map(([s, n]) => `${sheetLabel(s).toLowerCase()} ${n}`).join(', ');
   $('pieces-status').textContent = split
-    ? `Split into ${split.count} pieces${perSheet ? ` (${perSheet})` : ''}. Each can be moved, turned, recoloured and reordered on its own: pick one.`
+    ? `Split into ${split.count} pieces${perSheet ? ` (${perSheet})` : ''}. Each can be moved, turned, recoloured and reordered on its own: select one.`
     : '';
   // The pieces, to pick (also listed under the part on the left, and under Layers).
   const pieces = split ? pieceKeys(state.character, key) : [];
   $('pieces-list').replaceChildren(...pieces.map((p) => {
-    const b = el('button', { type: 'button', className: 'small-button' + (p === state.selectedPart ? ' on' : ''), textContent: pieceLabel(p), title: `Pick ${pieceLabel(p)}` });
+    const b = el('button', { type: 'button', className: 'small-button' + (p === state.selectedPart ? ' on' : ''), textContent: pieceLabel(p), title: `Select ${pieceLabel(p)}` });
     b.addEventListener('click', () => {
       state.selectedPart = p;
       followPieceSheet(p);
@@ -2048,7 +2048,7 @@ function cellGroups(sheet) {
     return SV_MOTIONS.map((name, m) => ({ name, cells: [0, 1, 2].map((k) => `${Math.floor(m / 6) * 3 + k},${m % 6}`) }));
   }
   return Array.from({ length: rows }, (_, row) => ({
-    name: sheet === 'TV' && rows === 4 ? DIRECTIONS[row] : sheet === 'TVD' && rows === 1 ? `All ${SHEET_NAMES[sheet]} frames.` : `Row ${row + 1}`,
+    name: sheet === 'TV' && rows === 4 ? DIRECTIONS[row] : sheet === 'TVD' && rows === 1 ? `All ${SHEET_NAMES[sheet]} frames` : `Row ${row + 1}`,
     cells: Array.from({ length: cols }, (_, col) => `${col},${row}`),
   }));
 }
@@ -2068,7 +2068,7 @@ function renderCellOptions() {
   const count = groups[keepGroup]?.cells.length || 0;
   const keepFrame = $('cell-frame').value || 'all';
   $('cell-frame').replaceChildren(
-    el('option', { value: 'all', textContent: count > 1 ? `All ${count} frames.` : 'Frame' }),
+    el('option', { value: 'all', textContent: count > 1 ? `All ${count} frames` : 'Frame' }),
     ...(count > 1 ? Array.from({ length: count }, (_, i) => el('option', { value: i, textContent: `frame ${i + 1} only` })) : []),
   );
   $('cell-frame').value = keepFrame === 'all' || Number(keepFrame) < count ? keepFrame : 'all';
@@ -2322,7 +2322,7 @@ function renderSlots() {
     tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour slot.' }, [own, ' Uses own colour for this part.']));
   } else {
     const coloured = Object.keys(state.character.colors).length || Object.keys(state.character.itemColors || {}).length;
-    const reset = el('button', { className: 'small-button', textContent: 'Revert to source colours.', disabled: !coloured,
+    const reset = el('button', { className: 'small-button', textContent: 'Revert to source colours', disabled: !coloured,
       title: 'Reset every gradient on parts to their source colour.' });
     reset.addEventListener('click', () => {
       state.character.colors = {};
@@ -2422,7 +2422,7 @@ function gradientTools(slot, current) {
   }
   const deleted = state.settings.hiddenGradients?.length || 0;
   if (deleted) {
-    const reset = el('button', { className: 'swatch add', textContent: 'Reset default colours.', title: 'Restore every gradient colour that was deleted.' });
+    const reset = el('button', { className: 'swatch add', textContent: 'Reset default colours', title: 'Restore every gradient colour that was deleted.' });
     reset.addEventListener('click', () => {
       delete state.settings.hiddenGradients;
       saveSettings();
@@ -2834,7 +2834,7 @@ function renderLayers() {
       renderLayers();
     });
     const name = item.includes(' #') ? pieceLabel(item) : item;
-    const pick = el('button', { type: 'button', className: 'layer-name', title: `Pick ${name}` }, [
+    const pick = el('button', { type: 'button', className: 'layer-name', title: `Select ${name}` }, [
       name, ...(many ? [el('span', { className: 'layer-count', textContent: ` ${draws.length}` })] : []),
     ]);
     pick.addEventListener('click', () => pickItem(item));
@@ -2887,7 +2887,7 @@ function renderLayers() {
       if (split && draw.item !== lastPiece) {
         lastPiece = draw.item;
         k = 0;
-        const pname = el('button', { type: 'button', className: 'layer-name', textContent: pieceLabel(draw.item), title: `Pick ${pieceLabel(draw.item)}` });
+        const pname = el('button', { type: 'button', className: 'layer-name', textContent: pieceLabel(draw.item), title: `Select ${pieceLabel(draw.item)}` });
         pname.addEventListener('click', () => pickItem(draw.item));
         // A piece of one layer: its row is that layer (no "Layer 1" under it).
         const one = layersOf(draw.item) === 1;
@@ -3137,7 +3137,7 @@ async function setIcon(set) {
 
 /** A character wearing nothing, in Source colours: what set pictures are drawn on, so they stay the same. */
 function setBase() {
-  return { ...createCharacter(state.character?.bodyType || 'Male'), colors: {}, itemColors: {} };
+  return { ...createCharacter(state.character?.bodyType || 'Default'), colors: {}, itemColors: {} };
 }
 
 /**
@@ -3338,7 +3338,7 @@ function updateAssignPreview() {
   $('assign-new-body').hidden = !creating;
   const body = $('assign-body').value || $('assign-new-body').value.trim();
   $('assign-ok').disabled = !f.part || !body || (creating && !newBodyName(body, []));
-  $('assign-result').textContent = f.part && body ? `${body}/${buildPartName(f)}` : 'Pick an asset type and part.';
+  $('assign-result').textContent = f.part && body ? `${body}/${buildPartName(f)}` : 'Choose an asset type and part.';
 }
 
 const SHEET_WORDS = { FG: 'portrait', TV: 'walk', TVD: 'damage', SV: 'battler' };
@@ -3414,7 +3414,7 @@ async function openAssignDialog(entry, queue = null) {
   $('assign-pid').value = stem.replace(/[^A-Za-z0-9-]+/g, '-');
   $('assign-mask').checked = /_c$/i.test(stem);
   $('assign-body').replaceChildren(...bodyOptions(bodies), el('option', { value: '', textContent: 'New folder…' }));
-  $('assign-body').value = folderBody || state.character?.bodyType || 'Male';
+  $('assign-body').value = folderBody || (bodies.includes(state.character?.bodyType) ? state.character.bodyType : bodies[0]);
   $('assign-new-body').value = '';
   assignRanked = [];
 
@@ -3874,13 +3874,13 @@ function autoMaskBox(variant) {
   if (!variant || !variant.layers.some(unmasked)) return null;
   const plan = autoMaskPlan(variant);
   const count = el('select', { title: 'How many colours in the image to identify.' }, [
-    el('option', { value: 'auto', textContent: 'All detected colours.', selected: !plan || plan.count === 'auto' }),
-    ...Array.from({ length: MAX_GROUPS }, (_, i) => el('option', { value: i + 1, textContent: i ? `${i + 1} colours.` : '1 colour.', selected: i + 1 === plan?.count })),
+    el('option', { value: 'auto', textContent: 'All detected colours', selected: !plan || plan.count === 'auto' }),
+    ...Array.from({ length: MAX_GROUPS }, (_, i) => el('option', { value: i + 1, textContent: i ? `${i + 1} colours` : '1 colour', selected: i + 1 === plan?.count })),
   ]);
   const countValue = () => (count.value === 'auto' ? 'auto' : Number(count.value));
   const box = el('div', { className: 'automask' });
   if (!plan) {
-    const make = el('button', { className: 'small-button', textContent: 'Make recolourable.' });
+    const make = el('button', { className: 'small-button', textContent: 'Make recolourable' });
     make.addEventListener('click', () => setAutoMask(variant, countValue()));
     const some = variant.layers.some((l) => l.base && !unmasked(l));
     box.append(
@@ -3890,14 +3890,14 @@ function autoMaskBox(variant) {
     return box;
   }
   count.addEventListener('change', () => setAutoMask(variant, countValue()));
-  const remove = el('button', { className: 'small-button', textContent: 'Remove colour mask.' });
+  const remove = el('button', { className: 'small-button', textContent: 'Remove colour mask' });
   remove.addEventListener('click', () => setAutoMask(variant, 0));
   const rows = el('div', { className: 'automask-groups' }, [el('span', { className: 'muted small', textContent: 'Finding colours…' })]);
   Promise.all([variant.autoGroups?.(), variant.autoSlots?.()]).then(([groups, slots]) => {
     if (!groups) return;
     rows.replaceChildren(...groups.map((g, i) => {
       const select = el('select', {}, [
-        el('option', { value: '', textContent: 'Keep as drawn.' }),
+        el('option', { value: '', textContent: 'Keep as drawn' }),
         ...SLOTS.map((s) => el('option', { value: s.id, textContent: s.label, selected: slots[i] === s.id })),
       ]);
       if (!slots[i]) select.value = '';
@@ -3919,7 +3919,7 @@ function autoMaskBox(variant) {
   const undecoded = variant.layers.filter((l) => l.mask?.auto && !l.mask.pixels);
   if (undecoded.length) Promise.all(undecoded.map((l) => ensureImage(l.mask, true))).then(() => renderSlots());
   box.append(
-    el('p', { className: 'muted small', textContent: `${plan.automatic ? `${variant.part} ${variant.pid} does not have a colour mask, so PixMix generated one. ` : 'Colour mask generated by PixMix. '}Each colour group of the drawing uses the slot picked here, in the colours picked below. Black outlines and whites keep their colours at first.` }),
+    el('p', { className: 'muted small', textContent: `${plan.automatic ? `${variant.part} ${variant.pid} does not have a colour mask, so PixMix generated one. ` : 'Colour mask generated by PixMix. '}Each colour in the image uses the slot chosen here, in the colours chosen below. Black outlines and whites keep their colours at first.` }),
     el('div', { className: 'layer-head' }, [count, remove]),
     rows,
   );
@@ -3987,7 +3987,7 @@ async function openPainter(variant) {
     value: i, textContent: `${SHEET_NAMES[l.sheet] || l.sheet}${layers.filter((o) => o.sheet === l.sheet).length > 1 ? ` · ${l.key}` : ''}${l.paint ? ' (painted)' : ''}`,
   })));
   $('paint-slots').replaceChildren(
-    ...[{ id: '', label: 'Keep as drawn.', rgb: null }, ...SLOTS].map((s) => {
+    ...[{ id: '', label: 'Keep as drawn', rgb: null }, ...SLOTS].map((s) => {
       const b = el('button', { type: 'button', className: 'paint-slot', title: s.id ? `Paint colour slot ${slotTitle(s)}.` : 'Exclude pixels from the colour mask.' }, [
         el('span', { className: 'key' + (s.rgb == null ? ' none' : ''), style: s.rgb == null ? '' : `background:#${s.rgb.toString(16).padStart(6, '0')}` }),
         el('span', { textContent: slotTitle(s) }),
@@ -4325,7 +4325,7 @@ $('assign-dialog').addEventListener('close', () => {
   if (action === 'ok') {
     const f = assignFields();
     if (!f.part) {
-      toast('Pick a part name to assign.');
+      toast('Choose a part name to assign.');
       return;
     }
     const readAs = buildPartName(f);
@@ -4461,12 +4461,12 @@ function fileCard(file, observer) {
 const TAB_LABELS = { packs: 'Packs', queue: 'To assign', odd: 'Undetected name structure', hand: 'Assigned manually', all: 'All files', removed: 'Removed', folders: 'Folders' };
 const TAB_NOTES = {
   packs: 'The packs you opened (folders, dropped files and zips), the ones this character uses first. Give any of them an author or licence line for the credits, take one out, or forget them all. The files on your computer are never touched.',
-  queue: 'Files the generator could not read from their name. Assign them one by one, or pick one.',
+  queue: 'Files PixMix could not read from their name. Assign them one by one, or choose one.',
   odd: 'Files with unusual names, read by guessing. Reassign any that were guessed wrong.',
   hand: 'Files you assigned. Reassign or unassign them if one went wrong.',
   all: 'Every file of the opened folders. Reassign any of them, e.g. one that was read as the wrong part.',
-  folders: 'The folders of the opened generator folders. Move a folder\'s parts to another body type (e.g. Kid parts to Male), or remove a folder you don\'t want. Both are remembered, and the files on your computer are never touched.',
-  removed: 'Parts and files you removed. They stay out (also after a reload) until you put them back or reassign them. Delete takes one off this list for good. The files on your computer are never touched.',
+  folders: 'The folders inside the folders you opened. Move a folder\'s parts to another asset type, or remove a folder you don\'t want. Both are remembered, and the files on your computer are never touched.',
+  removed: 'Parts and files you removed. They stay out (also after a reload) until you restore or reassign them. Delete takes one off this list for good. The files on your computer are never touched.',
 };
 
 /** What the search box looks in: the file's path and what it is read as. */
@@ -4652,7 +4652,7 @@ function createBodyRow(bodies) {
   const create = el('button', { type: 'button', className: 'small-button', textContent: 'Create folder' });
   const add = () => {
     const value = newBodyName(name.value, bodies);
-    if (!value) return toast('Enter a body type name without path separators or sheet folder names.');
+    if (!value) return toast('Enter an asset type name without path separators or sheet folder names.');
     if (bodies.includes(value)) return toast(`The folder "${value}" already exists.`);
     (state.settings.createdBodies ||= []).push(value);
     state.settings.removedBodies = (state.settings.removedBodies || []).filter((b) => b !== value);
@@ -4665,7 +4665,7 @@ function createBodyRow(bodies) {
     if (event.key === 'Enter') { event.preventDefault(); add(); }
   });
   return el('div', { className: 'folder-row folder-new' }, [
-    el('b', { textContent: 'New body type folder' }), el('div', { className: 'file-buttons' }, [name, create]),
+    el('b', { textContent: 'New asset type folder' }), el('div', { className: 'file-buttons' }, [name, create]),
   ]);
 }
 
@@ -4679,7 +4679,7 @@ function removeBodyRow(unused) {
   pick.addEventListener('change', () => { remove.disabled = !pick.value; });
   remove.addEventListener('click', () => removeEmptyBodies([pick.value]));
   return el('div', { className: 'folder-row folder-new' }, [
-    el('div', {}, [el('b', { textContent: 'Remove a body type folder' }), el('span', { className: 'muted small', textContent: 'Empty folders only; one with parts is emptied by moving its parts first' })]),
+    el('div', {}, [el('b', { textContent: 'Remove an asset type folder' }), el('span', { className: 'muted small', textContent: 'Empty folders only; one with parts is emptied by moving its parts first' })]),
     el('div', { className: 'file-buttons' }, [pick, remove]),
   ]);
 }
@@ -4688,9 +4688,9 @@ function removeBodyRow(unused) {
 function bodyTypeRow(destinations) {
   const bodies = destinations.filter((b) => state.library.bodyTypes.has(b));
   const count = (b) => [...state.library.variants.values()].filter((v) => v.bodyType === b && !v.removed).length;
-  const from = el('select', { className: 'body-from', title: 'Body type to move.' }, [el('option', { value: '', textContent: 'Choose source…' }),
+  const from = el('select', { className: 'body-from', title: 'Asset type to move.' }, [el('option', { value: '', textContent: 'Choose source…' }),
     ...bodies.map((b) => el('option', { value: b, textContent: `${b} (${count(b)} parts)` }))]);
-  const to = el('select', { className: 'body-to', title: 'Body type to move them to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(destinations)]);
+  const to = el('select', { className: 'body-to', title: 'Asset type to move them to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(destinations)]);
 
   const move = el('button', { type: 'button', className: 'small-button primary', textContent: 'Move every part', disabled: true });
   const update = () => { move.disabled = !from.value || !to.value || from.value === to.value; };
@@ -4698,7 +4698,7 @@ function bodyTypeRow(destinations) {
   to.addEventListener('change', update);
   move.addEventListener('click', () => moveBodyType(from.value, to.value));
   return el('div', { className: 'folder-row body-row' }, [
-    el('div', {}, [el('b', { textContent: 'Body types' }), el('span', { className: 'muted small', textContent: '  every folder of every opened generator folder at once; parts that are there already are merged' })]),
+    el('div', {}, [el('b', { textContent: 'Asset types' }), el('span', { className: 'muted small', textContent: '  every folder of every opened folder at once; parts that are there already are merged' })]),
     el('div', { className: 'file-buttons' }, [move, el('span', { className: 'small', textContent: 'of' }), from, el('span', { className: 'small', textContent: 'to' }), to]),
   ]);
 }
@@ -4748,7 +4748,7 @@ async function assignFolder(d, part, bodyType) {
 }
 
 function folderRow(d, bodies) {
-  const target = el('select', { title: 'Body type to move the parts to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(bodies)]);
+  const target = el('select', { title: 'Asset type to move the parts to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(bodies)]);
   const now = [...d.bodyTypes].sort();
   target.value = suggestedBody(d.dir, bodies);
   const move = el('button', { type: 'button', className: 'small-button', textContent: 'Move its parts to' });
@@ -4757,7 +4757,7 @@ function folderRow(d, bodies) {
   target.addEventListener('change', update);
   update();
   move.addEventListener('click', () => moveFolder(d, target.value));
-  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take every file of this folder out of the generator. Put them back under "Removed".' });
+  const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove every file of this folder from PixMix. Restore them under "Removed".' });
   remove.addEventListener('click', () => removeFolder(d));
   const what = [
     `${d.files.size} file${d.files.size === 1 ? '' : 's'}`,
@@ -4780,8 +4780,8 @@ function folderAssignRow(d, waiting, bodies) {
     el('option', { value: '', textContent: 'Choose part…' }), ...names.map((p) => el('option', { value: p, textContent: p })),
   ]);
   part.value = guess;
-  const body = el('select', { className: 'folder-body', title: 'The body type they are for.' }, bodyOptions(bodies));
-  body.value = suggestedBody(d.dir, bodies, { words: true }) || state.character?.bodyType || bodies[0] || 'Male';
+  const body = el('select', { className: 'folder-body', title: 'The asset type they are for.' }, bodyOptions(bodies));
+  body.value = suggestedBody(d.dir, bodies, { words: true }) || state.character?.bodyType || bodies[0];
   const go = el('button', { type: 'button', className: 'small-button primary', textContent: `Assign its ${waiting} file${waiting === 1 ? '' : 's'}` });
   const update = () => { go.disabled = !part.value || !body.value; };
   part.addEventListener('change', update);
@@ -4831,7 +4831,7 @@ async function openCutDialog(file) {
   file.ref ||= { src: file.src, pixels: null };
   const image = await ensureImage(file.ref).catch(() => null);
   if (!image) {
-    toast('Could not read that picture.');
+    toast('Could not read that image.');
     return;
   }
   const name = file.path.split('/').pop();
@@ -4929,7 +4929,7 @@ $('cut-dialog').addEventListener('close', async () => {
   const { file, cols, rows } = job;
   if (cols * rows === 1) {
     // One piece is the whole picture: assign it as it is (cutting it would only rename it).
-    toast(`${file.path.split('/').pop()} is one piece as it is: assign it, or pick more columns or rows to cut it.`, 8000);
+    toast(`${file.path.split('/').pop()} is one piece as it is: assign it, or choose more columns or rows to cut it.`, 8000);
     if (state.library.unrecognized.includes(file)) openAssignDialog(file);
     else if (asked) askNext();
     return;
@@ -4948,7 +4948,7 @@ $('cut-dialog').addEventListener('close', async () => {
   }
   filesTab = 'queue';
   if ($('files-dialog').open) renderFiles();
-  toast(added ? `${added} piece${added === 1 ? '' : 's'} of ${file.path.split('/').pop()} added to "To assign". Assign one, e.g. as the Body (walk) of a body type, then put parts like a cloak over it.`
+  toast(added ? `${added} piece${added === 1 ? '' : 's'} of ${file.path.split('/').pop()} added to "To assign". Assign one, e.g. as the Body (walk) of an asset type, then put parts like a cloak over it.`
     : 'Those pieces are assigned as parts already (Files → Assigned): unassign them to cut them again.', 12000);
 });
 
@@ -5180,7 +5180,7 @@ function alikeCard(f) {
   const otherWhere = `${other.bodyType !== variant.bodyType ? `${other.bodyType} ` : ''}${otherName}`;
   const verdict = result.sameFiles ? `the same files as ${otherWhere}${other.pid !== variant.pid ? ' (another number)' : ''}`
     : result.identical ? `the same pixels as ${otherName}`
-    : !result.differ ? `the same picture as ${otherName}; only its colour areas (mask) differ, in ${result.maskDiffer} pixels, so it recolours differently`
+    : !result.differ ? `the same image as ${otherName}; only its colour areas (mask) differ, in ${result.maskDiffer} pixels, so it recolours differently`
       : `${pct >= 1 ? `${pct}% of its pixels` : `${result.differ} pixel${result.differ > 1 ? 's' : ''}`} differ from ${otherName}${result.maskDiffer ? ', and its colour areas differ too' : ''}`;
   const toggle = el('button', { type: 'button', className: 'small-button', textContent: variant.hidden ? 'Show it again' : `Hide ${variant.pid}` });
   toggle.style.marginTop = '0';
@@ -5429,7 +5429,7 @@ $('multi-save').addEventListener('click', async () => {
   const name = safeFileName($('multi-name').value.trim() || 'Actors');
   const { walk, face } = await makeMulti();
   if (!walk && !face) {
-    toast('Pick at least one character first.');
+    toast('Select at least one character first.');
     return;
   }
   // No "$": RPG Maker reads the picture as 8 characters. "!" if you chose no lift for walk sheets.
@@ -5472,7 +5472,7 @@ async function importJsonFiles(files) {
   if (!state.library.variants.size) {
     for (const c of characters) addToGallery(c.text, c.name.replace(/\.json$/i, ''), 'loaded');
     importSetsFrom(items);
-    toast(`${characters.length ? `${characters.length} character file(s) kept in the Gallery; open a generator folder to see them. ` : ''}${summaryOfOthers(items)}`, 8000);
+    toast(`${characters.length ? `${characters.length} character file(s) kept in the Gallery; open a folder with parts to see them. ` : ''}${summaryOfOthers(items)}`, 8000);
     return;
   }
   if (!characters.length) {
@@ -5546,7 +5546,7 @@ function openJsonDialog(items) {
       el('div', { className: 'json-options' }, [
         option('character', 'As a character', 'Replaces the current character (with several, they go to the Gallery).', picture(asCharacter)),
         option('both', 'As a character and a set', 'Loads it like "As a character", and also saves its parts under Sets, to put on other characters later.', picture(asCharacter)),
-        option('set', 'As a set on your character', `${(n2 => `Its ${n2} part${n2 === 1 ? '' : 's'}`)(Object.keys(asSet.set.parts).length)} (pictured on their own) go${Object.keys(asSet.set.parts).length === 1 ? 'es' : ''} on your character; body type and name stay. Also saved under Sets.`, picture(onYours)),
+        option('set', 'As a set on your character', `${(n2 => `Its ${n2} part${n2 === 1 ? '' : 's'}`)(Object.keys(asSet.set.parts).length)} (shown on their own) go${Object.keys(asSet.set.parts).length === 1 ? 'es' : ''} on your character; asset type and name stay. Also saved under Sets.`, picture(onYours)),
         option('skip', 'Skip'),
       ]),
     ]);
@@ -5758,7 +5758,7 @@ function setupSummary(data) {
     [n(data.options?.extraSheets), 'added sheet', 'added sheets'],
   ].filter(([count]) => count).map(([count, one, more]) => `${count} ${count === 1 ? one : more}`);
   if (data.templates && n(data.templates)) bits.push('sheet sizes');
-  if (data.randomRules) bits.push('randomize rules');
+  if (data.randomRules) bits.push('randomise rules');
   return bits.join(', ') || 'options only';
 }
 
@@ -5782,7 +5782,7 @@ function renderSetups() {
       renderSetups();
     });
     const save = el('button', { type: 'button', className: 'small-button', textContent: 'Export',
-      title: s.pictures?.length ? 'Download it as a .zip with the pictures of its folders, to share.' : 'Download it as a setup file to share.' });
+      title: s.pictures?.length ? 'Download it as a .zip with the images of its folders, to share.' : 'Download it as a setup file to share.' });
     save.addEventListener('click', () => {
       const json = JSON.stringify(data, null, 2);
       const open = (s.pictures || []).filter((p) => state.library.packs.some((x) => x.name === p));
@@ -5791,7 +5791,7 @@ function renderSetups() {
         return;
       }
       downloadBlob(new Blob([json], { type: 'application/json' }), `${safeFileName(s.name)}.setup.json`);
-      if (s.pictures?.length) toast('Its folders are not open, so only the setup file is saved (no pictures).', 6000);
+      if (s.pictures?.length) toast('Its folders are not open, so only the setup file is saved (no images).', 6000);
     });
     const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it out of the Gallery (what it set stays).' });
     del.addEventListener('click', () => {
@@ -5800,7 +5800,7 @@ function renderSetups() {
     });
     return el('div', { className: 'setup-card' }, [
       el('div', { className: 'setup-card-head' }, [el('strong', { textContent: s.name }), use, save, del]),
-      el('div', { className: 'muted small', textContent: `${s.how === 'loaded' ? 'Loaded' : 'Saved'} ${s.date}${s.author ? ` · by ${s.author}` : ''} · ${data ? setupSummary(data) : 'could not be read'}${s.pictures?.length ? ' · with pictures' : ''}` }),
+      el('div', { className: 'muted small', textContent: `${s.how === 'loaded' ? 'Loaded' : 'Saved'} ${s.date}${s.author ? ` · by ${s.author}` : ''} · ${data ? setupSummary(data) : 'could not be read'}${s.pictures?.length ? ' · with images' : ''}` }),
       s.note ? el('div', { className: 'small', textContent: s.note }) : null,
     ].filter(Boolean));
   }));
@@ -5833,7 +5833,7 @@ $('gallery-save').addEventListener('click', () => {
 
 const PATTERN = [0, 1, 2, 1];
 /** The one tooltip of every whole-image preview. */
-const PREVIEW_TIP = 'Click for a Close-up with more options: Move, turn, squash/stretch whole images and individual pieces. You can also set up your 8 directional sprites, and extract elements from single layer whole images or parts to make new ones.';
+const PREVIEW_TIP = 'Click to enter Focus Mode for more options: Move, turn, squash/stretch whole images and individual pieces. You can also set up your 8 directional sprites, and extract elements from single layer whole images or parts to make new ones.';
 let tick = 0;
 /** The animation grid of a composed sheet (a whole-sheet "frame" when it doesn't split). */
 function frameOf(sheet, image, frame) {
@@ -6332,7 +6332,7 @@ async function forgetEverything() {
   renderSets();
   renderRecentFolders();
   const kept = gallery.length || sets.length || savedRules || hadTemplates;
-  toast(`Forgot ${folders.length + others.length > 1 ? 'the packs' : 'the pack'} and what you assigned in them${removed ? ', and took their parts out' : ''}${gallery.length || sets.length ? `, your ${gallery.length} saved character${gallery.length === 1 ? '' : 's'} and ${sets.length} set${sets.length === 1 ? '' : 's'}` : ''}${savedRules || hadTemplates ? `, and your ${[savedRules && 'randomize rules', hadTemplates && 'sheet templates'].filter(Boolean).join(' and ')}` : ''}.`,
+  toast(`Forgot ${folders.length + others.length > 1 ? 'the packs' : 'the pack'} and what you assigned in them${removed ? ', and took their parts out' : ''}${gallery.length || sets.length ? `, your ${gallery.length} saved character${gallery.length === 1 ? '' : 's'} and ${sets.length} set${sets.length === 1 ? '' : 's'}` : ''}${savedRules || hadTemplates ? `, and your ${[savedRules && 'randomise rules', hadTemplates && 'sheet templates'].filter(Boolean).join(' and ')}` : ''}.`,
     10000, kept ? { label: 'Undo', run: () => {
       saveGallery(gallery);
       state.settings.sets = sets;
@@ -6375,7 +6375,7 @@ async function renderRecentInto(box, note) {
   note ||= { hidden: true, textContent: '' };
   if (!canRememberFolders) {
     note.hidden = false;
-    note.textContent = 'This browser cannot remember folders, so you pick them again after a reload. Chrome and Edge can remember them.';
+    note.textContent = 'This browser cannot remember folders, so you choose them again after a reload. Chrome and Edge can remember them.';
     return;
   }
   const folders = await rememberedFolders();
@@ -6401,7 +6401,7 @@ async function renderRecentInto(box, note) {
     }
   }
   const forgetAll = el('button', { className: 'forget', textContent: folders.length > 1 ? 'Forget all' : 'Forget',
-    title: 'Forget these folders, what you assigned, removed or decided about look-alikes in them, your saved characters (Gallery), sets, randomize rules and sheet templates.' });
+    title: 'Forget these folders, what you assigned, removed or decided about look-alikes in them, your saved characters (Gallery), sets, randomise rules and sheet templates.' });
   forgetAll.addEventListener('click', () => forgetEverything());
   box.append(forgetAll);
 }
@@ -6691,7 +6691,7 @@ $('rules-dialog').addEventListener('close', () => {
   ruleDraft.setChance = Math.max(0, Math.min(100, Number($('rule-set-chance').value) || 0));
   state.settings.randomRules = ruleDraft;
   saveSettings();
-  toast('Randomize rules saved.');
+  toast('Randomise rules saved.');
 });
 $('rules-reset').addEventListener('click', () => {
   state.settings.randomRules = structuredClone(DEFAULT_RULES);
@@ -6920,7 +6920,7 @@ function renderTaller() {
   const sheet = $('layer-sheet').value;
   $('focus-taller').classList.toggle('unavailable', !TALLER_SHEETS.includes(sheet));
   if (!TALLER_SHEETS.includes(sheet)) {
-    box.replaceChildren(el('p', { className: 'muted small', textContent: 'For the walk, damage and battler pictures: pick one under Layers.' }));
+    box.replaceChildren(el('p', { className: 'muted small', textContent: 'For the walk, damage and battler images: select one under Layers.' }));
     return;
   }
   // No squash and stretch yet: everything at 100%, changed straight away.
@@ -6939,14 +6939,14 @@ function renderTaller() {
     || spec.boxes.some((b) => ownHere(b, 'sx') || ownHere(b, 'sy'));
   const makeHead = () => [
     el('div', { className: 'stretch-item' }, [
-      el('label', { className: 'lock', title: `Changes go to ${frameName} only (the frame the close up shows; pick another with the arrows above the picture): its own percents and line places. Untick: changes go to every frame that has none of its own.` }, [only, ` Only this frame (${frameName})`]),
+      el('label', { className: 'lock', title: `Changes go to ${frameName} only (the frame Focus Mode shows; choose another with the arrows above the image): its own percents and line places. Untick: changes go to every frame that has none of its own.` }, [only, ` Only this frame (${frameName})`]),
     ]),
     el('div', { className: 'stretch-item' }, [
       ...(frameHasOwn ? [button('Reset this frame', `${frameName} goes back to the percents and line places of every frame`, () => editStretch(sheet, (s) => {
         for (const o of [s, ...s.rows, ...s.cols, ...s.boxes]) for (const f of ['top', 'left', 'width', 'scale', 'sx', 'sy']) delete o[`${f}At`]?.[key];
         for (const r of s.rows) delete r.at[key];
       }))] : []),
-      ...(stretchOf(sheet) ? [button('Reset All', 'No squash and stretch on this picture: every line, box and percent goes', () => {
+      ...(stretchOf(sheet) ? [button('Reset All', 'No squash and stretch on this image: every line, box and percent goes', () => {
         delete state.character.taller?.[sheet];
         stretchPick = null;
         renderTaller();
@@ -6966,7 +6966,7 @@ function renderTaller() {
     return b;
   };
   const pick = (kind, i, colour) => {
-    const b = button(String(i + 1), 'Pick it: the arrow keys move it', () => pickStretch(kind, i));
+    const b = button(String(i + 1), 'Select it: the arrow keys move it', () => pickStretch(kind, i));
     b.style.borderColor = colour;
     b.classList.toggle('active', stretchPick?.kind === kind && stretchPick.i === i);
     return b;
@@ -7275,7 +7275,7 @@ async function addStretchedParts() {
     if (p?.entries) p.entries.push(...mine.map(({ path, src }) => ({ path, src })));
   }
   afterFilesChanged();
-  toast(`Added ${files.length} stretched picture${files.length > 1 ? 's' : ''} as alternates: "(${group})" in the part lists, e.g. p01 (${group}). Wearing them, turn squash and stretch off, or they are stretched twice. They last until the page is closed; to keep them, export the setup with their pack (Gallery → Setups).`, 14000);
+  toast(`Added ${files.length} stretched image${files.length > 1 ? 's' : ''} as alternates: "(${group})" in the part lists, e.g. p01 (${group}). Wearing them, turn squash and stretch off, or they are stretched twice. They last until the page is closed; to keep them, export the setup with their pack (Gallery → Setups).`, 14000);
 }
 
 // ---------- extract mode: a piece of a picture (e.g. the eyes) made a part of its own ----------
@@ -7312,7 +7312,7 @@ function extractSourcesFor(sheet) {
     for (const l of sheetLayers(variant, base, state.library)) {
       if (!l.base?.pixels || l.base.cells) continue;
       const mask = (l.paint || l.mask)?.pixels;
-      sources.push({ label: `${partOfKey(key)}: its picture ${l.key || l.layer}`, image: l.base.pixels, mask: mask?.width === l.base.pixels.width && mask?.height === l.base.pixels.height ? mask : null, part: variant.part });
+      sources.push({ label: `${partOfKey(key)}: its image ${l.key || l.layer}`, image: l.base.pixels, mask: mask?.width === l.base.pixels.width && mask?.height === l.base.pixels.height ? mask : null, part: variant.part });
     }
   }
   return sources;
@@ -7324,7 +7324,7 @@ function setExtractMode(on) {
   ex = on ? { sheet: focusExtraId ? `extra:${focusExtraId}` : sheetBase(sheet), sources: extractSourcesFor(sheet), si: 0, sel: null, undo: [], area: null, view: 'picture', tool: 'colour' } : null;
   if (ex && !ex.sources.length) {
     ex = null;
-    toast('Nothing to extract from: this picture is empty.');
+    toast('Nothing to extract from: this image is empty.');
   }
   const extracting = !!ex;
   $('focus-extract').classList.toggle('active', extracting);
@@ -7336,7 +7336,7 @@ function setExtractMode(on) {
   const note = $('focus-note');
   note.dataset.parts ||= note.textContent;
   note.textContent = extracting
-    ? 'Extract: pick the pixels of the piece on the picture (they are highlighted). Colour: click a colour; Pixels: click or drag; Area: drag a box that colours are picked in. Right-click (or Shift) takes away, the same way. Then add the piece, and what is left, as parts. Click Extract again to go back.'
+    ? 'Extract: select the pixels of the piece on the image (they are highlighted). Colour: click a colour; Pixels: click or drag; Area: drag a box that colours are selected in. Right-click (or Shift) takes away, the same way. Then add the piece, and what is left, as parts. Click Extract again to go back.'
     : note.dataset.extra || note.dataset.parts;
   focusUserZoom = null;
   if (ex) {
@@ -7438,7 +7438,7 @@ function renderExtract() {
   for (const b of $('extract-view').querySelectorAll('[data-view]')) b.classList.toggle('on', b.dataset.view === ex.view);
   for (const b of $('extract-tool').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === ex.tool);
   const n = selectedCount(ex.sel);
-  $('extract-count').textContent = n ? `Picked: ${n} pixel${n === 1 ? '' : 's'} (highlighted).` : 'Nothing picked yet: click a colour or pixels on the picture.';
+  $('extract-count').textContent = n ? `Selected: ${n} pixel${n === 1 ? '' : 's'} (highlighted).` : 'Nothing selected yet: click a colour or pixels on the image.';
   $('extract-add').disabled = $('extract-save').disabled = !n;
   // A piece of an added sheet (e.g. 8 directions) isn't laid out like a part: save it as a PNG.
   if (focusExtraId) $('extract-add').disabled = true;
@@ -7452,11 +7452,11 @@ function renderExtract() {
     $('extract-part-text').textContent = `${t.key}, on the ${sheetLabel(t.sheet).toLowerCase()}:`;
     $('extract-split').disabled = $('extract-hide').disabled = !n;
     $('extract-unhide').disabled = !nHidden;
-    $('extract-unhide').title = n ? 'Show the picked pixels again (hidden with Hide them)' : 'Nothing picked: show every hidden pixel again';
+    $('extract-unhide').title = n ? 'Show the selected pixels again (hidden with Hide them)' : 'Nothing selected: show every hidden pixel again';
   }
-  $('extract-hidden-note').textContent = !t ? 'Split off a piece or hide pixels: pick From: one of the part\'s own pictures.' : nHidden ? `${nHidden} pixels of ${t.key} are hidden on this picture.` : '';
+  $('extract-hidden-note').textContent = !t ? 'Split off a piece or hide pixels: choose From: one of the part\'s own images.' : nHidden ? `${nHidden} pixels of ${t.key} are hidden on this image.` : '';
   $('extract-area-row').hidden = !ex.area;
-  if (ex.area) $('extract-area-text').textContent = `Area ${ex.area.w} × ${ex.area.h}: colours are picked only in it.`;
+  if (ex.area) $('extract-area-text').textContent = `Area ${ex.area.w} × ${ex.area.h}: colours are selected only in it.`;
 }
 
 function drawExtractMode(canvas) {
@@ -7662,7 +7662,7 @@ $('extract-hide').addEventListener('click', () => {
   setHidden(t, now);
   renderExtract();
   renderPreview();
-  toast(`Hid ${selectedCount(ex.sel)} pixels of ${t.key} on the ${sheetLabel(t.sheet).toLowerCase()}. Show them again: pick them and click Show them again.`);
+  toast(`Hid ${selectedCount(ex.sel)} pixels of ${t.key} on the ${sheetLabel(t.sheet).toLowerCase()}. Show them again: select them and click Show them again.`);
 });
 
 $('extract-unhide').addEventListener('click', () => {
@@ -7887,7 +7887,7 @@ function openFocus(sheet, extraId = null) {
   $('focus-depth').disabled = !depthFor.sheet.dir8 || !!depthFor.sheet.one;
   $('focus-depth').title = $('focus-depth').disabled
     ? `8-dir depth fine-tunes the diagonals: set ${depthFor.name} to 8 directions in Sheet templates first`
-    : `8-dir depth: how deep things are on each picture (points and paint), to fine-tune how the diagonals of ${depthFor.name} are turned`;
+    : `8-dir depth: how deep things are on each image (points and paint), to fine-tune how the diagonals of ${depthFor.name} are turned`;
   // Whole image: the picture in the close up (an added sheet: the one it is made of).
   if ($('image-sheet').value !== sheet && [...$('image-sheet').options].some((o) => o.value === sheet)) {
     $('image-sheet').value = sheet;
@@ -7897,7 +7897,7 @@ function openFocus(sheet, extraId = null) {
   const note = $('focus-note');
   note.dataset.parts ||= note.textContent;
   note.dataset.extra = extraId
-    ? `${focusExtra()?.sheet.name || 'This sheet'} is made of the ${sheetLabel(sheet)} parts: pick and recolour them here (Layers, Colours); they move in the ${sheetLabel(sheet)} close up, and this sheet follows. Extract works here too. Mouse wheel: scroll; Ctrl + wheel: zoom; hold the middle button and drag: pan.`
+    ? `${focusExtra()?.sheet.name || 'This sheet'} is made of the ${sheetLabel(sheet)} parts: select and recolour them here (Layers, Colours); they move in the ${sheetLabel(sheet)} Focus Mode, and this sheet follows. Extract works here too. Mouse wheel: scroll; Ctrl + wheel: zoom; hold the middle button and drag: pan.`
     : '';
   note.textContent = note.dataset.extra || note.dataset.parts;
   // The how-to is the title's tooltip.
@@ -8016,7 +8016,7 @@ function drawFocus() {
     return;
   }
   const c = state.composites[sheet];
-  $('focus-title').textContent = `Close up: ${sheetLabel(sheet)}`;
+  $('focus-title').textContent = `Focus Mode: ${sheetLabel(sheet)}`;
   if (!c) {
     canvas.width = 0;
     canvas.height = 0;
@@ -8416,7 +8416,7 @@ function assetEngines(asset) {
     if (a.type !== 'parallax') return el('span', { className: 'muted small', textContent: 'Any size', title: type?.note || '' });
     const loop = el('input', { type: 'checkbox', checked: !!a.loop });
     loop.addEventListener('change', () => asset.set({ loop: loop.checked ? 16 : undefined }));
-    return el('label', { className: 'lock', title: 'Blend 16 pixels at each edge with the opposite edge, so the picture loops without a seam.' }, [loop, ' Loop the edges']);
+    return el('label', { className: 'lock', title: 'Blend 16 pixels at each edge with the opposite edge, so the image loops without a seam.' }, [loop, ' Loop the edges']);
   }
   const pick = (value, title, set) => {
     const s = el('select', { title }, engines.map((e) => el('option', { value: e, textContent: ENGINES[e], selected: e === value })));
@@ -8437,7 +8437,7 @@ function assetEngines(asset) {
  */
 function assetTypeSelect(asset) {
   const a = asset.get();
-  const s = el('select', { title: 'What kind of asset this sheet is: its grid of cells and the engines it can be made for. Which Asset parts it is made of: tick them under its picture in the preview.' },
+  const s = el('select', { title: 'What kind of asset this sheet is: its grid of cells and the engines it can be made for. Which Asset parts it is made of: tick them under its image in the preview.' },
     Object.entries(ASSET_TYPES).map(([k, t]) => el('option', { value: k, textContent: `Asset: ${t.label}`, selected: k === a.type })));
   s.addEventListener('change', () => {
     const engines = ASSET_TYPES[s.value].engines;
@@ -8741,7 +8741,7 @@ function renderExtraPreviews() {
     const figure = el('figure', { className: rows ? '' : 'wide' }, [
       ...(anim ? [anim[0]] : []),
       x.image ? big
-        : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : asset ? 'Nothing to draw yet: wear an Asset part (pictures assigned as Asset: Files → assign, Sheet: Asset).' : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
+        : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : asset ? 'Nothing to draw yet: wear an Asset part (images assigned as Asset: Files → assign, Sheet: Asset).' : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
       ...(asset && x.image ? assetPreviews(x) : []),
       ...(asset ? [assetMadeOf(x)] : []),
       el('figcaption', { title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from },
@@ -8834,7 +8834,7 @@ async function renderFrameHints() {
       renderFrameHints();
     });
     return el('div', { className: 'template-hint' }, [
-      el('span', { textContent: `${h.count} ${name.toLowerCase()} picture${h.count > 1 ? 's' : ''} with ${h.w} × ${h.h} frames (${h.cols} × ${h.rows}); your ${name} sheet: ${frames[h.sheet].w} × ${frames[h.sheet].h}.` }),
+      el('span', { textContent: `${h.count} ${name.toLowerCase()} image${h.count > 1 ? 's' : ''} with ${h.w} × ${h.h} frames (${h.cols} × ${h.rows}); your ${name} sheet: ${frames[h.sheet].w} × ${frames[h.sheet].h}.` }),
       use, add,
     ]);
   }));
@@ -8881,8 +8881,8 @@ function renderTemplates() {
 
     if (onCrop) {
       const crop = el('button', { type: 'button', className: `small-button tpl-crop${cropped ? ' active' : ''}`, textContent: cropped ? 'Cropped' : 'Crop…',
-        title: base === 'FG' ? 'Cut it out of the whole portrait: pick the part (e.g. the face of a full-body picture); Width and Height set the size it is made'
-          : 'Cut every frame to the same box: pick the part of the frame to keep' });
+        title: base === 'FG' ? 'Cut it out of the whole portrait: choose the part (e.g. the face of a full-body image); Width and Height set the size it is made'
+          : 'Cut every frame to the same box: choose the part of the frame to keep' });
       crop.addEventListener('click', onCrop);
       actions.unshift(crop);
     }
@@ -8909,7 +8909,7 @@ function renderTemplates() {
     const numbers = ['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f])));
     // An asset: its cells come from its type and engine (greyed); made for / exported for an engine.
     if (asset) {
-      for (const n of numbers) { n.disabled = true; n.value = ''; n.title = `Set by the asset type and engine: ${ASSET_TYPES[asset.get().type]?.note || ''}`; }
+      for (const n of numbers) { n.disabled = true; n.value = ''; n.title = `Set by the kind of asset and engine: ${ASSET_TYPES[asset.get().type]?.note || ''}`; }
       return [tick, nameBox, assetTypeSelect(asset), ...numbers, assetEngines(asset), whole, el('div', { className: 'tpl-actions' }, actions)];
     }
     return [tick, nameBox, partsSelect(base, onBase, xp), ...numbers, directions, whole, el('div', { className: 'tpl-actions' }, actions)];
@@ -8922,7 +8922,7 @@ function renderTemplates() {
     ['Height', 'Frame height. Empty: automatic (greyed)'], ['Columns', 'Frames across. Empty: the standard grid (greyed). A portrait with columns and rows repeats the face in every cell'],
     ['Rows', 'Frames down. Empty: the standard grid (greyed)'],
     ['Directions', 'Which ways the character faces on the sheet. Walk sheets: 1 (only facing down), 4 (down, left, right and up, one row each, as RPG Maker uses them) or 8 (those 4, then the 4 diagonals under them). Portraits, damage and battlers: as drawn, or with a mirrored copy under it (facing the other way). Assets have no directions: this column shows the engine they are made for and the one to export for'],
-    ['Whole', 'Show the whole sheet under the preview, as it will be exported (walk and battler sheets: a portrait or damage picture already shows whole)'],
+    ['Whole', 'Show the whole sheet under the preview, as it will be exported (walk and battler sheets: a portrait or damage image already shows whole)'],
     ['', 'Crop: cut a face out of a big portrait, or every frame of a sheet to the same box'],
   ].map(([text, title]) => el('span', { className: 'tpl-head', textContent: text, title }));
   /** The automatic size of a sheet as drawn now: frame width, height, columns, rows. */
@@ -9002,7 +9002,7 @@ function depthWalk() {
 
 function openDepth(name, get, save) {
   const walk = depthWalk();
-  if (!walk) return toast('Put on some parts first: the depth points are placed on the walk picture.');
+  if (!walk) return toast('Put on some parts first: the depth points are placed on the walk image.');
   const d = get() || {};
   depthEdit.depth = {
     angle: d.angle ?? DEPTH_DEFAULTS.angle, bodyAngle: d.bodyAngle ?? DEPTH_DEFAULTS.bodyAngle, round: d.round ?? DEPTH_DEFAULTS.round, sides: d.sides ?? DEPTH_DEFAULTS.sides, neck: d.neck ?? DEPTH_DEFAULTS.neck, lift: d.lift ?? DEPTH_DEFAULTS.lift,
@@ -9193,7 +9193,7 @@ function renderDepth() {
     $(id).closest('label').classList.toggle('inherited', !depthOwn(field));
   }
   const own = Object.keys(dep.scopes?.[depthScopeKey()] || {}).length;
-  const where = [`the ${DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase()} picture`, depthEdit.diag == null ? 'both diagonals' : DIAGONAL_NAMES[depthEdit.diag].toLowerCase(),
+  const where = [`the ${DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase()} image`, depthEdit.diag == null ? 'both diagonals' : DIAGONAL_NAMES[depthEdit.diag].toLowerCase(),
     depthEdit.frame == null ? 'all frames' : `frame ${depthEdit.frame + 1}`].join(' · ');
   // Paint shown here but made for Both / All frames (painting here makes it this one's own).
   const scoped = depthEdit.diag != null || depthEdit.frame != null;
@@ -9214,16 +9214,16 @@ function renderDepth() {
   $('depth-regions-mirror').disabled = !hasPaint || !mirror;
   $('depth-regions-mirror').textContent = mirror ? `Mirror onto ${target}` : 'Mirror onto (none)';
   $('depth-regions-mirror').title = mirror
-    ? `Paint ${target} as the mirror image of this (it is this ${depthEdit.frame == null ? 'picture' : 'frame'} flipped; stretched to where it is drawn there; left and right arm & leg swap), for the diagonal on the other side. It replaces the paint there`
-    : depthEdit.frame == null ? 'Pick a frame: down and up frame 1 and 3 mirror each other (all frames: on the left and the right picture)'
-      : depthEdit.frame === 1 && !DEPTH_OPPOSITE[depthEdit.view] ? 'The standing frame is its own mirror image: pick frame 1 or 3' : 'The other frame does not look like this one flipped';
+    ? `Paint ${target} as the mirror image of this (it is this ${depthEdit.frame == null ? 'image' : 'frame'} flipped; stretched to where it is drawn there; left and right arm & leg swap), for the diagonal on the other side. It replaces the paint there`
+    : depthEdit.frame == null ? 'Choose a frame: down and up frame 1 and 3 mirror each other (all frames: on the left and the right image)'
+      : depthEdit.frame === 1 && !DEPTH_OPPOSITE[depthEdit.view] ? 'The standing frame is its own mirror image: choose frame 1 or 3' : 'The other frame does not look like this one flipped';
   const alike = hasPaint ? depthAlike() : [];
   const names = alike.map((a) => `${DEPTH_VIEW_NAMES[a.view]} frame ${a.frame + 1}${a.mirrored ? ' (mirrored)' : ''} ${Math.round(a.score * 100)}%`);
   $('depth-regions-alike').disabled = !alike.length;
   $('depth-regions-alike').textContent = `Onto all alike${alike.length ? ` (${alike.length})` : ''}`;
   $('depth-regions-alike').title = alike.length
     ? `Paint every frame that looks like this one as this one is painted: ${names.join(', ')}. Mirrored ones get it flipped (left and right arm & leg swap, for the diagonal on the other side). It replaces the paint there`
-    : depthEdit.frame == null ? 'Pick a frame (1, 2 or 3): its paint can go onto every frame that looks the same or flipped' : hasPaint ? 'No other frame looks like this one, as it is or flipped' : 'Paint this frame first';
+    : depthEdit.frame == null ? 'Choose a frame (1, 2 or 3): its paint can go onto every frame that looks the same or flipped' : hasPaint ? 'No other frame looks like this one, as it is or flipped' : 'Paint this frame first';
   $('depth-lift-n').value = depthGet('lift');
   // The frame, big; the painted parts over it (Show depth); the points as rings.
   const canvas = $('depth-canvas');
@@ -9317,7 +9317,7 @@ function renderDepthPreview(walk, row, fw, fh) {
   const used = DEPTH_USED_IN[depthEdit.view].map(([r]) => r);
   $('depth-preview').replaceChildren(...[2, 3, 0, 1].map((r) => {
     const f = el('figure', { className: `${used.includes(r) ? '' : 'dim'}${depthEdit.diag === r ? ' on' : ''}`,
-      title: used.includes(r) ? `${DIAGONAL_NAMES[r]}: click to set it on its own` : `${DIAGONAL_NAMES[r]}: made from other pictures (pick the ${r < 2 ? 'down' : 'up'} or the ${r % 2 ? 'right' : 'left'} picture)` },
+      title: used.includes(r) ? `${DIAGONAL_NAMES[r]}: click to set it on its own` : `${DIAGONAL_NAMES[r]}: made from other images (choose the ${r < 2 ? 'down' : 'up'} or the ${r % 2 ? 'right' : 'left'} image)` },
     [strip(diag, r), el('figcaption', { className: 'muted small', textContent: DIAGONAL_NAMES[r] })]);
     f.addEventListener('click', () => {
       if (!used.includes(r)) return;
@@ -9407,10 +9407,10 @@ function renderDepthList(all) {
   $('depth-list').hidden = !rows.length;
   const view = DEPTH_VIEW_NAMES[depthEdit.view].toLowerCase();
   const other = all.length - rows.length;
-  const elsewhere = other ? ` (${other} more for another frame or diagonal: pick it to see them)` : '';
+  const elsewhere = other ? ` (${other} more for another frame or diagonal: choose it to see them)` : '';
   $('depth-list-note').textContent = rows.length
-    ? `${rows.length} point${rows.length > 1 ? 's' : ''} on the ${view} picture${elsewhere}`
-    : `No points here on the ${view} picture yet: click it to put one.${elsewhere}`;
+    ? `${rows.length} point${rows.length > 1 ? 's' : ''} on the ${view} image${elsewhere}`
+    : `No points here on the ${view} image yet: click it to put one.${elsewhere}`;
 }
 
 /** The point under the pointer (on its pixel, or next to it), else -1; and the pixel there. */
@@ -9798,7 +9798,7 @@ function addSheet(base = 'TV', assetType = null, engine = 'MZ', parts = null) {
 $('add-asset-items').replaceChildren(...Object.entries(ASSET_TYPES).map(([type, t]) => {
   const g = t.engines.MZ;
   const size = g.any ? 'any size' : g.w ? `${g.w} x ${g.h}` : `${g.cw} x ${g.ch} cells, ${g.cols} across${g.rows ? `, ${g.rows} down` : ''}`;
-  const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note} (MV/MZ: ${size}). Made of the pictures you assign as Asset parts.` });
+  const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note} (MV/MZ: ${size}). Made of the images you assign as Asset parts.` });
   b.addEventListener('click', () => addSheet('PIC', type));
   return b;
 }));
@@ -9896,7 +9896,7 @@ function renderExport() {
   $('export-shift-box').hidden = unite || !targetShifts(target);
   $('no-shift-box').hidden = exportFormat === 'gif';
   $('export-help-text').textContent = TARGET_HELP[target] || '';
-  $('export-note').textContent = !unite && exportFormat === 'gif' ? 'Portraits are still pictures: they are left out of GIFs.'
+  $('export-note').textContent = !unite && exportFormat === 'gif' ? 'Portraits are still images: they are left out of GIFs.'
     : target === 'mz' ? '' : TARGET_HELP[target];
 }
 
@@ -9928,7 +9928,7 @@ function renderExportDest() {
   $('export-pick-folder').hidden = !canRememberFolders;
   $('export-pick-folder').textContent = exportDir ? 'Change folder…' : 'Select folder…';
   $('export-to-downloads').hidden = !exportDir;
-  if (!canRememberFolders) $('export-dest').title = 'This browser always saves to its download folder: change it in the browser\'s settings, or use Chrome or Edge to pick a folder here.';
+  if (!canRememberFolders) $('export-dest').title = 'This browser always saves to its download folder: change it in the browser\'s settings, or use Chrome or Edge to choose a folder here.';
 }
 $('export-pick-folder').addEventListener('click', async () => {
   try {
@@ -10077,8 +10077,8 @@ $('export-preview').addEventListener('click', () => {
       }
     }
   }
-  if (!rows.length) return toast(gif ? 'Nothing to animate: pick the walk, damage or battler.' : 'Nothing to show: no picked sheet has parts.');
-  $('export-preview-title').textContent = zoom > 1 ? `Preview: 1x (original) and ${zoom}x` : 'Preview: 1x (original); pick a Size to compare';
+  if (!rows.length) return toast(gif ? 'Nothing to animate: choose the walk, damage or battler.' : 'Nothing to show: no chosen sheet has parts.');
+  $('export-preview-title').textContent = zoom > 1 ? `Preview: 1x (original) and ${zoom}x` : 'Preview: 1x (original); choose a Size to compare';
   $('export-preview-list').replaceChildren(...rows);
   $('export-preview-dialog').showModal();
 });
@@ -10200,7 +10200,7 @@ function exportGifs(want) {
     want('TVD') && sheetOn('TVD') && damageGif(),
     want('SV') && sheetOn('SV') && battlerGif(),
   ].filter(Boolean);
-  if (!gifs.length) return toast('Nothing to animate: pick the walk, damage or battler (portraits are still pictures).');
+  if (!gifs.length) return toast('Nothing to animate: choose the walk, damage or battler (portraits are still images).');
   saveGifs(gifs);
 }
 
@@ -10261,13 +10261,13 @@ async function exportUnite(want = () => true) {
   }
   if (want('FG') && sheetOn('FG') && state.composites.FG) strips.push([`${name}/portrait.png`, state.composites.FG.image]);
   if (!strips.length) return toast('Nothing to export: no sheet has parts.');
-  await withBusy('Making the Unite pictures', async () => {
+  await withBusy('Making the Unite images', async () => {
     const files = [];
     const zoom = exportZoom();
     for (const [file, image] of strips) files.push({ name: file, bytes: await pngBytes(enlarged(image, zoom)) });
     await exportBlob(new Blob([zipFiles(files)], { type: 'application/zip' }), `${name}_unite.zip`);
   });
-  toast(`Saved ${name}_unite.zip to ${exportPlace()}: ${strips.length} pictures for Unite.`, 8000);
+  toast(`Saved ${name}_unite.zip to ${exportPlace()}: ${strips.length} images for Unite.`, 8000);
 }
 
 /** Save to Gallery: first a look at what is saved (every sheet shown, as drawn now). */

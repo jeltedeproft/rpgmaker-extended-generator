@@ -349,17 +349,17 @@ export function readingsOf(width, height, fileName = '') {
   };
   // Only frames shaped like sprites: about square, or taller than wide (walk frames).
   const fits = (cols, rows, most = 2.5) => width % cols === 0 && height % rows === 0 && height / rows >= (width / cols) * 0.75 && height / rows <= (width / cols) * most;
-  if (fits(3, 4)) add('TV', 'Top-view asset segmented into 12 images (3 x 4 frames).', 3, 4);
-  if (fits(3, 8)) add('DIR8', 'Top-view asset segmented into 24 images (3 x 8 frames).', 3, 8);
-  if (fitsXp(width, height) && fits(4, 4)) add('XP', 'Top-view asset segmented into 16 images (4 x 4 frames).', 4, 4);
+  if (fits(3, 4)) add('TV', 'Top-view asset segmented into 12 images (3 x 4 frames)', 3, 4);
+  if (fits(3, 8)) add('DIR8', 'Top-view asset segmented into 24 images (3 x 8 frames)', 3, 8);
+  if (fitsXp(width, height) && fits(4, 4)) add('XP', 'Top-view asset segmented into 16 images (4 x 4 frames)', 4, 4);
   if (width % 3 === 0 && height % 4 === 0 && (width / 3) * 4 === (height / 4) * 3) add('RM2K', `2000/2003 character: 3 × 4 frames of ${frames(3, 4)}`, 3, 4);
-  if (fits(9, 6, 1.34)) add('SV', 'Battler asset segmented into 54 images (9 x 6 frames).', 9, 6);
-  if (width % 3 === 0 && width / 3 === height) add('TVD', 'Damage asset (3 frames).', 3, 1);
-  add('FG', 'Portraits, busts, and individual face assets.', 1, 1);
+  if (fits(9, 6, 1.34)) add('SV', 'Battler asset segmented into 54 images (9 x 6 frames)', 9, 6);
+  if (width % 3 === 0 && width / 3 === height) add('TVD', 'Damage asset (3 frames)', 3, 1);
+  add('FG', 'Portraits, busts, and individual face assets', 1, 1);
   if (width <= 64 && height <= 64) add('icon', 'Icon', 1, 1);
   if (!/^!?\$/.test(fileName) && width % 12 === 0 && height % 8 === 0) add('cut', `8 characters: cut into 8 first (4 × 2 of ${frames(4, 2)})`, 4, 2);
   // A face set: 8 square faces (96px in VX Ace, 144px in MV/MZ).
-  if (width % 4 === 0 && height % 2 === 0 && width / 4 === height / 2 && width / 4 >= 48) add('cut', 'Face sets segmented into 8 images (4 x 2 frames).', 4, 2);
+  if (width % 4 === 0 && height % 2 === 0 && width / 4 === height / 2 && width / 4 >= 48) add('cut', 'Face sets segmented into 8 images (4 x 2 frames)', 4, 2);
   // Not a character: an asset (tileset, icon set, window skin...), by its name and size.
   const assets = assetsOf(width, height, fileName);
   for (const a of assets) {
@@ -368,8 +368,8 @@ export function readingsOf(width, height, fileName = '') {
     const g = assetBlocks(a.type, a.engine, width, height) || assetGrid(a.type, a.engine, width, height);
     all.push({ use: 'PIC', asset: a.type, engine: a.engine, sure: a.sure, label: `Asset: ${ASSET_TYPES[a.type].label}`, cols: e.w ? 1 : g.cols, rows: e.w ? 1 : g.rows, standard: ENGINES[a.engine] });
   }
-  all.push({ use: 'PIC', asset: null, label: 'Other assets (enemy battler, titles, window skins, etc).', cols: 1, rows: 1, standard: '' });
-  add('cut', 'Slice into individual images.', 1, 1);
+  all.push({ use: 'PIC', asset: null, label: 'Other assets (enemy battler, titles, window skins, etc)', cols: 1, rows: 1, standard: '' });
+  add('cut', 'Slice into individual images', 1, 1);
   const sure = all.findIndex((r) => r.sure);
   const best = sure >= 0 ? null : guessSheet(width, height, fileName).sheet;
   const i = sure >= 0 ? sure : all.findIndex((r) => r.use === best);
