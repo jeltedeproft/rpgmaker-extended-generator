@@ -349,7 +349,7 @@ try {
     const tiles = await evaluate(`document.querySelectorAll('#variants .variant').length`);
     await click('#remove-part');
     await sleep(300);
-    check('removing a part from the generator asks first', await evaluate(`document.getElementById('confirm-dialog').open && /Files… → Removed/.test(document.getElementById('confirm-text').textContent)`));
+    check('removing a part from the generator asks first', await evaluate(`document.getElementById('confirm-dialog').open && /“Files…”/.test(document.getElementById('confirm-text').textContent)`));
     await click('#confirm-ok');
     await sleep(900);
     check('a single part can be removed', (await evaluate(`document.querySelectorAll('#variants .variant').length`)) === tiles - 1
@@ -976,7 +976,7 @@ try {
       await sleep(500);
       const removedFound = await evaluate(`[...document.querySelectorAll('#files-list .file-card .file-name')].map((n) => n.textContent).join(',')`);
       check('search filters the Removed tab', removedAll >= 2 && removedFound === twoNames[0], `${removedAll} -> ${removedFound}`);
-      check('removed files offer put back, reassign and delete', await evaluate(`[...document.querySelectorAll('#files-list .file-card button')].map((b) => b.textContent).join(',')`) === 'Put back,Reassign…,Delete');
+      check('removed files offer put back, reassign and delete', await evaluate(`[...document.querySelectorAll('#files-list .file-card button')].map((b) => b.textContent).join(',')`) === 'Restore,Reassign…,Delete');
       await evaluate(`[...document.querySelectorAll('#files-list .file-card button')].find((b) => b.textContent === 'Reassign…').click()`);
       await sleep(1200);
       check('reassign a removed file opens the assign dialog', await evaluate(`document.getElementById('assign-dialog').open && document.getElementById('assign-file').textContent.endsWith(${JSON.stringify(twoNames[0])})`));
@@ -1453,7 +1453,7 @@ try {
     const afterReassign = await evaluate(`document.querySelector('#files-list .file-reading')?.textContent || ''`);
     check('reassigning an image keeps its colour mask on it', afterReassign.includes('Clothing pFur01') && afterReassign.includes('walk mask') && !afterReassign.includes('waiting'), afterReassign);
     check('the fixed mask is remembered', await evaluate(`JSON.parse(localStorage.getItem('xgen-settings')).assignments['Generator|TV/Male/TV_FurClothes01b.png'].readAs === 'TV_Clothing_pFur01_c.png'`));
-    check('a battler file at walk size is read as a walk picture', svReading.includes('walk image') && svReading.includes('by its size'), svReading);
+    check('a battler file at walk size is read as a walk picture', svReading.includes('walk image') && svReading.includes('by detected size'), svReading);
     await evaluate(`document.getElementById('files-dialog').close()`);
     await evaluate(`localStorage.removeItem('xgen-settings')`);
   }

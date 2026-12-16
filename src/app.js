@@ -279,7 +279,7 @@ async function importEntriesNow(entries, packName, { loose = false, ask = false 
   if (!addedParts) {
     if (!asking) toast(toAssign
       ? `No parts read from "${pack.name}" yet.${assignNote}`
-      : `Nothing usable in "${pack.name}": ${unsupportedHint(addedGradientFiles)} See the import report.`, 12000);
+      : `Nothing usable in "${pack.name}": ${unsupportedHint(addedGradientFiles)} See Import report.`, 12000);
     if (state.character) renderAll();
     else {
       showApp();
@@ -508,7 +508,7 @@ async function askHowToUse(files) {
       el('span', { textContent: r.label }),
       ...(r.standard || r.best ? [el('span', { className: 'use-tags' }, [
         ...(r.standard ? [el('span', { className: 'use-standard', textContent: r.standard, title: `The ${r.standard} default size.` })] : []),
-        ...(r.best ? [el('span', { className: 'use-best', textContent: 'Best guess' })] : []),
+        ...(r.best ? [el('span', { className: 'use-best', textContent: 'Best suggestion' })] : []),
       ])] : []),
     ]);
     option.addEventListener('click', async () => {
@@ -542,7 +542,7 @@ function wearAssigned(entry, part, label) {
   const name = entry.path.split('/').pop();
   const v = libraryFiles(state.library).find((x) => x.pack === entry.pack && x.path === entry.path && x.role === 'image')?.variant;
   if (!v || !state.character || (v.bodyType !== state.character.bodyType && state.character.bodyType !== ALL_BODIES)) {
-    toast(`${name}: ${v?.bodyType || ''} ${part}, an asset. Use it to see it on the ${label} preview image.`, 9000);
+    toast(`${name}: ${v?.bodyType || ''} ${part}. Use it to see it in the ${label} preview image.`, 9000);
     return;
   }
   state.character.parts[v.part] = v.id;
@@ -550,7 +550,7 @@ function wearAssigned(entry, part, label) {
   withBusy(`Drawing ${name}`, async () => {
     await ensureVariants(variantsToDecode(state.character, state.library));
     renderAll();
-  }).then(() => toast(`${name}: used as ${v.part}. It is on the ${label} preview image.`, 9000));
+  }).then(() => toast(`${name} used as ${v.part}. It is currently used in the ${label} preview image.`, 9000));
 }
 
 /** The part an asset is assigned as, by its type. */
@@ -598,9 +598,9 @@ function setFilesLabel(toAssign = toAssignCount) {
   $('open-files').textContent = toAssign ? `Files… (${toAssign} to assign)` : 'Files…';
   // The menu button stays short: a badge with the files that wait to be assigned; the counts of
   // look-alikes and notes are on their own menu items.
-  const notes = [toAssign && `${toAssign} to assign`, alikeCount && `${alikeCount} look-alike${alikeCount === 1 ? '' : 's'}`, reportCount && `${reportCount} note${reportCount === 1 ? '' : 's'} in the import report`].filter(Boolean);
+  const notes = [toAssign && `${toAssign} to assign`, alikeCount && `${alikeCount} look-alike${alikeCount === 1 ? '' : 's'}`, reportCount && `${reportCount} note${reportCount === 1 ? '' : 's'} in import report`].filter(Boolean);
   $('files-menu-button').replaceChildren('Files', ...(toAssign ? [el('span', { className: 'count-badge', textContent: toAssign > 999 ? '999+' : String(toAssign) })] : []), ' ▾');
-  $('files-menu-button').title = notes.length ? notes.join(', ') : 'Files, look-alikes, and the import reports.';
+  $('files-menu-button').title = notes.length ? `${notes.join(', ')}.` : 'Files, look-alikes, and import reports.';
 }
 
 /** Buttons that need a folder open (the Load menu works before: sample kit, sets). */
@@ -983,7 +983,7 @@ async function renderEditor() {
     $('variant-tabs').hidden = tabs.length < 3 && !styleTabs.length;
     $('variant-tabs').replaceChildren(...(tabs.length < 3 ? [] : tabs).map(([s, label]) => {
       const b = el('button', { type: 'button', className: s === tab ? 'active' : '', textContent: label,
-        title: s ? `Only the ${part} parts that have a ${SHEET_NAMES[s].toLowerCase()} image` : `Every ${part} part` });
+        title: s ? `Only the ${part} parts that have a ${SHEET_NAMES[s].toLowerCase()} image.` : `Every ${part} part` });
       b.addEventListener('click', () => {
         state.tileSheet = s;
         renderEditor();
@@ -1655,7 +1655,7 @@ function renderSplitBoxes() {
   const show = key !== ALL_COLOURS && itemOfKey(key) === key && !!state.character;
   box.hidden = !show;
   if (!show) return box.replaceChildren();
-  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all parts', hidden: !Object.keys(state.character.split || {}).length, title: 'Make every split part into one again (and stop splitting them automatically).' });
+  const join = el('button', { type: 'button', className: 'small-button', textContent: 'Join all parts', hidden: !Object.keys(state.character.split || {}).length, title: 'Merge every split part back into one (and stop splitting them automatically).' });
   join.addEventListener('click', joinAll);
   box.replaceChildren(splitPartToggle(partOfKey(key)), splitEverythingToggle(), join);
 }
@@ -1969,7 +1969,7 @@ function renderImageTransform() {
 
 function markImageTransform() {
   const changed = Object.keys(state.character.sheetTransform || {}).map((s) => SHEET_NAMES[s]);
-  $('image-transform-mark').textContent = changed.length ? `(Changed: ${changed.join(', ')})` : '';
+  $('image-transform-mark').textContent = changed.length ? `(Changed ${changed.join(', ')}).` : '';
 }
 
 /** Size: width and height together (their average). */
@@ -2048,7 +2048,7 @@ function cellGroups(sheet) {
     return SV_MOTIONS.map((name, m) => ({ name, cells: [0, 1, 2].map((k) => `${Math.floor(m / 6) * 3 + k},${m % 6}`) }));
   }
   return Array.from({ length: rows }, (_, row) => ({
-    name: sheet === 'TV' && rows === 4 ? DIRECTIONS[row] : sheet === 'TVD' && rows === 1 ? `All ${SHEET_NAMES[sheet]} frames` : `Row ${row + 1}`,
+    name: sheet === 'TV' && rows === 4 ? DIRECTIONS[row] : sheet === 'TVD' && rows === 1 ? `All ${SHEET_NAMES[sheet]} frames.` : `Row ${row + 1}`,
     cells: Array.from({ length: cols }, (_, col) => `${col},${row}`),
   }));
 }
@@ -2068,7 +2068,7 @@ function renderCellOptions() {
   const count = groups[keepGroup]?.cells.length || 0;
   const keepFrame = $('cell-frame').value || 'all';
   $('cell-frame').replaceChildren(
-    el('option', { value: 'all', textContent: count > 1 ? `All ${count} frames` : 'Frame' }),
+    el('option', { value: 'all', textContent: count > 1 ? `All ${count} frames.` : 'Frame' }),
     ...(count > 1 ? Array.from({ length: count }, (_, i) => el('option', { value: i, textContent: `frame ${i + 1} only` })) : []),
   );
   $('cell-frame').value = keepFrame === 'all' || Number(keepFrame) < count ? keepFrame : 'all';
@@ -2319,10 +2319,10 @@ function renderSlots() {
       renderSlots();
       renderPreview();
     });
-    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour slot.' }, [own, ' Uses own colour for this part']));
+    tools.push(el('label', { className: 'lock own-colours', title: 'Other parts will share a colour slot.' }, [own, ' Uses own colour for this part.']));
   } else {
     const coloured = Object.keys(state.character.colors).length || Object.keys(state.character.itemColors || {}).length;
-    const reset = el('button', { className: 'small-button', textContent: 'Revert to source colours', disabled: !coloured,
+    const reset = el('button', { className: 'small-button', textContent: 'Revert to source colours.', disabled: !coloured,
       title: 'Reset every gradient on parts to their source colour.' });
     reset.addEventListener('click', () => {
       state.character.colors = {};
@@ -2399,7 +2399,7 @@ function renderSlots() {
         wrap.append(swatches);
       }
     }
-    const add = el('button', { className: 'swatch add', textContent: '+ New', title: 'Build your own gradient.' });
+    const add = el('button', { className: 'swatch add', textContent: '+ New', title: 'Create your own gradient.' });
     add.addEventListener('click', () => openGradientDialog(slot));
     const current = gradients.find((g) => g.id === slotColour(slot.id));
     const adjust = el('button', { className: 'swatch add', textContent: 'Hue · Saturation · Brightness…',
@@ -2422,7 +2422,7 @@ function gradientTools(slot, current) {
   }
   const deleted = state.settings.hiddenGradients?.length || 0;
   if (deleted) {
-    const reset = el('button', { className: 'swatch add', textContent: 'Reset default colours', title: 'Restore every gradient colour that was deleted.' });
+    const reset = el('button', { className: 'swatch add', textContent: 'Reset default colours.', title: 'Restore every gradient colour that was deleted.' });
     reset.addEventListener('click', () => {
       delete state.settings.hiddenGradients;
       saveSettings();
@@ -2556,7 +2556,7 @@ async function renderPreview() {
       return finishExtra(x, extraImage(x, state.character, byId));
     } catch (err) {
       console.error(err);
-      problems.push(`${x.name || 'Image'}: Could not be drawn (${err.message}).`);
+      problems.push(`${x.name || 'Image'} could not be drawn (${err.message}).`);
       return { sheet: x, image: null, error: err.message };
     }
   });
@@ -2642,7 +2642,7 @@ function renderCredits() {
         el('span', { className: 'muted small', textContent: `${filesText(count)}${removed ? `, ${removed} ${removed === 1 ? 'was' : 'were'} removed.` : ''}${pack.folderKey ? ' · Remembered folder' : ''}` }),
         remove,
       ]),
-      el('div', { className: 'muted small', textContent: c ? `This asset uses: ${what}` : 'Not used by this asset.' }),
+      el('div', { className: 'muted small', textContent: c ? `This asset uses ${what}.` : 'Not used by this asset.' }),
       note,
     ]);
     for (const t of pack.textContents || []) {
@@ -2733,7 +2733,7 @@ function renderLayers() {
   const canGroup = selected !== ALL_COLOURS && wornKeys().includes(selected);
   const grouped = [...moveGroup].filter((k) => k !== selected && movesWith(k));
   $('move-group-note').hidden = !grouped.length;
-  $('move-group-note').textContent = grouped.length ? `Moves together with: ${grouped.join(', ')} (select or unselect under Layers).` : '';
+  $('move-group-note').textContent = grouped.length ? `Moves with ${grouped.join(', ')} (select or unselect under Layers).` : '';
   if (!topFirst.length) {
     $('layer-list').replaceChildren(el('li', { className: 'muted', textContent: 'There are no layers in this image.' }));
     return;
@@ -2762,7 +2762,7 @@ function renderLayers() {
   const tickFor = (item) => {
     const own = item === selected || (selectedItem && item === selectedItem && !selected.includes(' #'));
     const tick = el('input', { type: 'checkbox', checked: own || movesWith(item), disabled: !canGroup || own,
-      title: own ? 'Currently selected part.' : canGroup ? `Move ${item} together with ${selected}. Moving, turning, resizing, mirroring, or flipping one applies proportional changes.` : 'Choose a part' });
+      title: own ? 'Currently selected part.' : canGroup ? `Move ${item} together with ${selected}. Moving, turning, resizing, mirroring, or flipping one applies proportional changes.` : 'Choose a part.' });
     tick.addEventListener('change', () => setMovesWith(item, tick.checked));
     return tick;
   };
@@ -3026,7 +3026,7 @@ function unknownMaskColours() {
       if (!unknown.size) continue;
       const colours = [...unknown].sort((a, b) => b[1] - a[1])
         .map(([rgb, n]) => `#${rgb.toString(16).padStart(6, '0')} (${n} px)`).join(', ');
-      lines.push(`${layer.mask.path}: Mask colours that don’t match a colour slot are drawn as they are: ${colours}.`);
+      lines.push(`${layer.mask.path}: Colour mask colours that don’t match a colour slot are drawn as they are: ${colours}.`);
     }
   }
   return lines;
@@ -3056,7 +3056,7 @@ function renderProblems() {
   ].join('\r\n');
   setFilesLabel(lib.unrecognized.length);
   $('open-problems').hidden = !total;
-  $('open-problems').textContent = `Import report… (${total}).`;
+  $('open-problems').textContent = `Import report… (${total})`;
   $('problem-list').replaceChildren(
     el('p', { className: 'muted small', textContent: `${total} note(s). "Assign…" adds them manually. Skipped files don't stop the rest from loading.` }),
     ...(lib.unrecognized.length ? [queue] : []),
@@ -3873,31 +3873,31 @@ function afterAutoMask(variant) {
 function autoMaskBox(variant) {
   if (!variant || !variant.layers.some(unmasked)) return null;
   const plan = autoMaskPlan(variant);
-  const count = el('select', { title: 'How many colours the drawing is split into.' }, [
-    el('option', { value: 'auto', textContent: 'As many colour groups as it finds', selected: !plan || plan.count === 'auto' }),
-    ...Array.from({ length: MAX_GROUPS }, (_, i) => el('option', { value: i + 1, textContent: i ? `${i + 1} colour groups` : '1 colour group', selected: i + 1 === plan?.count })),
+  const count = el('select', { title: 'How many colours in the image to identify.' }, [
+    el('option', { value: 'auto', textContent: 'All detected colours.', selected: !plan || plan.count === 'auto' }),
+    ...Array.from({ length: MAX_GROUPS }, (_, i) => el('option', { value: i + 1, textContent: i ? `${i + 1} colours.` : '1 colour.', selected: i + 1 === plan?.count })),
   ]);
   const countValue = () => (count.value === 'auto' ? 'auto' : Number(count.value));
   const box = el('div', { className: 'automask' });
   if (!plan) {
-    const make = el('button', { className: 'small-button', textContent: 'Make it recolourable' });
+    const make = el('button', { className: 'small-button', textContent: 'Make recolourable.' });
     make.addEventListener('click', () => setAutoMask(variant, countValue()));
     const some = variant.layers.some((l) => l.base && !unmasked(l));
     box.append(
-      el('p', { className: 'muted small', textContent: `${variant.part} ${variant.pid} is drawn without a colour mask${some ? ' on some images' : ''}, so it keeps the colours it is drawn in. The generator can make a mask: it splits the drawing into colour groups (light and shade of one colour stay together) and gives each group a colour slot.` }),
+      el('p', { className: 'muted small', textContent: `${variant.part} ${variant.pid} does not have a colour mask${some ? ' on some images' : ''}, and will keep its source colours. PixMix can make a colour mask and assign colour slots.` }),
       el('div', { className: 'layer-head' }, [make, count]),
     );
     return box;
   }
   count.addEventListener('change', () => setAutoMask(variant, countValue()));
-  const remove = el('button', { className: 'small-button', textContent: 'Remove the made mask' });
+  const remove = el('button', { className: 'small-button', textContent: 'Remove colour mask.' });
   remove.addEventListener('click', () => setAutoMask(variant, 0));
-  const rows = el('div', { className: 'automask-groups' }, [el('span', { className: 'muted small', textContent: 'Finding the colours…' })]);
+  const rows = el('div', { className: 'automask-groups' }, [el('span', { className: 'muted small', textContent: 'Finding colours…' })]);
   Promise.all([variant.autoGroups?.(), variant.autoSlots?.()]).then(([groups, slots]) => {
     if (!groups) return;
     rows.replaceChildren(...groups.map((g, i) => {
       const select = el('select', {}, [
-        el('option', { value: '', textContent: 'keep as drawn' }),
+        el('option', { value: '', textContent: 'Keep as drawn.' }),
         ...SLOTS.map((s) => el('option', { value: s.id, textContent: s.label, selected: slots[i] === s.id })),
       ]);
       if (!slots[i]) select.value = '';
@@ -3910,8 +3910,8 @@ function autoMaskBox(variant) {
         afterAutoMask(variant);
       });
       return el('div', { className: 'layer-head' }, [
-        el('span', { className: 'key', title: 'Drawn colour of this group.', style: `background:#${g.rgb.toString(16).padStart(6, '0')}` }),
-        el('span', { className: 'small', textContent: `Group ${i + 1} uses` }), select,
+        el('span', { className: 'key', title: 'Source colour.', style: `background:#${g.rgb.toString(16).padStart(6, '0')}` }),
+        el('span', { className: 'small', textContent: `Colour ${i + 1} uses` }), select,
       ]);
     }));
   });
@@ -3919,7 +3919,7 @@ function autoMaskBox(variant) {
   const undecoded = variant.layers.filter((l) => l.mask?.auto && !l.mask.pixels);
   if (undecoded.length) Promise.all(undecoded.map((l) => ensureImage(l.mask, true))).then(() => renderSlots());
   box.append(
-    el('p', { className: 'muted small', textContent: `${plan.automatic ? `${variant.part} ${variant.pid} is drawn without a colour mask, so the generator made one (Recolour all). ` : 'Colour mask made by the generator: '}each colour group of the drawing uses the slot picked here, in the colours picked below. Black outlines and whites keep their colours at first.` }),
+    el('p', { className: 'muted small', textContent: `${plan.automatic ? `${variant.part} ${variant.pid} does not have a colour mask, so PixMix generated one. ` : 'Colour mask generated by PixMix. '}Each colour group of the drawing uses the slot picked here, in the colours picked below. Black outlines and whites keep their colours at first.` }),
     el('div', { className: 'layer-head' }, [count, remove]),
     rows,
   );
@@ -3945,7 +3945,7 @@ function applyPaintedMasks(variant) {
       continue;
     }
     l.paint = {
-      painted: true, src: null, pixels: null, path: `${l.base.path} (colour mask painted by you)`,
+      painted: true, src: null, pixels: null, path: `${l.base.path} (user painted colour mask)`,
       make: async () => paintedMask(l, edits),
     };
   }
@@ -3969,10 +3969,9 @@ function paintMaskButton() {
   if (state.selectedPart === ALL_COLOURS) return null;
   const variant = state.library.variants.get(state.character.parts[itemOfKey(state.selectedPart)]);
   if (!paintable(variant).length) return null;
-  const painted = paintable(variant).some((l) => l.paint);
   const b = el('button', {
-    type: 'button', className: 'small-button paint-mask', textContent: painted ? 'Paint a colour mask… (painted)' : 'Paint a colour mask…',
-    title: 'Create your own colour mask for this part to fix incorrect colour masks or make a custom one.',
+    type: 'button', className: 'small-button paint-mask', textContent: 'Paint colour mask…',
+    title: 'Create your own custom colour mask for this part manually.',
   });
   b.addEventListener('click', () => openPainter(variant));
   return b;
@@ -3983,13 +3982,13 @@ const painter = { variant: null, layer: null, edits: null, under: null, base: nu
 async function openPainter(variant) {
   painter.variant = variant;
   const layers = paintable(variant);
-  $('paint-title').textContent = `Colour mask of ${variant.part} ${variant.pid}`;
+  $('paint-title').textContent = `${variant.part} ${variant.pid} colour mask.`;
   $('paint-layer').replaceChildren(...layers.map((l, i) => el('option', {
     value: i, textContent: `${SHEET_NAMES[l.sheet] || l.sheet}${layers.filter((o) => o.sheet === l.sheet).length > 1 ? ` · ${l.key}` : ''}${l.paint ? ' (painted)' : ''}`,
   })));
   $('paint-slots').replaceChildren(
-    ...[{ id: '', label: 'Keep as drawn', rgb: null }, ...SLOTS].map((s) => {
-      const b = el('button', { type: 'button', className: 'paint-slot', title: s.id ? `Paint in the ${slotTitle(s)} slot` : 'Paint pixels out of the mask: they keep the colours they are drawn in' }, [
+    ...[{ id: '', label: 'Keep as drawn.', rgb: null }, ...SLOTS].map((s) => {
+      const b = el('button', { type: 'button', className: 'paint-slot', title: s.id ? `Paint colour slot ${slotTitle(s)}.` : 'Exclude pixels from the colour mask.' }, [
         el('span', { className: 'key' + (s.rgb == null ? ' none' : ''), style: s.rgb == null ? '' : `background:#${s.rgb.toString(16).padStart(6, '0')}` }),
         el('span', { textContent: slotTitle(s) }),
       ]);
@@ -4193,10 +4192,9 @@ async function removePartByUser() {
   const key = state.selectedPart;
   const variant = state.library.variants.get(state.character.parts[key]);
   if (!variant) return;
-  const ok = await askFirst(`Remove ${variant.part} ${variant.pid} from the generator?`,
-    `It is taken out of the lists of parts and stops being worn: only this one (${variant.pack}), not its folder, and the file on your computer stays as it is. `
-    + 'It stays out when you open the folder again. To bring it back: Files… → Removed. '
-    + `(To take off just this extra one, e.g. a second accessory, use "Remove selected part" instead.)`, 'Remove part from PixMix');
+  const ok = await askFirst(`Remove ${variant.part} ${variant.pid} from PixMix?`,
+    `This part (${variant.pack}) will be removed from selection options and no longer be used by assets. The folder and source file on your computer will remain unaffected. `
+    + 'It will not be loaded again, unless manually restored in “Files…”.', 'Remove from PixMix');
   if (!ok) return;
   const before = structuredClone(state.character);
   variant.hidden = variant.removed = true;
@@ -4207,7 +4205,7 @@ async function removePartByUser() {
     applyDefaults(state.character, state.library);
   } else state.character.parts[key] = null;
   renderAll();
-  toast(`Removed ${variant.part} ${variant.pid} (${variant.pack}). It's listed under Files… → Removed.`, 8000, {
+  toast(`Removed ${variant.part} ${variant.pid} (${variant.pack}).`, 8000, {
     label: 'Undo',
     run: () => {
       putPartBack(variant, false);
@@ -4241,14 +4239,14 @@ function putPartBack(variant, render = true) {
   delete state.settings.removedParts?.[variant.id];
   saveSettings();
   if (!render) return;
-  toast(`${variant.part} ${variant.pid} is back.`);
+  toast(`${variant.part} ${variant.pid} was restored.`);
   afterFilesChanged();
 }
 
 function removeFileByUser(file) {
   if (!removeFile(state.library, file.pack, file.path)) return;
   remember(file, { removed: true });
-  toast(`Removed ${file.path.split('/').pop()}. It's listed under "Removed".`, 8000, { label: 'Undo', run: () => putFileBack(file) });
+  toast(`Removed ${file.path.split('/').pop()}.`, 8000, { label: 'Undo', run: () => putFileBack(file) });
   afterFilesChanged();
 }
 
@@ -4292,21 +4290,21 @@ function deleteRemoved(file) {
     renderSidebar();
   };
   setDeleted(true);
-  toast(`Deleted ${name} from the Removed list. It stays out of the generator; forgetting the folder brings it back.`, 8000, { label: 'Undo', run: () => setDeleted(false) });
+  toast(`Deleted ${name} from the Removed list.`, 8000, { label: 'Undo', run: () => setDeleted(false) });
 }
 
 function putFileBack(file) {
   if (!restoreFile(state.library, file.pack, file.path)) return;
   delete state.settings.assignments?.[`${file.pack}|${file.path}`];
   saveSettings();
-  toast(`${file.path.split('/').pop()} is back.`);
+  toast(`${file.path.split('/').pop()} was restored.`);
   afterFilesChanged();
 }
 
 function unassignByUser(entry) {
   unassignFile(state.library, entry.pack, entry.path, 'Unassigned');
   remember(entry, { readAs: null });
-  toast(`${entry.path.split('/').pop()} is back in the "To assign" list.`);
+  toast(`${entry.path.split('/').pop()} was returned to the "To assign" list.`);
   afterFilesChanged();
 }
 
@@ -4327,7 +4325,7 @@ $('assign-dialog').addEventListener('close', () => {
   if (action === 'ok') {
     const f = assignFields();
     if (!f.part) {
-      toast('Not assigned: pick a part name.');
+      toast('Pick a part name to assign.');
       return;
     }
     const readAs = buildPartName(f);
@@ -4362,7 +4360,7 @@ $('assign-dialog').addEventListener('close', () => {
     if (counterpart && f.layout) markLayout(entry.pack, counterpart.path, f.layout);
     if (mask && f.layout) markLayout(entry.pack, mask, f.layout);
     if (counterpart && $('assign-remember').checked) remember({ pack: entry.pack, path: counterpart.path }, { readAs: counterpart.readAs, bodyType, ...layoutField });
-    const along = mask || counterpart ? (parsed.isMask ? `, with its image ${counterpart.path.split('/').pop()}` : `, with its colour mask${counterpart ? ` ${counterpart.path.split('/').pop()}` : ''}`) : '';
+    const along = mask || counterpart ? (parsed.isMask ? `, with its counterpart ${counterpart.path.split('/').pop()}` : `, with its colour mask${counterpart ? ` ${counterpart.path.split('/').pop()}` : ''}`) : '';
     toast(`${entry.path.split('/').pop()}: ${bodyType} ${f.part}${along}.`);
     afterFilesChanged();
     // An asset: a sheet of its kind (made of this part) to see and export it, unless there is one.
@@ -4377,7 +4375,7 @@ $('assign-dialog').addEventListener('close', () => {
   if (queue && (action === 'ok' || action === 'skip' || action === 'remove')) {
     const rest = queue.filter((u) => state.library.unrecognized.includes(u));
     if (rest.length) openAssignDialog(rest[0], rest.slice(1));
-    else toast('That was the last file to assign.');
+    else toast('No more files left to assign.');
   }
 });
 
@@ -4420,36 +4418,36 @@ function fileCard(file, observer) {
   const buttons = [];
   let reading;
   if (file.removedFile || file.removedPart) {
-    const back = el('button', { type: 'button', className: 'small-button', textContent: 'Put back', title: 'Back where it was before you removed it.' });
+    const back = el('button', { type: 'button', className: 'small-button', textContent: 'Restore', title: 'Restore the file.' });
     back.addEventListener('click', () => (file.removedPart ? putPartBack(file.variant) : putFileBack(file)));
-    const reassign = el('button', { type: 'button', className: 'small-button', textContent: 'Reassign…', title: 'Put it back as another part, image or variation.' });
+    const reassign = el('button', { type: 'button', className: 'small-button', textContent: 'Reassign…', title: 'Reassign as another part, asset, or variation.' });
     reassign.addEventListener('click', () => reassignRemoved(file));
-    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Take it off this list for good: it stays out of the generator (the file on your computer stays).' });
+    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete', title: 'Delete from the Removed list.' });
     del.addEventListener('click', () => deleteRemoved(file));
     buttons.push(back, reassign, del);
-    reading = file.removedPart ? `${file.variant.bodyType} · ${file.variant.part} ${file.variant.pid} · part removed by you` : 'File removed by you';
+    reading = file.removedPart ? `${file.variant.bodyType} · ${file.variant.part} ${file.variant.pid} · Part removed.` : 'File removed.';
   } else {
     const assign = el('button', { type: 'button', className: 'small-button', textContent: loaded ? 'Reassign…' : 'Assign…' });
     assign.addEventListener('click', () => (loaded ? openAssignDialog(file) : assignOneByOne(file)));
     buttons.push(assign);
     if (file.role !== 'mask' && file.role !== 'icon') {
       const cut = el('button', { type: 'button', className: 'small-button', textContent: 'Cut…',
-        title: 'Cut a finished sheet into pieces: its characters, rows, columns or single frames. Each piece is a file to assign, e.g. a dressed character as a body to put a cloak on.' });
+        title: 'Cut the frames of a finished asset into individual assets.' });
       cut.addEventListener('click', () => openCutDialog(file));
       buttons.push(cut);
     }
     if (loaded) {
-      const unassign = el('button', { type: 'button', className: 'small-button', textContent: 'Unassign', title: 'Take it out of its part and put it in the "To assign" list.' });
+      const unassign = el('button', { type: 'button', className: 'small-button', textContent: 'Unassign', title: 'Unassign a part and list it as “To assign”.' });
       unassign.addEventListener('click', () => unassignByUser(file));
       buttons.push(unassign);
     }
-    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Take this file out of the generator (the file on your computer stays). Put it back under "Removed".' });
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove this file from PixMix.' });
     remove.addEventListener('click', () => removeFileByUser(file));
     buttons.push(remove);
     const readAs = state.library.readAs.get(`${file.pack}|${file.path}`);
     const how = readAs?.how;
     reading = loaded
-      ? `${readingOf(file)}${how === 'odd' ? (readAs.bySize ? ' (read by its size: the name says another image)' : ' (guessed from the name)') : how === 'hand' ? ' (assigned by you)' : ''}`
+      ? `${readingOf(file)}${how === 'odd' ? (readAs.bySize ? ' (read by detected size, but the name conflicts with it)' : ' (suggested by the name)') : how === 'hand' ? ' (assigned manually)' : ''}`
       : file.reason;
   }
   return el('div', { className: 'file-card' }, [

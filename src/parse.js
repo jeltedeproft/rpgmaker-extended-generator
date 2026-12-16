@@ -514,7 +514,7 @@ export function restoreFile(library, packName, path) {
     for (const variant of [...library.variants.values()].filter((v) => v.pack === packName && v.part === vx.part && v.basePid === v.pid)) {
       addVxAce(library, packName, { ...vx, pid: variant.pid, bodyTypes: [variant.bodyType] }, path, src);
     }
-  } else library.unrecognized.push({ pack: packName, path, src, reason: 'Put back' });
+  } else library.unrecognized.push({ pack: packName, path, src, reason: 'Restored' });
   return true;
 }
 

@@ -129,7 +129,7 @@ function wire() {
   $('view-reset').addEventListener('click', resetViewColours);
   $('view-emergency').addEventListener('click', resetViewColours);
   $('open-view').addEventListener('click', () => { renderViewDialog(); $('view-dialog').showModal(); });
-  const fullscreen = () => { $('view-fullscreen').textContent = document.fullscreenElement ? 'Leave Full screen' : 'Full screen'; };
+  const fullscreen = () => { $('view-fullscreen').textContent = document.fullscreenElement ? 'Leave Full screen' : 'Full screen…'; };
   $('view-fullscreen').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else root.requestFullscreen?.().catch(() => {});
