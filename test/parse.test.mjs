@@ -4,7 +4,7 @@ import { assignmentBodies, suggestedBody, newBodyName } from '../src/parse.js';
 import { ALL_BODIES } from '../src/format.js';
 import { parsePartPath, parseGradientPath, createLibrary, addPack, lenientName, assignFile, buildPartName, unassignFile, libraryFiles, removePack, removeFile, restoreFile, variantsForPart, maskPairs, fitMasks, fixWrongSheets, fitsSheet, attachWaitingMasks, imageOfMask, restoreToAssign, assignCounterpart, isPairedMask } from '../src/parse.js';
 
-test('assignment folders include empty standards, custom and pending body types in stable order', () => {
+test('assignment folders: the asset types the folders name, created and pending ones, in stable order', () => {
   const lib = createLibrary();
   addPack(lib, 'pack', [
     { path: 'Face/Wolves/FG_Eyes_p01_c1.png', src: {} },
@@ -13,7 +13,13 @@ test('assignment folders include empty standards, custom and pending body types 
   const bodies = assignmentBodies(lib, ['Very long folder name', 'Kid']);
   // A removed empty folder isn't offered, unless parts were assigned to it again.
   assert.ok(!assignmentBodies(lib, [], ['Kid']).includes('Kid'));
-  assert.deepEqual(bodies, ['Female', 'Kid', 'Male', 'Robots', 'Very long folder name', 'Wolves']);
+  assert.deepEqual(bodies, ['Kid', 'Robots', 'Very long folder name', 'Wolves']);
+  // Male, Female and Kid only when a folder is named so; nothing at all: Default.
+  assert.deepEqual(assignmentBodies(createLibrary()), ['Default']);
+  const named = createLibrary();
+  addPack(named, 'pack', [{ path: 'Brows/Female Brows/odd one.png', src: {} }]);
+  assert.deepEqual(assignmentBodies(named), ['Female']);
+  bodies.push('Female', 'Male');
   assert.equal(suggestedBody('Facepalm Eyes/FEMALE/Face', bodies), 'Female');
   assert.equal(suggestedBody('male-accessories/Face', bodies), '');
   assert.equal(suggestedBody('Male/Robots/TV', bodies), 'Robots');

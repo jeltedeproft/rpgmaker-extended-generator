@@ -26,18 +26,26 @@ function normaliseBodyType(name) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Destinations exist independently of whether any parts have been assigned there yet. */
+/**
+ * The asset types to assign parts to: the ones the folders name and the ones the user created.
+ * Male, Female and Kid are only offered when a folder is named so; with nothing at all, "Default".
+ */
 /** removed: empty folders the user removed; they come back when files are assigned to them. */
 export function assignmentBodies(library, created = [], removed = []) {
-  const names = new Set(['Male', 'Female', 'Kid', ...library.bodyTypes.keys(), ...created]);
+  const names = new Set([...library.bodyTypes.keys(), ...created]);
   for (const file of library.unrecognized) {
     const dirs = file.path.split(/[\\/]/).slice(0, -1);
+    // A folder named so, or with it as one of its words ("Female Brows").
+    for (const word of dirs.join(' ').split(/[^A-Za-z]+/)) {
+      if (/^(male|female|kid)$/i.test(word)) names.add(normaliseBodyType(word));
+    }
     const parent = dirs.at(-1);
     if (parent && SHEET_FOLDER_NAMES.has(dirs.at(-2)?.toLowerCase()) && !SHEET_FOLDER_NAMES.has(parent.toLowerCase())) {
       names.add(normaliseBodyType(parent));
     }
   }
   for (const name of removed || []) if (!library.bodyTypes.has(name)) names.delete(name);
+  if (!names.size) names.add('Default');
   return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
