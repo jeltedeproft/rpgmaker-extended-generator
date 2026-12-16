@@ -26,7 +26,7 @@ export const ASSET_TYPES = {
     engines: { MZ: { cw: 96, ch: 96, cols: 8, rows: 0 } } },
   weapons: { label: 'Battler weapons', folder: 'img/system/Weapons1.png', note: '3 frames per weapon, 2 weapons across, 6 down',
     engines: { MZ: { cw: 96, ch: 64, cols: 6, rows: 6 } } },
-  enemy: { label: 'Enemy battler', folder: 'img/enemies or img/sv_enemies', note: 'one picture, any size (even widths draw sharpest)',
+  enemy: { label: 'Enemy battler', folder: 'img/enemies or img/sv_enemies', note: 'One image (any size)',
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
   tilesA1: { label: 'Tileset A1 (animated water)', folder: 'img/tilesets', note: 'autotiles: water, waterfalls and their edges', blocks: [2, 3],
     engines: { MZ: { cw: 48, ch: 48, cols: 16, rows: 12 }, VXA: { cw: 32, ch: 32, cols: 16, rows: 12 } } },

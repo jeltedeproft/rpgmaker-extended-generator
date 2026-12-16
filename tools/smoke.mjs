@@ -893,7 +893,7 @@ try {
     const partBefore = await evaluate(`document.getElementById('assign-part').value`);
     const slots = [await slotFor('RearHair'), await slotFor('Body'), await slotFor('Clothing')];
     check('the colour slot follows the part', slots.join(',') === '3,1,7', slots.join(','));
-    check('the suggested slot says so', await evaluate(`document.getElementById('assign-slot').selectedOptions[0].textContent.includes('suggested for Clothing')`));
+    check('the suggested slot says so', await evaluate(`document.getElementById('assign-slot').selectedOptions[0].textContent.includes('Suggested for Clothing')`));
     await evaluate(`(() => { const s = document.getElementById('assign-slot'); s.value = '5'; s.dispatchEvent(new Event('change')); })()`);
     check('a slot picked by hand stays', (await slotFor('FrontHair')) === '5');
     await slotFor(partBefore);

@@ -3577,8 +3577,8 @@ async function renderSuggestions(entry, fill = false) {
     box.append(el('span', { className: 'muted', textContent: 'No loaded part detected in the same place.' }));
     return;
   }
-  box.append(el('span', { textContent: named.length ? 'By its name and where it sits:' : 'Sits where these parts sit:' }), ...ranked.map((r) => {
-    const why = r.named ? `"${fileName}" or its folder names this part${profile ? `, and its shape is compared with the loaded ${r.part} parts` : ''}` : `Sits where the loaded ${r.part} parts sit`;
+  box.append(el('span', { textContent: named.length ? 'Name and location:' : 'Location:' }), ...ranked.map((r) => {
+    const why = r.named ? `"${fileName}" or its folder names this part${profile ? `, and its shape is compared with ${r.part}` : ''}` : `Located with ${r.part}`;
     const b = el('button', { type: 'button', className: 'small-button', textContent: `${suggestionLabel(r, refs, sheet)}${r.named ? ' (name)' : ''} · ${Math.round(r.score * 100)}%`, title: `${why}. Click to use it.` });
     b.addEventListener('click', () => applySuggestion(r));
     return b;
@@ -3612,7 +3612,7 @@ function suggestMask(entry, pixels) {
   const namedMask = /mask/i.test(stem);
   $('assign-mask').checked = looksLikeMask;
   if (looksLikeMask) note.textContent = `Ticked: ${Math.round(share * 100)}% of it is in colour-mask colours.`;
-  else if (namedMask) note.textContent = `Named "mask", but only ${Math.round(share * 100)}% is in colour-mask colours, so it's probably something worn, not a colour mask.`;
+  else if (namedMask) note.textContent = `Part is detected as named "mask", but only ${Math.round(share * 100)}% is recognised as a colour mask.`;
   updateAssignPreview();
 }
 
@@ -3634,7 +3634,7 @@ let slotChosen = false;
  */
 function suggestSlot() {
   const select = $('assign-slot');
-  for (const o of select.options) o.textContent = o.textContent.replace(/ \(suggested.*\)$/, '');
+  for (const o of select.options) o.textContent = o.textContent.replace(/ \(Suggested.*\)$/, '');
   const s = slotForPart($('assign-part').value.trim());
   const m = s && SLOT_BY_ID.get(s.slotId)?.m;
   if (!m) {
@@ -3642,7 +3642,7 @@ function suggestSlot() {
     return;
   }
   const option = [...select.options].find((o) => Number(o.value) === m);
-  option.textContent += ` (suggested for ${s.like})`;
+  option.textContent += ` (Suggested for ${s.like})`;
   if (!slotChosen) select.value = String(m);
 }
 $('assign-slot').addEventListener('change', () => (slotChosen = true));
@@ -3681,8 +3681,8 @@ function askAboutEmptied() {
   if (!emptied.length) return;
   const names = emptied.map((b) => `"${b}"`).join(', ');
   $('empty-folder-text').textContent = emptied.length > 1
-    ? `${names} have no parts left. Remove the empty folders?`
-    : `${names} has no parts left. Remove the empty folder?`;
+    ? `The ${names} folders are empty. Remove empty folders?`
+    : `The ${names} folder is empty. Remove empty folder?`;
   $('empty-folder-dialog').onclose = () => {
     if ($('empty-folder-dialog').returnValue === 'remove') removeEmptyBodies(emptied);
     else keepEmptyBodies(emptied);
@@ -3698,7 +3698,7 @@ function removeEmptyBodies(bodies) {
   state.settings.removedBodies = [...new Set([...(state.settings.removedBodies || []), ...gone])];
   saveSettings();
   if ($('files-dialog').open) renderFiles();
-  toast(`Removed the empty folder${gone.length > 1 ? 's' : ''} ${gone.join(', ')}. Creating one with the same name brings it back.`, 6000);
+  toast(`Empty folder${gone.length > 1 ? 's' : ''} removed: ${gone.join(', ')}.`, 6000);
 }
 
 /** Kept: the folder stays listed, empty, ready for files. */
@@ -3745,7 +3745,7 @@ function applyRememberedAssignments(packName) {
     }
     const now = state.library.readAs.get(key);
     if (a.readAs === null) {
-      unassignFile(state.library, packName, path, 'Unassigned by you');
+      unassignFile(state.library, packName, path, 'Unassigned');
       continue;
     }
     if (now && now.readAs === a.readAs && now.bodyType === (a.bodyType || 'Default')) continue;
@@ -3795,14 +3795,14 @@ function setRecolourAll(on) {
   for (const v of state.library.variants.values()) applyAutoMask(v);
   thumbCache.clear();
   ensureVariants(variantsToDecode(state.character, state.library)).then(() => renderAll());
-  toast(on ? 'Recolour all: parts without a colour mask now follow the colours too.' : 'Recolour all is off: parts without a colour mask keep the colours they are drawn in (unless you made them recolourable).');
+  toast(on ? 'Recolour all parts.' : 'Do not recolour all parts.');
 }
 
 function recolourAllToggle() {
   const box = el('input', { type: 'checkbox', className: 'recolour-all', checked: state.settings.recolourAll !== false });
   box.addEventListener('change', () => setRecolourAll(box.checked));
-  return el('label', { className: 'lock', title: 'Parts drawn without a colour mask get one made by the generator, so they follow the colours like the generator\'s own parts.' },
-    [box, ' Recolour all: make every part without a colour mask recolourable']);
+  return el('label', { className: 'lock', title: 'Parts without a colour mask have one automatically created by PixMix.' },
+    [box, ' Recolour all parts']);
 }
 
 /**
@@ -3840,7 +3840,7 @@ function makeAutoMask(variant) {
   };
   for (const l of layers) {
     l.mask = {
-      auto: true, src: null, pixels: null, path: `${l.base.path} (colour mask made by the generator)`,
+      auto: true, src: null, pixels: null, path: `${l.base.path} (PixMix made colour mask)`,
       make: async () => makeMask(await ensureImage(l.base), await variant.autoGroups(), await variant.autoSlots()),
     };
   }
@@ -4304,7 +4304,7 @@ function putFileBack(file) {
 }
 
 function unassignByUser(entry) {
-  unassignFile(state.library, entry.pack, entry.path, 'Unassigned by you');
+  unassignFile(state.library, entry.pack, entry.path, 'Unassigned');
   remember(entry, { readAs: null });
   toast(`${entry.path.split('/').pop()} is back in the "To assign" list.`);
   afterFilesChanged();
