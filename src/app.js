@@ -5479,7 +5479,7 @@ async function importJsonFiles(files) {
   if (!state.library.variants.size) {
     for (const c of characters) addToGallery(c.text, c.name.replace(/\.json$/i, ''), 'loaded');
     importSetsFrom(items);
-    toast(`${characters.length ? `${characters.length} character file(s) kept in the Gallery; open a folder with parts to see them. ` : ''}${summaryOfOthers(items)}`, 8000);
+    toast(`${characters.length ? `${characters.length} asset${characters.length === 1 ? '' : 's'} saved to the “Gallery”. ` : ''}${summaryOfOthers(items)}`, 8000);
     return;
   }
   if (!characters.length) {
@@ -5503,7 +5503,7 @@ function summaryOfOthers(items) {
   const sets = items.filter((i) => i.kind === 'sets').reduce((n, i) => n + i.sets.length, 0);
   const unknown = items.filter((i) => i.kind === 'unknown');
   return [
-    sets ? `Imported ${sets} set(s).` : '',
+    sets ? `Imported ${sets} set${sets === 1 ? '' : 's'}.` : '',
     unknown.length ? `Skipped ${unknown.length} file(s) that are not characters or sets: ${unknown.map((u) => u.name).join(', ')}.` : '',
   ].filter(Boolean).join(' ');
 }
@@ -5524,7 +5524,7 @@ function openJsonDialog(items) {
   };
   const rows = items.map((item, n) => {
     if (item.kind !== 'character') {
-      const text = item.kind === 'sets' ? `Sets file: its ${item.sets.length} set(s) are added to your Sets.` : 'Not a character or sets file: skipped.';
+      const text = item.kind === 'sets' ? `${item.sets.length} set${item.sets.length === 1 ? '' : 's'} will be added to your sets.` : 'File is not an asset or set and will be skipped.';
       return el('div', { className: 'json-row' }, [el('h4', { textContent: item.name }), el('span', { className: 'muted small', textContent: text })]);
     }
     let asSet = null;
@@ -5532,7 +5532,7 @@ function openJsonDialog(items) {
       asSet = setFromCharacterFile(item);
     } catch (err) {
       item.choice = 'skip';
-      return el('div', { className: 'json-row' }, [el('h4', { textContent: item.name }), el('span', { className: 'muted small', textContent: `Can't be read: ${err.message}` })]);
+      return el('div', { className: 'json-row' }, [el('h4', { textContent: item.name }), el('span', { className: 'muted small', textContent: `File could not be read: ${err.message}` })]);
     }
     item.asSet = asSet;
     const option = (value, title, note, pic) => {
@@ -5551,9 +5551,9 @@ function openJsonDialog(items) {
     return el('div', { className: 'json-row' }, [
       el('h4', { textContent: item.name }),
       el('div', { className: 'json-options' }, [
-        option('character', 'As a character', 'Replaces the current character (with several, they go to the Gallery).', picture(asCharacter)),
-        option('both', 'As a character and a set', 'Loads it like "As a character", and also saves its parts under Sets, to put on other characters later.', picture(asCharacter)),
-        option('set', 'As a set on your character', `${(n2 => `Its ${n2} part${n2 === 1 ? '' : 's'}`)(Object.keys(asSet.set.parts).length)} (shown on their own) go${Object.keys(asSet.set.parts).length === 1 ? 'es' : ''} on your character; asset type and name stay. Also saved under Sets.`, picture(onYours)),
+        option('character', 'As an asset', 'Replaces the current asset (with several files, they are saved to the “Gallery”).', picture(asCharacter)),
+        option('both', 'As an asset and a set', 'Loads it as "As an asset", and also saves its parts under sets.', picture(asCharacter)),
+        option('set', 'As a set', `${(n2 => `Its ${n2} part${n2 === 1 ? '' : 's'}`)(Object.keys(asSet.set.parts).length)} (shown on their own) go${Object.keys(asSet.set.parts).length === 1 ? 'es' : ''} on your character; asset type and name stay. Also saved under Sets.`, picture(onYours)),
         option('skip', 'Skip'),
       ]),
     ]);
@@ -5567,9 +5567,9 @@ function updateJsonSummary() {
   const count = (c) => jsonItems.filter((i) => i.kind === 'character' && i.choice === c).length;
   const chars = count('character') + count('both');
   const parts = [
-    chars === 1 ? '1 loaded as the character' : chars ? `${chars} put in the Gallery` : '',
-    count('both') ? `${count('both')} also saved under Sets` : '',
-    count('set') ? `${count('set')} put on as sets` : '',
+    chars === 1 ? '1 loaded as the character' : chars ? `${chars} saved to the “Gallery”` : '',
+    count('both') ? `${count('both')} also saved as ${count('both') === 1 ? 'a set' : 'sets'}` : '',
+    count('set') ? `${count('set')} used as ${count('set') === 1 ? 'a set' : 'sets'}` : '',
     count('skip') ? `${count('skip')} skipped` : '',
   ].filter(Boolean);
   $('json-summary').textContent = parts.join(', ');
@@ -5609,13 +5609,13 @@ $('json-apply').addEventListener('click', async () => {
   renderSets();
   renderAll();
   const done = [
-    characters.length === 1 ? `Loaded ${characters[0].name}.` : characters.length ? `${characters.length} characters are in the Gallery.` : '',
-    chosen('set').length ? `Put on ${chosen('set').length} set(s).` : '',
-    chosen('both').length ? `Saved ${chosen('both').length} of them under Sets too.` : '',
+    characters.length === 1 ? `Loaded ${characters[0].name}.` : characters.length ? `${characters.length} assets in the “Gallery”.` : '',
+    chosen('set').length ? `Used ${chosen('set').length} set${chosen('set').length === 1 ? '' : 's'}.` : '',
+    chosen('both').length ? `Saved ${chosen('both').length} under sets.` : '',
     missing.length ? `Missing: ${missing.join(', ')}.` : '',
     summaryOfOthers(jsonItems),
   ].filter(Boolean).join(' ');
-  toast(`✓ ${done || 'Nothing imported.'}`, 8000);
+  toast(`✓ ${done || 'Nothing was imported.'}`, 8000);
 });
 
 function galleryCard(item, observer) {
@@ -5840,7 +5840,7 @@ $('gallery-save').addEventListener('click', () => {
 
 const PATTERN = [0, 1, 2, 1];
 /** The one tooltip of every whole-image preview. */
-const PREVIEW_TIP = 'Click to enter Focus Mode for more options: Move, turn, squash/stretch whole images and individual pieces. You can also set up your 8 directional sprites, and extract elements from single layer whole images or parts to make new ones.';
+const PREVIEW_TIP = 'Click to enter Focus Mode for more options: Move, tilt, squash and stretch whole images or individual pieces. Set up 8 directional images, and extract parts from single layer assets or larger parts to make new ones.';
 let tick = 0;
 /** The animation grid of a composed sheet (a whole-sheet "frame" when it doesn't split). */
 function frameOf(sheet, image, frame) {
@@ -6097,7 +6097,7 @@ function matchPicker(slot, current) {
   if (!own) return [];
   const others = Object.entries(state.character.parts).filter(([key, id]) => id && key !== own.key && state.library.variants.has(id) && !key.includes(' #'));
   if (!others.length) return [];
-  const select = el('select', { className: 'match-colour', title: 'Automatically harmonise with the colours of a chosen target and optionally fine-tune it.' }, [
+  const select = el('select', { className: 'match-colour', title: 'Automatically harmonise with colours of a chosen target.' }, [
     el('option', { value: '', textContent: 'Harmonise colours with…' }),
     ...others.map(([key]) => el('option', { value: key, textContent: key })),
   ]);
@@ -6109,7 +6109,7 @@ function matchPicker(slot, current) {
     const target = colourMean(from);
     const reference = to && colourMean(drawnRgb(to));
     if (!target || !reference) {
-      toast('Could not read the colours to match.');
+      toast('Could not read the colours to match!');
       return;
     }
     // Moving from what shows now: an adjusted colour adds to its own shift.
@@ -6120,7 +6120,7 @@ function matchPicker(slot, current) {
       saturation: Math.max(0, Math.min(200, Math.round((before.saturation * shift.saturation) / 100))),
       brightness: Math.max(0, Math.min(200, Math.round((before.brightness * shift.brightness) / 100))),
     };
-    openAdjustDialog(slot, current || null, values, `Moved half way towards the colours of ${key}. Slide to fine-tune, or Reset to start again.`);
+    openAdjustDialog(slot, current || null, values, `Shifted colours closer towards the colours of ${key}. Slide to fine-tune, or Reset to start again.`);
   });
   return [select];
 }
@@ -6182,9 +6182,9 @@ function openAdjustDialog(slot, current, start = null, note = '') {
   const base = origin || current || SOURCE_BASE;
   adjusting = { slot, base, previous: current?.id ?? null };
   $('adjust-note').textContent = base === SOURCE_BASE
-    ? 'Shift the colours this part is drawn in (no gradient needed). The character updates as you slide.'
+    ? 'Shift the colours this part was drawn in (no gradient needed). The image updates as you slide.'
     : "Shift a chosen gradient. The image updates in real-time.";
-  $('adjust-title').textContent = `Adjust ${slotTitle(slot).toLowerCase()} colour`;
+  $('adjust-title').textContent = `Adjust ${slotTitle(slot).toLowerCase()} colours`;
   $('adjust-name').value = `${base.label} (adjusted)`;
   setAdjustValues(start || (origin ? { hue: 0, saturation: 100, brightness: 100, ...current.adjust } : { hue: 0, saturation: 100, brightness: 100 }));
   if (note) $('adjust-note').textContent = note;
@@ -6227,7 +6227,7 @@ $('adjust-dialog').addEventListener('close', () => {
 
 /** Opens a folder and, when it gave something usable, remembers it for next time. */
 function importHandle(handle) {
-  return withBusy(`Reading folder "${handle.name}"`, () => importHandleNow(handle));
+  return withBusy(`Reading folder or pack "${handle.name}"`, () => importHandleNow(handle));
 }
 
 async function importHandleNow(handle) {
@@ -6339,7 +6339,7 @@ async function forgetEverything() {
   renderSets();
   renderRecentFolders();
   const kept = gallery.length || sets.length || savedRules || hadTemplates;
-  toast(`Forgot ${folders.length + others.length > 1 ? 'the packs' : 'the pack'} and what you assigned in them${removed ? ', and took their parts out' : ''}${gallery.length || sets.length ? `, your ${gallery.length} saved character${gallery.length === 1 ? '' : 's'} and ${sets.length} set${sets.length === 1 ? '' : 's'}` : ''}${savedRules || hadTemplates ? `, and your ${[savedRules && 'randomise rules', hadTemplates && 'sheet templates'].filter(Boolean).join(' and ')}` : ''}.`,
+  toast(`Forgot ${folders.length + others.length > 1 ? 'packs' : 'the pack'} and what you assigned in them${removed ? ', and removed their parts' : ''}${gallery.length || sets.length ? `, your ${gallery.length} saved asset${gallery.length === 1 ? '' : 's'} and ${sets.length} set${sets.length === 1 ? '' : 's'}` : ''}${savedRules || hadTemplates ? `, and ${[savedRules && 'randomise rules', hadTemplates && 'templates'].filter(Boolean).join(' and ')}` : ''}.`,
     10000, kept ? { label: 'Undo', run: () => {
       saveGallery(gallery);
       state.settings.sets = sets;
@@ -6348,7 +6348,7 @@ async function forgetEverything() {
       saveSettings();
       if (hadTemplates) sheetsChanged();
       renderSets();
-      toast('Your saved characters, sets, rules and sheet templates are back.');
+      toast('Saved assets, sets, rules, and templates were restored.');
     } } : undefined);
   renderFiles();
 }
@@ -6369,7 +6369,7 @@ async function reopenGrantedFolders() {
   const folders = await rememberedFolders();
   if (!folders.length) return;
   const reopened = await reopenFolders(folders, false);
-  if (reopened) toast(`Reopened ${reopened} folder${reopened > 1 ? 's' : ''} from last time.`);
+  if (reopened) toast(`Reopened ${reopened} folder${reopened > 1 ? 's' : ''} or pack${reopened > 1 ? 's' : ''} from last time.`);
 }
 
 async function renderRecentFolders() {
@@ -6382,13 +6382,13 @@ async function renderRecentInto(box, note) {
   note ||= { hidden: true, textContent: '' };
   if (!canRememberFolders) {
     note.hidden = false;
-    note.textContent = 'This browser cannot remember folders, so you choose them again after a reload. Chrome and Edge can remember them.';
+    note.textContent = 'This browser cannot remember folders or packs, and must be chosen again after every reload. Chrome and Edge can remember them.';
     return;
   }
   const folders = await rememberedFolders();
   box.hidden = !folders.length;
   note.hidden = !folders.length;
-  note.textContent = 'Opened folders are remembered. When the browser asks, choose "Allow on every visit" and they reopen by themselves after a reload.';
+  note.textContent = 'Opened folders and packs are remembered. When the browser asks, choose "Allow on every visit" and they reopen automatically after a reload.';
   if (!folders.length) return;
   const openAll = el('button', { className: 'primary', textContent: folders.length > 1 ? `Reopen all ${folders.length}` : `Reopen ${folders[0].key}` });
   if (folders.length === 1) openAll.title = `Reopen ${folders[0].key}`;
@@ -6396,19 +6396,19 @@ async function renderRecentInto(box, note) {
   box.replaceChildren(openAll);
   if (folders.length > 1) {
     for (const f of folders) {
-      const open = el('button', { type: 'button', textContent: f.key, title: `Open only ${f.key}` });
+      const open = el('button', { type: 'button', textContent: f.key, title: `Open only ${f.key}.` });
       open.addEventListener('click', () => reopenFolders([f], true));
       const forget = el('button', { type: 'button', className: 'forget', textContent: '×', title: `Forget ${f.key}` });
       forget.addEventListener('click', async () => {
         const removed = await forgetAndUnload(f.key);
         renderRecentFolders();
-        toast(removed ? `Forgot "${f.key}" and what you assigned in it, and took its parts out.` : `Forgot "${f.key}" and what you assigned in it.`);
+        toast(removed ? `Forgot "${f.key}", what was assigned, and removed its parts.` : `Forgot "${f.key}" and what was assigned.`);
       });
       box.append(el('span', { className: 'folder' }, [open, forget]));
     }
   }
   const forgetAll = el('button', { className: 'forget', textContent: folders.length > 1 ? 'Forget all' : 'Forget',
-    title: 'Forget these folders, what you assigned, removed or decided about look-alikes in them, your saved characters (Gallery), sets, randomise rules and sheet templates.' });
+    title: 'Forget these folders or packs, what was assigned, removed, decided regarding look-alikes, saved assets and sets, as well as rules and templates.' });
   forgetAll.addEventListener('click', () => forgetEverything());
   box.append(forgetAll);
 }
@@ -6420,7 +6420,7 @@ $('folder-input').parentElement.addEventListener('click', async (e) => {
   try {
     await importHandle(await pickFolder());
   } catch (err) {
-    if (err.name !== 'AbortError') toast(`Could not open the folder: ${err.message}`);
+    if (err.name !== 'AbortError') toast(`Could not open folder or pack: ${err.message}`);
   }
 });
 
@@ -6475,7 +6475,7 @@ async function loadPack(entries, folders = []) {
       if (state.library.packs.length) useSetup(data, state.library.packs.map((p) => p.name));
       else {
         keepSetup(data, 'loaded');
-        toast(`Kept the setup "${data.name || f.name}" in Gallery → Setups: open its pack, then Use it.`, 8000);
+        toast(`Saved setup "${data.name || f.name}" to the “Gallery” → Setups. Open its pack, then Use it.`, 8000);
       }
     } else others.push(f);
   }
@@ -6492,7 +6492,7 @@ async function loadSampleKit() {
   try {
     await importEntries(await sampleKitEntries(), 'Sample kit');
   } catch (err) {
-    toast(`Could not load the sample kit: ${err.message}`);
+    toast(`Could not load the Sample kit: ${err.message}`);
   }
 }
 $('sample-kit').addEventListener('click', loadSampleKit);
@@ -6528,10 +6528,10 @@ document.addEventListener('drop', async (e) => {
   const handles = dropFolderHandles(e.dataTransfer);
   // Started before anything is awaited (withBusy waits a frame to draw its bar, and by then the
   // browser has emptied the drop). The bar shows while it reads: big folders take a while.
-  const reading = entriesFromDrop(e.dataTransfer, (n) => busyStep(`Reading the dropped files: ${n} so far`));
-  const entries = await withBusy('Reading the dropped files', () => reading);
+  const reading = entriesFromDrop(e.dataTransfer, (n) => busyStep(`Reading dropped files: ${n} queued`));
+  const entries = await withBusy('Reading dropped files', () => reading);
   if (!entries.length) {
-    toast('Nothing could be read from that drop. Try again, or use Load pack.');
+    toast('Nothing could be read from that drop. Try again, or use “Load Pack”.');
     return;
   }
   // The same as Load pack; dropped folders are remembered for next time, like picked ones.
@@ -6808,7 +6808,7 @@ $('clear-all').addEventListener('click', () => {
   state.character.colors = {};
   for (const c of Object.values(state.character.itemColors || {})) for (const slot of Object.keys(c)) c[slot] = null;
   if (!cleared && !coloured && !changes) {
-    toast('Nothing to clear: only locked parts are worn, all in their source colours.');
+    toast('Nothing to clear: Only locked parts are used, with default source colours detected.');
     return;
   }
   if (state.selectedPart !== ALL_COLOURS && !(itemOfKey(state.selectedPart) in state.character.parts)) state.selectedPart = partOfKey(state.selectedPart);
@@ -6819,7 +6819,7 @@ $('clear-all').addEventListener('click', () => {
     $('clear-all').textContent = 'Clear all';
   }, 10000);
   renderAll();
-  toast(`Took off ${cleared} part${cleared === 1 ? '' : 's'}, set every colour back to Source and undid moves, pieces, hiding, cut-off parts, draw order and whole-image changes. Locked parts stay.`);
+  toast(`Removed ${cleared} part${cleared === 1 ? '' : 's'}, and (with the exception of Locked parts) restored all other part changes back to their defaults.`);
 });
 
 $('randomize').addEventListener('click', () => {
@@ -7904,7 +7904,7 @@ function openFocus(sheet, extraId = null) {
   const note = $('focus-note');
   note.dataset.parts ||= note.textContent;
   note.dataset.extra = extraId
-    ? `${focusExtra()?.sheet.name || 'This sheet'} is made of the ${sheetLabel(sheet)} parts: select and recolour them here (Layers, Colours); they move in the ${sheetLabel(sheet)} Focus Mode, and this sheet follows. Extract works here too. Mouse wheel: scroll; Ctrl + wheel: zoom; hold the middle button and drag: pan.`
+    ? `${focusExtra()?.sheet.name || 'This image'} uses ${sheetLabel(sheet)} parts. Select them to recolour or extract them here; they move in ${sheetLabel(sheet)} Focus Mode, and this image follows. Mouse wheel is used to scroll; use Ctrl + mouse wheel to zoom, or hold the middle button and drag to pan.`
     : '';
   note.textContent = note.dataset.extra || note.dataset.parts;
   // The how-to is the title's tooltip.
@@ -7963,7 +7963,7 @@ $('focus-grid').addEventListener('change', () => {
   // The pixel grid shows from 3x: zoom in to it.
   if ($('focus-grid').checked && focusZoom < 3) {
     focusUserZoom = 3;
-    toast('Zoomed in to 3x: the pixel grid shows from 3x up.');
+    toast('Zoomed in to 3x. Pixel grid shows from 3x up.');
   }
   drawFocus();
 });
@@ -8784,13 +8784,13 @@ function renderExtraPreviews() {
         own.whole = tick.checked || undefined;
         sheetsChanged();
       });
-      wholeBox = el('label', { className: 'lock extra-whole-box', title: 'Show the whole sheet, as it will be exported, instead of the animation.' }, [tick, ' Whole sheet']);
+      wholeBox = el('label', { className: 'lock extra-whole-box', title: 'Show the whole image as it will be exported, instead of an animation.' }, [tick, ' Whole image']);
     }
     const asset = x.sheet.base === 'PIC' ? ASSET_TYPES[x.sheet.asset?.type] : null;
     const figure = el('figure', { className: rows ? '' : 'wide' }, [
       ...(anim ? [anim[0]] : []),
       x.image ? big
-        : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : asset ? 'Nothing to draw yet: wear an Asset part (images assigned as Asset: Files → assign, Sheet: Asset).' : `Nothing to draw yet: no ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are worn.` }),
+        : el('div', { className: 'empty-sheet muted small', textContent: x.error ? `Could not be drawn: ${x.error}` : asset ? 'Nothing to draw yet: Use an asset.' : `Nothing to draw yet: No ${SHEET_NAMES[WALK_LAYOUTS[x.sheet.base] ? 'TV' : x.sheet.base]} parts are used.` }),
       ...(asset && x.image ? assetPreviews(x) : []),
       ...(asset ? [assetMadeOf(x)] : []),
       el('figcaption', { title: x.image ? `${x.image.width} x ${x.image.height}, ${asset ? `${asset.folder}: ${asset.note}${x.sheet.asset?.to && x.sheet.asset.to !== 'MZ' ? `, made for ${ENGINES[x.sheet.asset.to]}` : ''}` : from}` : from },
@@ -10377,9 +10377,9 @@ async function loadCharacterText(text, fileName, keep = false) {
     }
     state.character = applyDefaults(character, state.library);
     renderAll();
-    toast(missing.length ? `Loaded, but missing: ${missing.join(', ')}` : `Loaded ${character.name}.`);
+    toast(missing.length ? `Loaded, but missing: ${missing.join(', ')}.` : `Loaded ${character.name}.`);
   } catch (err) {
-    toast(`Could not load character: ${err.message}`);
+    toast(`Could not load an asset: ${err.message}`);
   }
 }
 
