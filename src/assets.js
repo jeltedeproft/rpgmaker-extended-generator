@@ -52,6 +52,38 @@ export const ASSET_TYPES = {
     engines: { MZ: { any: true }, VXA: { any: true }, XP: { any: true }, RM2K: { any: true } } },
 };
 
+/**
+ * The user's own image types (settings.imageTypes: [{id, name, w, h, cols, rows}], cells of w x h;
+ * rows empty: as many as the picture has) next to RPG Maker's, as types with `own: true`. Their
+ * one grid is kept as the "MZ" one: they are the same for every engine. Replaces the ones set before.
+ */
+export function setOwnTypes(list) {
+  for (const id of Object.keys(ASSET_TYPES)) if (ASSET_TYPES[id].own) delete ASSET_TYPES[id];
+  const whole = (v, min, max, empty) => Math.min(max, Math.max(min, Math.round(Number(v)) || empty));
+  for (const t of Array.isArray(list) ? list : []) {
+    if (!t || typeof t.id !== 'string' || ASSET_TYPES[t.id]) continue;
+    const cell = { cw: whole(t.w, 1, 4096, 48), ch: whole(t.h, 1, 4096, 48), cols: whole(t.cols, 1, 100, 1), rows: whole(t.rows, 0, 100, 0) };
+    ASSET_TYPES[t.id] = { own: true, label: String(t.name || 'Image type'), folder: 'Your own image type', engines: { MZ: cell },
+      note: `${cell.cw} x ${cell.ch} cells, ${cell.cols} across, ${cell.rows ? `${cell.rows} down` : 'any number down'}` };
+  }
+}
+
+/**
+ * A picture made the size of an own image type: placed at the top left, the rest left empty, what
+ * sticks out cut off. Other types (and sizes too big to draw): the picture as it is.
+ */
+export function fitOwnType(image, type) {
+  const e = ASSET_TYPES[type]?.own && ASSET_TYPES[type].engines.MZ;
+  if (!image || !e) return image;
+  const w = e.cw * e.cols;
+  const h = e.ch * (e.rows || Math.max(1, Math.ceil(image.height / e.ch)));
+  if ((w === image.width && h === image.height) || w * h > 64e6) return image;
+  const out = createImage(w, h);
+  const across = Math.min(w, image.width) * 4;
+  for (let y = 0; y < Math.min(h, image.height); y++) out.data.set(image.data.subarray(y * image.width * 4, y * image.width * 4 + across), y * w * 4);
+  return out;
+}
+
 // File names RPG Maker gives its assets ("Dungeon_A1.png", "IconSet.png"...).
 const ASSET_NAMES = [
   [/(^|[_ -])A1$/i, 'tilesA1'], [/(^|[_ -])A2$/i, 'tilesA2'], [/(^|[_ -])A3$/i, 'tilesA3'], [/(^|[_ -])A4$/i, 'tilesA4'], [/(^|[_ -])A5$/i, 'tilesA5'],
@@ -83,7 +115,9 @@ export function assetsOf(width, height, fileName = '') {
     // Sure by size alone: a tileset's or a screen's exact size (nothing else is that big and shaped).
     if (engine) bySize.push({ type, engine, sure: !named && (/^tiles/.test(type) || type === 'title' || type === 'battleback') });
   }
-  return [...out, ...bySize.filter((o) => o.sure), ...bySize.filter((o) => !o.sure)];
+  // The user's own types before RPG Maker's of the same size.
+  const own = (o) => !!ASSET_TYPES[o.type].own;
+  return [...out, ...bySize.filter((o) => o.sure), ...bySize.filter((o) => !o.sure && own(o)), ...bySize.filter((o) => !o.sure && !own(o))];
 }
 
 /** The grid of an asset type in an engine, for a picture of this size: {w, h, cols, rows} of its cells. */

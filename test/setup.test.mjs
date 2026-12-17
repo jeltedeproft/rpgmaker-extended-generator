@@ -50,6 +50,13 @@ test('a setup also carries painted masks, cuts and premade characters', () => {
   assert.deepEqual(characters, [{ name: 'Hero', text: '{"a":1}' }]);
 });
 
+test('a setup carries own image types with the sheets, next to the ones of whoever loads it', () => {
+  const setup = makeSetup({ imageTypes: [{ id: 'own-a', name: 'Big', w: 200 }] }, ['Mine'], [], { include: ['sheets'] });
+  assert.equal(makeSetup({ imageTypes: [{ id: 'own-a' }] }, ['Mine'], [], { include: ['colours'] }).options.imageTypes, undefined);
+  const { settings } = applySetup({ imageTypes: [{ id: 'own-a', name: 'Old' }, { id: 'own-b', name: 'Theirs' }] }, setup, ['Theirs']);
+  assert.deepEqual(settings.imageTypes, [{ id: 'own-b', name: 'Theirs' }, { id: 'own-a', name: 'Big', w: 200 }]);
+});
+
 test('a setup holds only what is ticked: what is left out keeps the settings of whoever loads it', () => {
   const settings = {
     assignments: { 'Mine|a.png': { readAs: 'x' } },

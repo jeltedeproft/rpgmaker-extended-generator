@@ -2,7 +2,7 @@
 
 import { makeSetup, applySetup, isSetup, SETUP_PARTS } from './setup.js';
 import { SHEET_KEYS, SLOTS, DEFAULT_SETTINGS, PART_ORDER, SHEETS, SLOT_BY_ID, REQUIRED_PARTS, ALL_BODIES } from './format.js';
-import { ASSET_TYPES, ENGINES, assetGrid, assetBlocks, assetsOf, convertAsset, loopEdges } from './assets.js';
+import { ASSET_TYPES, ENGINES, assetGrid, assetBlocks, assetsOf, convertAsset, fitOwnType, loopEdges, setOwnTypes } from './assets.js';
 import { createLibrary, addPack, removePack, removeFile, restoreFile, variantLabel, variantsForPart, TEXT_FILE_RE, assignFile, buildPartName, parsePartPath, unassignFile, libraryFiles, addFilesToPack, maskPairs, fitMasks, fixWrongSheets, attachWaitingMasks, imageOfMask, restoreToAssign, assignCounterpart, isPairedMask, assignmentBodies, suggestedBody, newBodyName } from './parse.js';
 import { colourMean, matchAdjust, createCustomGradient, gradientsToImage, preferredCategories, recommendColours, adjustGradient, createAdjustedGradient, customGradientToJson, customGradientFromJson, createSourceAdjust, SOURCE_SAMPLE, uniqueGradients } from './gradients.js';
 import {
@@ -525,7 +525,7 @@ async function askHowToUse(files) {
       $('assign-sheet').dispatchEvent(new Event('change'));
       // An asset: a part named after its kind (Tileset, IconSet...), and its sheet once assigned.
       if (r.use === 'PIC') {
-        $('assign-part').value = ASSET_PART_NAMES[r.asset] || 'Picture';
+        $('assign-part').value = ASSET_PART_NAMES[r.asset] || ownTypePart(r.asset) || 'Picture';
         $('assign-part').dispatchEvent(new Event('input'));
         pendingAsset = r.asset ? { type: r.asset, engine: r.engine || 'MZ' } : null;
       }
@@ -557,6 +557,13 @@ function wearAssigned(entry, part, label) {
 const ASSET_PART_NAMES = { tilesA1: 'Tileset', tilesA2: 'Tileset', tilesA3: 'Tileset', tilesA4: 'Tileset', tilesA5: 'Tileset', tilesBE: 'Tileset',
   iconset: 'IconSet', faces: 'Faces', balloon: 'Balloon', states: 'States', weapons: 'Weapons', enemy: 'Enemy', window: 'Window',
   battleback: 'Battleback', parallax: 'Parallax', title: 'Title', picture: 'Picture' };
+/** The part an own image type's pictures are assigned as: its name in letters only ("Big faces": BigFaces). */
+function ownTypePart(type) {
+  if (!ASSET_TYPES[type]?.own) return '';
+  const part = ASSET_TYPES[type].label.replace(/[^A-Za-z ]/g, '').replace(/(^| +)([A-Za-z])/g, (_, s, c) => c.toUpperCase()).trim();
+  // Not a character's part ("Face"): the two would share one list.
+  return PART_ORDER.some((p) => p.toLowerCase() === part.toLowerCase()) ? `${part}Image` : part;
+}
 /** An asset picked in "How do you want to use it?": its sheet is added once it is assigned. */
 let pendingAsset = null;
 
@@ -6320,7 +6327,7 @@ async function forgetEverything() {
   const sets = state.settings.sets || [];
   const savedRules = state.settings.randomRules;
   // Sheet templates: frame sizes, sheets turned off or renamed, sheets added.
-  const TEMPLATE_FIELDS = ['templates', 'sheetOptions', 'extraSheets'];
+  const TEMPLATE_FIELDS = ['templates', 'sheetOptions', 'extraSheets', 'imageTypes'];
   const savedTemplates = Object.fromEntries(TEMPLATE_FIELDS.filter((k) => state.settings[k] !== undefined).map((k) => [k, state.settings[k]]));
   const hadTemplates = Object.values(savedTemplates).some((v) => (Array.isArray(v) ? v.length : Object.keys(v || {}).length));
   saveGallery([]);
@@ -7773,7 +7780,7 @@ function assetImage(x, image) {
   let out = image;
   if (a.to && a.to !== (a.from || 'MZ')) out = convertAsset(out, a.type, a.from || 'MZ', a.to) || out;
   if (a.type === 'parallax' && a.loop) out = loopEdges(out, a.loop);
-  return out;
+  return fitOwnType(out, a.type);
 }
 
 /** An added sheet's picture, before it is finished (1 direction, cropped), for a character. */
@@ -8410,6 +8417,11 @@ const newSheetKey = () => `${Date.now().toString(36)}${Math.random().toString(36
 function assetEngines(asset) {
   const a = asset.get();
   const type = ASSET_TYPES[a.type];
+  if (type?.own) {
+    const del = el('button', { type: 'button', className: 'small-button', textContent: 'Delete image type', title: 'Delete this image type from the list. Images made with it stay, in any size.' });
+    del.addEventListener('click', () => deleteImageType(a.type));
+    return del;
+  }
   const engines = Object.keys(type?.engines || {});
   const any = engines.every((e) => type.engines[e].any);
   if (any) {
@@ -8448,6 +8460,43 @@ function assetTypeSelect(asset) {
     asset.set({ type: s.value, from: engines[a.from] ? a.from : first, to: engines[a.to] ? a.to : first });
   });
   return s;
+}
+
+// ---------- the user's own image types (settings.imageTypes), next to RPG Maker's ----------
+
+const imageType = (id) => (state.settings.imageTypes || []).find((t) => t.id === id);
+
+/** The own image types as they are in the settings now: in the lists, the suggestions and the menu. */
+function syncImageTypes() {
+  setOwnTypes(state.settings.imageTypes);
+  renderAssetMenu();
+}
+
+/** A new image type, with an image made of it: its name and sizes are set in that image's row. */
+function newImageType() {
+  const list = (state.settings.imageTypes ||= []);
+  const names = new Set(list.map((t) => t.name));
+  let n = 1;
+  while (names.has(`Image type ${n}`)) n++;
+  const id = `own-${newSheetKey()}`;
+  list.push({ id, name: `Image type ${n}`, w: 48, h: 48, cols: 1, rows: 1 });
+  syncImageTypes();
+  addSheet('PIC', id);
+}
+
+/** Deletes an own image type; its images become "Image (any)", which keeps any size. */
+function deleteImageType(id) {
+  const before = structuredClone({ imageTypes: state.settings.imageTypes || [], extraSheets: extraSheets() });
+  const name = imageType(id)?.name || 'Image type';
+  state.settings.imageTypes = before.imageTypes.filter((t) => t.id !== id);
+  for (const x of extraSheets()) if (x.asset?.type === id) Object.assign(x.asset, { type: 'picture', from: 'MZ', to: 'MZ' });
+  sheetsChanged();
+  renderTemplates();
+  toast(`Deleted the image type "${name}".`, 8000, { label: 'Undo', run: () => {
+    Object.assign(state.settings, before);
+    sheetsChanged();
+    renderTemplates();
+  } });
 }
 
 /** "Sheet 3": the first number no added sheet is called yet. */
@@ -8758,6 +8807,7 @@ function renderExtraPreviews() {
 }
 
 function sheetsChanged() {
+  syncImageTypes();
   tidyExtraSheets();
   saveSettings();
   showSheetOptions();
@@ -8842,9 +8892,10 @@ async function renderFrameHints() {
 }
 
 function renderTemplates() {
+  syncImageTypes();
   const t = state.settings.templates || {};
-  const number = (value, placeholder, save, auto = null) => {
-    const i = el('input', { type: 'number', min: 1, max: 1024, value: value || '', className: 'tpl-num' });
+  const number = (value, placeholder, save, auto = null, max = 1024) => {
+    const i = el('input', { type: 'number', min: 1, max, value: value || '', className: 'tpl-num' });
     // Empty: the size it is drawn at now, greyed (kept up to date while the window is open).
     i.autoSize = () => {
       const v = auto?.();
@@ -8852,7 +8903,7 @@ function renderTemplates() {
       i.title = `${placeholder}; empty: automatic${v ? ` (${v}, as greyed)` : ''}`;
     };
     i.autoSize();
-    i.addEventListener('change', () => save(Math.max(0, Math.min(1024, Math.round(Number(i.value) || 0))) || undefined));
+    i.addEventListener('change', () => save(Math.max(0, Math.min(max, Math.round(Number(i.value) || 0))) || undefined));
     return i;
   };
   const partsSelect = (value, onChange, xp = false) => {
@@ -8908,6 +8959,18 @@ function renderTemplates() {
     whole.addEventListener('change', () => dir8.set({ whole: whole.checked || undefined }, false));
     const numbers = ['fw', 'fh', 'cols', 'rows'].map((f, k) => number(size?.[f], ['Frame width', 'Frame height', 'Columns', 'Rows'][k], (v) => onSize(f, v), auto && (() => auto()?.[f])));
     // An asset: its cells come from its type and engine (greyed); made for / exported for an engine.
+    // An own image type: its sizes are set here (for every image made with it).
+    if (asset && imageType(asset.get().type)) {
+      const { type } = asset.get();
+      const sizes = [['w', 'Cell width', 48, 4096], ['h', 'Cell height', 48, 4096], ['cols', 'Cells across', 1, 100], ['rows', 'Cells down', undefined, 100]].map(([f, what, empty, max]) => {
+        const i = number(imageType(type)[f], what, (v) => { imageType(type)[f] = v || empty; sheetsChanged(); renderTemplates(); }, null, max);
+        delete i.autoSize; // no automatic size
+        i.placeholder = f === 'rows' ? 'any' : '';
+        i.title = `${what} of this image type${f === 'rows' ? '. Empty: as many as the parts need' : ''}`;
+        return i;
+      });
+      return [tick, nameBox, assetTypeSelect(asset), ...sizes, assetEngines(asset), whole, el('div', { className: 'tpl-actions' }, actions)];
+    }
     if (asset) {
       for (const n of numbers) { n.disabled = true; n.value = ''; n.title = `Set by the kind of asset and engine: ${ASSET_TYPES[asset.get().type]?.note || ''}`; }
       return [tick, nameBox, assetTypeSelect(asset), ...numbers, assetEngines(asset), whole, el('div', { className: 'tpl-actions' }, actions)];
@@ -8960,7 +9023,14 @@ function renderTemplates() {
     on: !x.off,
     onToggle: (on) => { x.off = !on || undefined; sheetsChanged(); },
     name: x.name, placeholder: 'name',
-    onName: (v) => { x.name = v || 'Image'; sheetsChanged(); },
+    onName: (v) => {
+      // An own image type is renamed with the image made of it (while they are called the same).
+      const type = x.base === 'PIC' && imageType(x.asset?.type);
+      if (type && v && type.name === x.name) type.name = v;
+      x.name = v || 'Image';
+      sheetsChanged();
+      if (type) renderTemplates();
+    },
     base: x.base,
     onBase: (v) => { x.base = v; sheetsChanged(); renderTemplates(); },
     size: x,
@@ -9794,14 +9864,18 @@ function addSheet(base = 'TV', assetType = null, engine = 'MZ', parts = null) {
   sheetsChanged();
   renderTemplates();
 }
-// Assets: one menu item per type (its grid in MV/MZ as the tooltip).
-$('add-asset-items').replaceChildren(...Object.entries(ASSET_TYPES).map(([type, t]) => {
-  const g = t.engines.MZ;
-  const size = g.any ? 'any size' : g.w ? `${g.w} x ${g.h}` : `${g.cw} x ${g.ch} cells, ${g.cols} across${g.rows ? `, ${g.rows} down` : ''}`;
-  const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note} (MV/MZ: ${size}). Made of the images you assign as Asset parts.` });
-  b.addEventListener('click', () => addSheet('PIC', type));
-  return b;
-}));
+/** Assets: one menu item per type (its grid in MV/MZ as the tooltip), the user's own first. */
+function renderAssetMenu() {
+  $('add-asset-items').replaceChildren(...Object.entries(ASSET_TYPES).sort(([, a], [, b]) => !!b.own - !!a.own).map(([type, t]) => {
+    const g = t.engines.MZ;
+    const size = g.any ? 'any size' : g.w ? `${g.w} x ${g.h}` : `${g.cw} x ${g.ch} cells, ${g.cols} across${g.rows ? `, ${g.rows} down` : ''}`;
+    const b = el('button', { type: 'button', className: 'menu-item', textContent: t.label, title: `${t.folder}: ${t.note}${t.own ? '' : ` (MV/MZ: ${size})`}. Made of the images you assign as Asset parts.` });
+    b.addEventListener('click', () => addSheet('PIC', type));
+    return b;
+  }));
+}
+syncImageTypes();
+$('add-image-type').addEventListener('click', newImageType);
 for (const b of $('add-sheet-menu').querySelectorAll('[data-base]')) b.addEventListener('click', () => addSheet(b.dataset.base));
 
 /** RPG Maker XP or 2000/2003 parts among the files you opened: those layouts (xp, rm2k). */

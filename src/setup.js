@@ -6,9 +6,9 @@
 export const SETUP_FORMAT = 'rpgmaker-xgen-setup';
 
 /** Option settings a setup carries as they are. */
-const OPTIONS = ['sheetOptions', 'extraSheets', 'fitFrame', 'flipGradient', 'syncColours', 'splitEverything', 'splitParts', 'recolourAll', 'makeRoom', 'smoothPixels', 'partStyle', 'noShift'];
+const OPTIONS = ['sheetOptions', 'extraSheets', 'imageTypes', 'fitFrame', 'flipGradient', 'syncColours', 'splitEverything', 'splitParts', 'recolourAll', 'makeRoom', 'smoothPixels', 'partStyle', 'noShift'];
 /** Of the options, the sheet rules (added sheets and how sheets are made); the rest are "options". */
-const SHEET_OPTIONS = ['sheetOptions', 'extraSheets'];
+const SHEET_OPTIONS = ['sheetOptions', 'extraSheets', 'imageTypes'];
 
 /** Settings keyed "<folder>|<file path>": stored per file path, so they fit any folder name. */
 const BY_FILE = ['assignments', 'organizedFiles', 'cuts'];
@@ -114,6 +114,9 @@ export function applySetup(settings, setup, packs) {
   next.sets = [...(next.sets || []).filter((s) => !names.has(s.name)), ...(setup.sets || [])];
   // Copies: changing a sheet later doesn't change the setup it came from.
   for (const [k, v] of Object.entries(setup.options || {})) if (OPTIONS.includes(k)) next[k] = structuredClone(v);
+  // Own image types are added to the ones there are (the same one: replaced).
+  const types = setup.options?.imageTypes;
+  if (Array.isArray(types)) next.imageTypes = [...(settings.imageTypes || []).filter((t) => !types.some((n) => n?.id === t.id)), ...next.imageTypes];
   const characters = (setup.characters || []).filter((c) => c && typeof c.text === 'string').map((c) => ({ name: String(c.name || 'Character'), text: c.text }));
   return { settings: next, customGradients: setup.customGradients || [], characters, counts: { files, parts, sets: names.size } };
 }

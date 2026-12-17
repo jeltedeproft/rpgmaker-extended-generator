@@ -1793,6 +1793,30 @@ try {
     // Sheet templates: the asset sheet's kind can be changed.
     const kind = await evaluate(`(() => { document.getElementById('open-templates').click(); const s = [...document.querySelectorAll('#template-grid select')].find((x) => [...x.options].some((o) => o.selected && o.textContent.startsWith('Asset: Tileset A1'))); document.getElementById('templates-dialog').close(); return s ? (s.disabled ? 'disabled' : s.options.length + ' kinds') : 'none'; })()`);
     check('Sheet templates: an asset sheet\'s kind can be changed', /kinds/.test(kind), kind);
+    // Own image types: added from the menu, sized and renamed in its row, kept, deleted with Undo.
+    const own = await evaluate(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const saved = () => JSON.parse(localStorage.getItem('xgen-settings'));
+      const shown = (w) => [...document.querySelectorAll('#extra-previews canvas.whole-sheet')].some((c) => c.width === w);
+      document.getElementById('open-templates').click();
+      document.getElementById('add-image-type').click(); await wait(300);
+      const grid = document.getElementById('template-grid');
+      const input = (start) => [...grid.querySelectorAll('input.tpl-num')].find((i) => i.title.startsWith(start));
+      const set = (i, v) => { i.value = v; i.dispatchEvent(new Event('change')); };
+      set(input('Cell width'), 250); set(input('Cell height'), 100); set(input('Cells across'), 4); set(input('Cells down'), 3);
+      set([...grid.querySelectorAll('.tpl-name')].find((i) => i.value === 'Image type 1'), 'Big cards');
+      await wait(1500);
+      const t = saved().imageTypes[0];
+      const out = [[t.name, t.w, t.h, t.cols, t.rows].join(' '), shown(1000), document.getElementById('add-asset-items').firstChild.textContent];
+      [...grid.querySelectorAll('button')].find((b) => b.textContent === 'Delete image type').click(); await wait(500);
+      out.push(saved().imageTypes.length, saved().extraSheets.at(-1).asset.type);
+      [...document.querySelectorAll('#toast button')].find((b) => b.textContent === 'Undo').click(); await wait(500);
+      out.push(saved().imageTypes.length, saved().extraSheets.at(-1).asset.type === t.id);
+      return out.join('|');
+    })()`);
+    await shot('9-image-type.png');
+    check('own image types: added, sized, renamed, drawn that size, deleted and back with Undo', own === 'Big cards 250 100 4 3|true|Big cards|0|picture|1|true', own);
+    await evaluate(`(() => { document.getElementById('templates-dialog').close(); return 1; })()`);
     // Cut: a tileset is cut into its autotiles; Use all turns into Leave every piece out.
     const cut = await evaluate(`(async () => {
       document.getElementById('open-files').click(); await new Promise((r) => setTimeout(r, 300));

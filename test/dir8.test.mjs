@@ -252,6 +252,26 @@ test('view: contrast ratios, readable colours, high contrast pairs', async () =>
   assert.deepEqual(contrastColours({ contrast: 'yellowBlack' }, true, [0, 0, 0]), [[255, 255, 0], [0, 0, 0]]);
 });
 
+test('assets: own image types, with their own cells, made that size', async () => {
+  const { ASSET_TYPES, assetGrid, assetsOf, fitOwnType, setOwnTypes } = await import('../src/assets.js');
+  const { createImage } = await import('../src/recolor.js');
+  const standard = Object.keys(ASSET_TYPES).length;
+  setOwnTypes([{ id: 'own-a', name: 'Big faces', w: 200, h: 100, cols: 3, rows: 2 }, { id: 'own-b', name: 'Strip', w: 10, h: 10, cols: 2 }, { id: 'faces', name: 'Not over a standard one' }]);
+  assert.equal(Object.keys(ASSET_TYPES).length, standard + 2);
+  assert.equal(ASSET_TYPES.faces.label, 'Face');
+  assert.deepEqual(assetGrid('own-a', 'MZ', 600, 200), { w: 200, h: 100, cols: 3, rows: 2 });
+  assert.equal(assetsOf(600, 200)[0].type, 'own-a');
+  const small = createImage(30, 25);
+  small.data.fill(255);
+  const big = fitOwnType(small, 'own-a');
+  assert.deepEqual([big.width, big.height, big.data[(24 * 600 + 29) * 4 + 3], big.data[(24 * 600 + 30) * 4 + 3], big.data[(25 * 600) * 4 + 3]], [600, 200, 255, 0, 0]);
+  const strip = fitOwnType(small, 'own-b'); // rows empty: as many as needed; 10 pixels stick out
+  assert.deepEqual([strip.width, strip.height], [20, 30]);
+  assert.equal(fitOwnType(small, 'picture'), small);
+  setOwnTypes([]);
+  assert.equal(Object.keys(ASSET_TYPES).length, standard);
+});
+
 test('assets: grids per engine, converting an icon set and a face set, loop edges', async () => {
   const { assetGrid, convertAsset, loopEdges, resizePixels } = await import('../src/assets.js');
   const { createImage } = await import('../src/recolor.js');

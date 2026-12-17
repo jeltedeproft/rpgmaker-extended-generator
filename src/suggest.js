@@ -366,7 +366,7 @@ export function readingsOf(width, height, fileName = '') {
     const e = ASSET_TYPES[a.type].engines[a.engine];
     // A tileset's lines show its autotiles (A1 to A3), else its cells.
     const g = assetBlocks(a.type, a.engine, width, height) || assetGrid(a.type, a.engine, width, height);
-    all.push({ use: 'PIC', asset: a.type, engine: a.engine, sure: a.sure, label: `Asset: ${ASSET_TYPES[a.type].label}`, cols: e.w ? 1 : g.cols, rows: e.w ? 1 : g.rows, standard: ENGINES[a.engine] });
+    all.push({ use: 'PIC', asset: a.type, engine: a.engine, sure: a.sure, label: `Asset: ${ASSET_TYPES[a.type].label}`, cols: e.w ? 1 : g.cols, rows: e.w ? 1 : g.rows, standard: ASSET_TYPES[a.type].own ? '' : ENGINES[a.engine] });
   }
   all.push({ use: 'PIC', asset: null, label: 'Other assets (enemy battler, titles, window skins, etc)', cols: 1, rows: 1, standard: '' });
   add('cut', 'Slice into individual images', 1, 1);
