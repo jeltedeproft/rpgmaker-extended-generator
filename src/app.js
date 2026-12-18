@@ -6927,7 +6927,7 @@ function renderTaller() {
   const sheet = $('layer-sheet').value;
   $('focus-taller').classList.toggle('unavailable', !TALLER_SHEETS.includes(sheet));
   if (!TALLER_SHEETS.includes(sheet)) {
-    box.replaceChildren(el('p', { className: 'muted small', textContent: 'For the walk, damage and battler images: select one under Layers.' }));
+    box.replaceChildren(el('p', { className: 'muted small', textContent: `Select the ${TALLER_SHEETS.map(sheetLabel).join(', ').replace(/, ([^,]*)$/, ' or $1')} image under “Layers”.` }));
     return;
   }
   // No squash and stretch yet: everything at 100%, changed straight away.
@@ -6946,14 +6946,14 @@ function renderTaller() {
     || spec.boxes.some((b) => ownHere(b, 'sx') || ownHere(b, 'sy'));
   const makeHead = () => [
     el('div', { className: 'stretch-item' }, [
-      el('label', { className: 'lock', title: `Changes go to ${frameName} only (the frame Focus Mode shows; choose another with the arrows above the image): its own percents and line places. Untick: changes go to every frame that has none of its own.` }, [only, ` Only this frame (${frameName})`]),
+      el('label', { className: 'lock', title: `Only changes the percentages and line placements of frame ${frameName} (the one shown in Focus Mode). Untick to apply changes to every frame without its own.` }, [only, ` Only this frame (${frameName})`]),
     ]),
     el('div', { className: 'stretch-item' }, [
-      ...(frameHasOwn ? [button('Reset this frame', `${frameName} goes back to the percents and line places of every frame`, () => editStretch(sheet, (s) => {
+      ...(frameHasOwn ? [button('Reset this frame', `${frameName} is restored to the settings of every frame.`, () => editStretch(sheet, (s) => {
         for (const o of [s, ...s.rows, ...s.cols, ...s.boxes]) for (const f of ['top', 'left', 'width', 'scale', 'sx', 'sy']) delete o[`${f}At`]?.[key];
         for (const r of s.rows) delete r.at[key];
       }))] : []),
-      ...(stretchOf(sheet) ? [button('Reset All', 'No squash and stretch on this image: every line, box and percent goes', () => {
+      ...(stretchOf(sheet) ? [button('Reset All', 'No squash and stretch on this image.', () => {
         delete state.character.taller?.[sheet];
         stretchPick = null;
         renderTaller();
@@ -6973,7 +6973,7 @@ function renderTaller() {
     return b;
   };
   const pick = (kind, i, colour) => {
-    const b = button(String(i + 1), 'Select it: the arrow keys move it', () => pickStretch(kind, i));
+    const b = button(String(i + 1), 'Select it, then use the arrow keys to move it.', () => pickStretch(kind, i));
     b.style.borderColor = colour;
     b.classList.toggle('active', stretchPick?.kind === kind && stretchPick.i === i);
     return b;
@@ -7004,64 +7004,64 @@ function renderTaller() {
 
   const across = spec.rows.map((r, i) => {
     const own = r.at[key] != null;
-    const thisFrame = el('input', { type: 'checkbox', checked: own, title: 'This frame (the one shown) gets its own place for this line, e.g. a bowing or crouching pose.' });
+    const thisFrame = el('input', { type: 'checkbox', checked: own, title: 'The currently shown frame has its own line placement, e.g. for a bowing or crouching pose.' });
     thisFrame.addEventListener('change', () => editStretch(sheet, (s) => {
       if (thisFrame.checked) s.rows[i].at[key] = s.rows[i].y;
       else delete s.rows[i].at[key];
     }));
     return el('div', { className: 'stretch-item' }, [
       pick('row', i, '#4fc3ff'), ' at ', num(rowPlace(r, key), 0, pf.h, 'Pixels from the top of the frame', (s, v) => setRowPlace(s.rows[i], key, v)), ' px, below it ',
-      pctOf((s) => s.rows[i], 'scale', 'How long the band below this line gets: 150 = half again as long, 50 = half as long'), ' % ',
+      pctOf((s) => s.rows[i], 'scale', 'Height of the band below this line.'), ' % ',
       el('label', { className: 'lock' }, [thisFrame, ' this frame']),
-      ...(r.bend.length ? [button('Straighten', 'Make the line straight again', () => editStretch(sheet, (s) => { s.rows[i].bend = []; }))] : []),
+      ...(r.bend.length ? [button('Straighten line', 'Reset the line to default straightness', () => editStretch(sheet, (s) => { s.rows[i].bend = []; }))] : []),
       remove('row', i),
     ]);
   });
   const down = spec.cols.map((c, i) => el('div', { className: 'stretch-item' }, [
     pick('col', i, '#ffa94f'), ' at ', num(c.x, 0, pf.w, 'Pixels from the left of the frame', (s, v) => { s.cols[i].x = v; }), ' px, right of it ',
-    pctOf((s) => s.cols[i], 'scale', 'How wide the band right of this line gets: 150 = half again as wide'), ' % ', remove('col', i),
+    pctOf((s) => s.cols[i], 'scale', 'Width of the band to the right of this line.'), ' % ', remove('col', i),
   ]));
   const boxes = spec.boxes.map((b, i) => el('div', { className: 'stretch-item' }, [
     pick('box', i, '#ff6fb5'),
     ' ', num(b.x, -pf.w, pf.w * 2, 'Left', (s, v) => { s.boxes[i].x = v; }), ',', num(b.y, -pf.h, pf.h * 2, 'Top', (s, v) => { s.boxes[i].y = v; }),
     ' ', num(b.w, 1, pf.w * 2, 'Width', (s, v) => { s.boxes[i].w = v; }), '×', num(b.h, 1, pf.h * 2, 'Height', (s, v) => { s.boxes[i].h = v; }),
-    ' wide ', pctOf((s) => s.boxes[i], 'sx', 'How wide what is in the box gets (around its middle)'), '% tall ',
-    pctOf((s) => s.boxes[i], 'sy', 'How tall what is in the box gets (around its middle)'), '% ', remove('box', i),
+    ' wide ', pctOf((s) => s.boxes[i], 'sx', 'Width of content inside the box'), '% tall ',
+    pctOf((s) => s.boxes[i], 'sy', 'Height of content inside the box'), '% ', remove('box', i),
   ]));
   box.replaceChildren(
     ...makeHead(),
     el('div', { className: 'stretch-head' }, ['Lines across ', el('span', { className: 'muted', textContent: '(blue, top to bottom)' })]),
-    el('div', { className: 'stretch-item' }, ['Above the first line (the head) ', pctOf((s) => s, 'top', 'How tall the head gets: 100 = as it is'), ' %']),
+    el('div', { className: 'stretch-item' }, ['Above the top line ', pctOf((s) => s, 'top', 'Height of the band above the top line.'), ' %']),
     ...across,
-    button('+ Line across', 'A new line in the middle of the biggest band. Lines keep a band (a belt) as it is between stretched ones', () => editStretch(sheet, (s) => {
+    button('+ Line across', 'Adds a new line in the centre of the largest band. Lines can keep a band (e.g. a belt) as it is between stretched ones.', () => editStretch(sheet, (s) => {
       const n = newCut(s.rows.map((r) => r.y), pf.h, s.top, s.rows.map((r) => r.scale));
       const item = { y: n.at, scale: n.scale, bend: [], at: {} };
       s.rows.push(item);
       return { kind: 'row', item };
     })),
     el('div', { className: 'stretch-head' }, ['Lines down ', el('span', { className: 'muted', textContent: '(orange, left to right)' })]),
-    ...(spec.cols.length ? [el('div', { className: 'stretch-item' }, ['Left of the first line ', pctOf((s) => s, 'left', 'How wide the band left of the first line down gets'), ' %'])] : []),
+    ...(spec.cols.length ? [el('div', { className: 'stretch-item' }, ['Left of the leftmost line ', pctOf((s) => s, 'left', 'Width of the band to the left of the leftmost line.'), ' %'])] : []),
     ...down,
-    button('+ Line down', 'A line down the frame: the bands left and right of it get widths of their own (the frames get wider or narrower)', () => editStretch(sheet, (s) => {
+    button('+ Line down', 'Bands to the left and right of the line down the frame have widths of their own.', () => editStretch(sheet, (s) => {
       const n = newCut(s.cols.map((c) => c.x), pf.w, s.left, s.cols.map((c) => c.scale));
       const item = { x: n.at, scale: n.scale };
       s.cols.push(item);
       return { kind: 'col', item };
     })),
-    el('div', { className: 'stretch-head' }, ['Boxes ', el('span', { className: 'muted', textContent: '(pink: what is inside gets bigger or smaller, e.g. the eyes)' })]),
+    el('div', { className: 'stretch-head' }, ['Boxes ', el('span', { className: 'muted', textContent: '(pink, contents size can be changed)' })]),
     ...boxes,
-    button('+ Box', 'An area made bigger or smaller around its middle. Drag it, or its corner to size it', () => editStretch(sheet, (s) => {
+    button('+ Box', 'A selected area’s size can be changed around the centre by dragging it or its corner.', () => editStretch(sheet, (s) => {
       const w = Math.max(2, Math.round(pf.w / 3));
       const h = Math.max(2, Math.round(pf.h / 6));
       const item = { x: Math.round((pf.w - w) / 2), y: Math.round(pf.h * 0.3), w, h, sx: 150, sy: 150 };
       s.boxes.push(item);
       return { kind: 'box', item };
     })),
-    el('div', { className: 'stretch-item' }, ['Body width ', pctOf((s) => s, 'width', 'How wide everything below the first line across is, around the middle: 100 = as it is'), ' %']),
+    el('div', { className: 'stretch-item' }, ['Width ', pctOf((s) => s, 'width', 'Width of everything below the top line across'), ' %']),
     el('div', { className: 'stretch-item' }, [
-      button('Add as alternate parts', 'Stretched copies of the worn parts (and their colour masks) join the part lists, e.g. Clothing "p11 (stretched)"', () => addStretchedParts().catch((err) => toast(`Could not add them: ${err.message}`))),
+      button('Add as alternate parts', 'Stretched copies of the used parts (and their colour masks) join the part lists with the “(stretched)” suffix', () => addStretchedParts().catch((err) => toast(`Could not add parts: ${err.message}`))),
     ]),
-    el('p', { className: 'muted small', textContent: 'Left: the frame with its lines, right: the result. Drag a line; Shift-drag bends it at that point (shoulders above the neck); click one and use the arrow keys (Shift: 10). Drag a box, or its corner to size it. Colour masks are stretched along.' }),
+    el('p', { className: 'muted small', textContent: 'On the left side is the image frame with squash and stretch lines. On the right side is the result. Lines can be moved by dragging with the mouse or with the arrow keys. Shift + drag bends the line at that point. Drag a box or its corner to resize it. (Colour masks are automatically adjusted)' }),
   );
 }
 
@@ -7124,7 +7124,7 @@ function drawStretchEdit(sheet, c, canvas) {
     ctx.lineWidth = px(picked ? 3 : 2);
     ctx.setLineDash(picked ? [] : [px(6), px(3)]);
   };
-  if (spec.top !== 100 && spec.rows.length) tag(`head ${spec.top}%`, X(0), Y(0), '#4fc3ff');
+  if (spec.top !== 100 && spec.rows.length) tag(`top ${spec.top}%`, X(0), Y(0), '#4fc3ff');
   spec.rows.forEach((row, i) => {
     lineStyle('#4fc3ff', isPicked('row', i));
     ctx.beginPath();
@@ -7135,7 +7135,7 @@ function drawStretchEdit(sheet, c, canvas) {
     ctx.setLineDash([]);
     ctx.fillStyle = '#4fc3ff';
     for (const [bx] of row.bend) ctx.fillRect(X(bx) - px(3), Y(lineY(row, key, bx)) - px(3), px(6), px(6));
-    tag(`${i + 1}: ${percentAt(row, 'scale', key)}%${row.at[key] != null || row.scaleAt?.[key] != null ? ' (this frame)' : ''}`, X(r.w) - px(70), Y(lineY(row, key, r.w)) + px(2), '#4fc3ff');
+    tag(`${i + 1}: ${percentAt(row, 'scale', key)}%${row.at[key] != null || row.scaleAt?.[key] != null ? ' (current frame)' : ''}`, X(r.w) - px(70), Y(lineY(row, key, r.w)) + px(2), '#4fc3ff');
   });
   spec.cols.forEach((col, i) => {
     lineStyle('#ffa94f', isPicked('col', i));
@@ -7265,13 +7265,13 @@ function stretchGroup() {
 
 async function addStretchedParts() {
   if (!TALLER_SHEETS.some((s) => isStretched(stretchOf(s)))) {
-    toast('Nothing is stretched yet.');
+    toast('Nothing has been resized yet.');
     return;
   }
   const group = stretchGroup();
-  const files = await withBusy('Stretching the parts', () => stretchedPartFiles(group));
+  const files = await withBusy('Squashing and stretching parts', () => stretchedPartFiles(group));
   if (!files.length) {
-    toast('None of the worn parts could be stretched (VX Ace parts can\'t).');
+    toast('None of the used parts could be resized.');
     return;
   }
   for (const pack of new Set(files.map((f) => f.pack))) {
@@ -7282,7 +7282,7 @@ async function addStretchedParts() {
     if (p?.entries) p.entries.push(...mine.map(({ path, src }) => ({ path, src })));
   }
   afterFilesChanged();
-  toast(`Added ${files.length} stretched image${files.length > 1 ? 's' : ''} as alternates: "(${group})" in the part lists, e.g. p01 (${group}). Wearing them, turn squash and stretch off, or they are stretched twice. They last until the page is closed; to keep them, export the setup with their pack (Gallery → Setups).`, 14000);
+  toast(`Added ${files.length} resized image${files.length > 1 ? 's' : ''} as temporary alternates (${group}). When using them turn squash and stretch off, otherwise the effect is doubled.`, 14000);
 }
 
 // ---------- extract mode: a piece of a picture (e.g. the eyes) made a part of its own ----------
@@ -7308,10 +7308,10 @@ let exView = null;
 
 function extractSourcesFor(sheet) {
   const extra = focusExtra();
-  if (focusExtraId) return extra?.image ? [{ label: `${extra.sheet.name || 'Image'} as shown (every part)`, image: extra.image, mask: null, part: null }] : [];
+  if (focusExtraId) return extra?.image ? [{ label: `${extra.sheet.name || 'Image'} as shown`, image: extra.image, mask: null, part: null }] : [];
   const c = state.composites[sheet];
   const base = sheetBase(sheet);
-  const sources = c ? [{ label: `The ${sheetLabel(sheet).toLowerCase()} as shown (every part)`, image: c.plain?.image || c.image, mask: null, part: null }] : [];
+  const sources = c ? [{ label: `${sheetLabel(sheet)} as shown`, image: c.plain?.image || c.image, mask: null, part: null }] : [];
   // The picked part's own pictures on this sheet, with their colour masks.
   const key = state.selectedPart && state.selectedPart !== ALL_COLOURS ? itemOfKey(state.selectedPart) : null;
   const variant = key && state.library.variants.get(state.character.parts[key]);
@@ -7319,7 +7319,7 @@ function extractSourcesFor(sheet) {
     for (const l of sheetLayers(variant, base, state.library)) {
       if (!l.base?.pixels || l.base.cells) continue;
       const mask = (l.paint || l.mask)?.pixels;
-      sources.push({ label: `${partOfKey(key)}: its image ${l.key || l.layer}`, image: l.base.pixels, mask: mask?.width === l.base.pixels.width && mask?.height === l.base.pixels.height ? mask : null, part: variant.part });
+      sources.push({ label: `${partOfKey(key)}: Image ${l.key || l.layer}`, image: l.base.pixels, mask: mask?.width === l.base.pixels.width && mask?.height === l.base.pixels.height ? mask : null, part: variant.part });
     }
   }
   return sources;
@@ -7331,7 +7331,7 @@ function setExtractMode(on) {
   ex = on ? { sheet: focusExtraId ? `extra:${focusExtraId}` : sheetBase(sheet), sources: extractSourcesFor(sheet), si: 0, sel: null, undo: [], area: null, view: 'picture', tool: 'colour' } : null;
   if (ex && !ex.sources.length) {
     ex = null;
-    toast('Nothing to extract from: this image is empty.');
+    toast('The image is empty! There is nothing to extract!');
   }
   const extracting = !!ex;
   $('focus-extract').classList.toggle('active', extracting);
@@ -7343,7 +7343,7 @@ function setExtractMode(on) {
   const note = $('focus-note');
   note.dataset.parts ||= note.textContent;
   note.textContent = extracting
-    ? 'Extract: select the pixels of the piece on the image (they are highlighted). Colour: click a colour; Pixels: click or drag; Area: drag a box that colours are selected in. Right-click (or Shift) takes away, the same way. Then add the piece, and what is left, as parts. Click Extract again to go back.'
+    ? 'Extract: Select the pixels to extract (they are highlighted). Colour: Choose a colour; Pixels: Click or drag to highlight pixels; Area: Drag a box that only affects chosen colours within. Right-click or Shift removes from the selection. What is not selected can also be added as a new part. Click Extract again to go back.'
     : note.dataset.extra || note.dataset.parts;
   focusUserZoom = null;
   if (ex) {
@@ -7354,7 +7354,7 @@ function setExtractMode(on) {
     const parts = [...new Set([...PART_ORDER, ...partNames(state.library, state.character.bodyType)])];
     $('extract-part').replaceChildren(...parts.map((p) => el('option', { value: p, textContent: p })));
     $('extract-part').value = parts.includes('Eyes') ? 'Eyes' : parts[0];
-    $('extract-rest-part').replaceChildren(el('option', { value: '', textContent: "don't add it" }), ...parts.map((p) => el('option', { value: p, textContent: p })));
+    $('extract-rest-part').replaceChildren(el('option', { value: '', textContent: 'Do not add' }), ...parts.map((p) => el('option', { value: p, textContent: p })));
     extractSourceChanged();
   }
   drawFocus();
@@ -7445,11 +7445,11 @@ function renderExtract() {
   for (const b of $('extract-view').querySelectorAll('[data-view]')) b.classList.toggle('on', b.dataset.view === ex.view);
   for (const b of $('extract-tool').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === ex.tool);
   const n = selectedCount(ex.sel);
-  $('extract-count').textContent = n ? `Selected: ${n} pixel${n === 1 ? '' : 's'} (highlighted).` : 'Nothing selected yet: click a colour or pixels on the image.';
+  $('extract-count').textContent = n ? `Selected: ${n} pixel${n === 1 ? '' : 's'} (highlighted).` : 'Nothing selected yet: Click a colour or pixels in the image.';
   $('extract-add').disabled = $('extract-save').disabled = !n;
   // A piece of an added sheet (e.g. 8 directions) isn't laid out like a part: save it as a PNG.
   if (focusExtraId) $('extract-add').disabled = true;
-  $('extract-add').title = focusExtraId ? 'Pieces of an added sheet are saved as PNG (Save as PNG); pieces of the Walk, Battler, Damage or Portrait can be added as parts' : '';
+  $('extract-add').title = focusExtraId ? 'From an added image, the selection is saved as a PNG (Save as PNG). To add it as a part, extract it from one of the built-in images.' : '';
   $('extract-undo').disabled = !ex.undo.length;
   const t = extractTarget();
   $('extract-part-row').hidden = !t;
