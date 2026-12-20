@@ -376,7 +376,7 @@ export function addPack(library, packName, entries) {
 
 /**
  * Adds generator-named files to a pack that is open already (e.g. stretched copies of its parts,
- * "Stretched parts/stretched/Male/TV_Clothing1_p11.png" -> Clothing "p11 (stretched)", which borrows
+ * "Stretched parts/squash & stretch/Male/TV_Clothing1_p11.png" -> Clothing "p11 (squash & stretch)", which borrows
  * the sheets it hasn't got from p11).
  * @returns {number} the files read
  */

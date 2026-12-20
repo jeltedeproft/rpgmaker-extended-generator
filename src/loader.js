@@ -388,3 +388,63 @@ export async function ensureReadPermission(handle) {
   if ((await handle.queryPermission(opts)) === 'granted') return true;
   return (await handle.requestPermission(opts)) === 'granted';
 }
+
+// ---------- parts made in PixMix (squash and stretch copies, extracted parts) ----------
+// Kept in the browser, so they come back with their pack after a reload: {pack, path, src}.
+
+function openMadeDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('xgen-made', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('files');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function madeStore(mode, fn) {
+  const db = await openMadeDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('files', mode);
+    const out = fn(tx.objectStore('files'));
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Keeps made files for next time: [{pack, path, src}] (src a Blob). */
+export async function keepMadeFiles(files) {
+  try {
+    await madeStore('readwrite', (s) => {
+      for (const { pack, path, src } of files) s.put({ pack, path, src }, `${pack}|${path}`);
+    });
+  } catch { /* storage blocked: they last for this visit only */ }
+}
+
+/** Every made file kept, or only those of one pack. */
+export async function madeFiles(pack = null) {
+  try {
+    return await madeStore('readonly', (s) => {
+      const out = [];
+      s.openCursor().onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (!cursor) return;
+        if (pack == null || cursor.value.pack === pack) out.push(cursor.value);
+        cursor.continue();
+      };
+      return out;
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Forgets the made files of a pack (with no pack: all of them). */
+export async function forgetMadeFiles(pack = null) {
+  try {
+    const keys = (await madeFiles(pack)).map((f) => `${f.pack}|${f.path}`);
+    await madeStore('readwrite', (s) => {
+      if (pack == null) s.clear();
+      else for (const k of keys) s.delete(k);
+    });
+  } catch { /* ignore */ }
+}

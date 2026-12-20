@@ -1862,6 +1862,47 @@ try {
     await sleep(300);
     check('after a reload, sheets can be removed and added', JSON.stringify(await evaluate(names)) === '["Sheet 1"]', JSON.stringify(await evaluate(names)));
   }
+  // Squash and stretch copies are "(squash & stretch)" alternates, kept after a reload.
+  {
+    await send('Page.navigate', { url: URL_UNDER_TEST });
+    await sleep(4000);
+    const listed = `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (const b of document.querySelectorAll('#part-list button')) {
+        b.click();
+        await wait(150);
+        if ([...document.querySelectorAll('#variants .variant')].some((v) => (v.title + v.textContent).includes('(squash & stretch'))) return true;
+      }
+      return false;
+    })()`;
+    const toastText = await evaluate(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.getElementById('walk-canvas').click();
+      await wait(800);
+      document.getElementById('focus-taller').open = true;
+      const btn = (t) => [...document.querySelectorAll('#taller-panel button')].find(b => b.textContent === t);
+      btn('+ Line across').click();
+      await wait(300);
+      const pct = document.querySelectorAll('#taller-panel .stretch-item')[3].querySelectorAll('input.tpl-num')[1];
+      pct.value = 150; pct.dispatchEvent(new Event('change'));
+      await wait(600);
+      btn('Add as alternate parts').click();
+      await wait(3000);
+      const text = document.getElementById('toast').textContent;
+      btn('Reset All').click();
+      await wait(400);
+      document.getElementById('focus-taller').open = false;
+      document.getElementById('focus-dialog').close();
+      await wait(300);
+      return text;
+    })()`);
+    const before = await evaluate(listed);
+    await send('Page.reload');
+    await sleep(6000);
+    const after = await evaluate(listed);
+    check('squash and stretch copies are added as "(squash & stretch)" parts and are back after a reload',
+      /\(squash & stretch\), kept for next time/.test(toastText) && before && after, `${toastText} | ${before} ${after}`);
+  }
   check('no uncaught errors', errors.length === 0, errors.join(' | '));
 } catch (e) {
   check('smoke run', false, e.stack);
