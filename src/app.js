@@ -371,7 +371,7 @@ function useSetup(data, packs) {
   showSheetOptions();
   renderSets();
   afterFilesChanged();
-  toast(`Using the setup "${data.name || 'setup'}": ${counts.files} file(s) read as set, ${counts.parts} colour mask(s), ${counts.sets} set(s)${characters.length ? `, ${characters.length} asset(s) in the Gallery` : ''}.`, 8000);
+  toast(`Using the setup "${data.name || 'setup'}": ${counts.files} file(s) assigned manually, ${counts.parts} colour mask(s), ${counts.sets} set(s)${characters.length ? `, ${characters.length} asset(s) in the Gallery` : ''}.`, 8000);
 }
 
 /** The setup dialog keeps the setup in the Gallery ("keep") or downloads it ("export"). */
@@ -4542,7 +4542,7 @@ function renderFiles() {
   const files = filesFor(filesTab).filter(matches);
   const paired = filesTab === 'queue' ? state.library.unrecognized.filter((u) => isPairedMask(state.library, u)).length : 0;
   $('files-masks').hidden = !paired;
-  $('files-masks-label').textContent = ` Show the colour masks that go with an image (${paired}): assigning the image assigns its mask`;
+  $('files-masks-label').textContent = ` Show colour masks that pair with an image (${paired}). Assigning an image assigns its mask.`;
   $('files-start').hidden = filesTab !== 'queue' || !files.length;
   $('files-note').textContent = filesTab === 'queue' && !files.length ? 'Nothing left to assign.' : TAB_NOTES[filesTab];
   const observer = new IntersectionObserver((seen) => {
@@ -4601,7 +4601,7 @@ function moveFolder(d, bodyType) {
 function moveBodyType(from, to) {
   if (from === to) return;
   const files = libraryFiles(state.library).filter((f) => f.variant.bodyType === from);
-  return moveFiles([...new Map(files.map((f) => [`${f.pack}|${f.path}`, f])).values()], to, `the ${from} parts`);
+  return moveFiles([...new Map(files.map((f) => [`${f.pack}|${f.path}`, f])).values()], to, `${from} parts`);
 }
 
 /**
@@ -4633,7 +4633,7 @@ async function moveFiles(loaded, bodyType, what) {
   saveSettings();
   afterFilesChanged();
   const merged = await withBusy('Looking for duplicates', () => findSameFiles(null, true));
-  toast(`Moved ${moved} file${moved === 1 ? '' : 's'} of ${what} to ${bodyType}.${merged ? ` ${merged} of the moved parts were there already (the same files) and are hidden as duplicates.` : ''} Near copies are listed in "Look-alikes…".`, 10000);
+  toast(`Moved ${moved} file${moved === 1 ? '' : 's'} of ${what} to ${bodyType}.${merged ? ` ${merged} parts were already detected as present and were hidden as duplicates.` : ''} Near copies are listed in "Look-alikes…".`, 10000);
 }
 
 /** Removes every file of a folder (they go to "Removed"); Undo puts them back. */
@@ -4666,7 +4666,7 @@ function removeFolder(d) {
     saveSettings();
     afterFilesChanged();
   };
-  toast(`Removed ${removed.length} file${removed.length === 1 ? '' : 's'} of ${d.dir}. They're listed under "Removed".`, 10000, { label: 'Undo', run: undo });
+  toast(`Removed ${removed.length} file${removed.length === 1 ? '' : 's'} from ${d.dir}. They are now listed under "Removed".`, 10000, { label: 'Undo', run: undo });
 }
 
 const bodyOptions = (names) => names.map((value) => el('option', { value, textContent: value }));
@@ -4684,13 +4684,13 @@ function createBodyRow(bodies) {
   const create = el('button', { type: 'button', className: 'small-button', textContent: 'Create folder' });
   const add = () => {
     const value = newBodyName(name.value, bodies);
-    if (!value) return toast('Enter an asset type name without path separators or sheet folder names.');
-    if (bodies.includes(value)) return toast(`The folder "${value}" already exists.`);
+    if (!value) return toast('Enter an asset type name without path separators or image folder names.');
+    if (bodies.includes(value)) return toast(`The folder "${value}" already exists!`);
     (state.settings.createdBodies ||= []).push(value);
     state.settings.removedBodies = (state.settings.removedBodies || []).filter((b) => b !== value);
     saveSettings();
     renderFiles();
-    toast(`Created "${value}". It is available for file assignments and folder moves.`);
+    toast(`Created folder "${value}". It is now available for file assignments and moving.`);
   };
   create.addEventListener('click', add);
   name.addEventListener('keydown', (event) => {
@@ -4703,15 +4703,15 @@ function createBodyRow(bodies) {
 
 /** Next to "Create folder": removes an empty body type folder (one with parts is emptied first). */
 function removeBodyRow(unused) {
-  const pick = el('select', { title: 'Empty folder to remove.' }, unused.length
+  const pick = el('select', { title: 'An empty folder to be removed.' }, unused.length
     ? [el('option', { value: '', textContent: 'Choose empty folder…' }), ...bodyOptions(unused)]
-    : [el('option', { value: '', textContent: 'No empty folders' })]);
+    : [el('option', { value: '', textContent: 'No empty folders!' })]);
   const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', disabled: true,
-    title: 'Only empty folders can be removed: move a folder\'s parts elsewhere (or remove them) first.' });
+    title: 'Only empty folders can be removed. Move a folder\'s parts elsewhere (or remove them) first.' });
   pick.addEventListener('change', () => { remove.disabled = !pick.value; });
   remove.addEventListener('click', () => removeEmptyBodies([pick.value]));
   return el('div', { className: 'folder-row folder-new' }, [
-    el('div', {}, [el('b', { textContent: 'Remove an asset type folder' }), el('span', { className: 'muted small', textContent: 'Empty folders only; one with parts is emptied by moving its parts first' })]),
+    el('div', {}, [el('b', { textContent: 'Remove an asset type folder' }), el('span', { className: 'muted small', textContent: 'Empty folders only; folders with parts can be emptied by removing or moving the contents first' })]),
     el('div', { className: 'file-buttons' }, [pick, remove]),
   ]);
 }
@@ -4720,9 +4720,9 @@ function removeBodyRow(unused) {
 function bodyTypeRow(destinations) {
   const bodies = destinations.filter((b) => state.library.bodyTypes.has(b));
   const count = (b) => [...state.library.variants.values()].filter((v) => v.bodyType === b && !v.removed).length;
-  const from = el('select', { className: 'body-from', title: 'Asset type to move.' }, [el('option', { value: '', textContent: 'Choose source…' }),
+  const from = el('select', { className: 'body-from', title: 'An asset type to move.' }, [el('option', { value: '', textContent: 'Choose source…' }),
     ...bodies.map((b) => el('option', { value: b, textContent: `${b} (${count(b)} parts)` }))]);
-  const to = el('select', { className: 'body-to', title: 'Asset type to move them to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(destinations)]);
+  const to = el('select', { className: 'body-to', title: 'Choose an asset type folder to move parts to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(destinations)]);
 
   const move = el('button', { type: 'button', className: 'small-button primary', textContent: 'Move every part', disabled: true });
   const update = () => { move.disabled = !from.value || !to.value || from.value === to.value; };
@@ -4730,7 +4730,7 @@ function bodyTypeRow(destinations) {
   to.addEventListener('change', update);
   move.addEventListener('click', () => moveBodyType(from.value, to.value));
   return el('div', { className: 'folder-row body-row' }, [
-    el('div', {}, [el('b', { textContent: 'Asset types' }), el('span', { className: 'muted small', textContent: '  every folder of every opened folder at once; parts that are there already are merged' })]),
+    el('div', {}, [el('b', { textContent: 'Asset types' }), el('span', { className: 'muted small', textContent: '  every folder loaded at once; parts that are already detected are merged' })]),
     el('div', { className: 'file-buttons' }, [move, el('span', { className: 'small', textContent: 'of' }), from, el('span', { className: 'small', textContent: 'to' }), to]),
   ]);
 }
@@ -4776,11 +4776,11 @@ async function assignFolder(d, part, bodyType) {
     }
   });
   afterFilesChanged();
-  toast(`${d.dir}: ${done} file${done === 1 ? '' : 's'} assigned as ${bodyType} ${part}${failed.length ? `; ${failed.length} could not be (still in "To assign")` : ''}. Reassign one by one in "To assign" or "All files" if one is off.`, 9000);
+  toast(`${d.dir}: ${done} file${done === 1 ? '' : 's'} assigned as ${bodyType} ${part}${failed.length ? `; ${failed.length} could not be assigned (still in "To assign")` : ''}. Reassign one by one in "To assign" or "All files" if one is off.`, 9000);
 }
 
 function folderRow(d, bodies) {
-  const target = el('select', { title: 'Asset type to move the parts to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(bodies)]);
+  const target = el('select', { title: 'Choose an asset type folder to move parts to.' }, [el('option', { value: '', textContent: 'Select folder…' }), ...bodyOptions(bodies)]);
   const now = [...d.bodyTypes].sort();
   target.value = suggestedBody(d.dir, bodies);
   const move = el('button', { type: 'button', className: 'small-button', textContent: 'Move its parts to' });
@@ -4808,13 +4808,13 @@ function folderRow(d, bodies) {
 function folderAssignRow(d, waiting, bodies) {
   const names = [...new Set([...PART_ORDER, ...partNames(state.library, state.character?.bodyType)])];
   const guess = partsInPath(`${d.dir}/`, names)[0] || '';
-  const part = el('select', { className: 'folder-part', title: 'The part every file of this folder is.' }, [
+  const part = el('select', { className: 'folder-part', title: 'The part every file in this folder is assigned as.' }, [
     el('option', { value: '', textContent: 'Choose part…' }), ...names.map((p) => el('option', { value: p, textContent: p })),
   ]);
   part.value = guess;
-  const body = el('select', { className: 'folder-body', title: 'The asset type they are for.' }, bodyOptions(bodies));
+  const body = el('select', { className: 'folder-body', title: 'The asset type each part is associated with.' }, bodyOptions(bodies));
   body.value = suggestedBody(d.dir, bodies, { words: true }) || state.character?.bodyType || bodies[0];
-  const go = el('button', { type: 'button', className: 'small-button primary', textContent: `Assign its ${waiting} file${waiting === 1 ? '' : 's'}` });
+  const go = el('button', { type: 'button', className: 'small-button primary', textContent: `Assign ${waiting} file${waiting === 1 ? '' : 's'}` });
   const update = () => { go.disabled = !part.value || !body.value; };
   part.addEventListener('change', update);
   body.addEventListener('change', update);
@@ -4822,7 +4822,7 @@ function folderAssignRow(d, waiting, bodies) {
   go.addEventListener('click', () => assignFolder(d, part.value, body.value));
   return el('div', { className: 'file-buttons folder-assign' }, [
     go, el('span', { className: 'small', textContent: 'as' }), part, el('span', { className: 'small', textContent: 'for' }), body,
-    el('span', { className: 'muted small', textContent: guess ? `(suggested from the folder name)` : '' }),
+    el('span', { className: 'muted small', textContent: guess ? `(suggested from detected folder name keywords)` : '' }),
   ]);
 }
 
@@ -4863,7 +4863,7 @@ async function openCutDialog(file) {
   file.ref ||= { src: file.src, pixels: null };
   const image = await ensureImage(file.ref).catch(() => null);
   if (!image) {
-    toast('Could not read that image.');
+    toast('Could not read image!');
     return;
   }
   const name = file.path.split('/').pop();
@@ -4874,7 +4874,7 @@ async function openCutDialog(file) {
   setCutGrid(cols, rows, saved?.cells);
   $('cut-title').textContent = `Cut ${name} (${image.width} x ${image.height})`;
   const tiles = assetsOf(image.width, image.height, name).map((a) => assetBlocks(a.type, a.engine, image.width, image.height)).find(Boolean);
-  const presets = tiles ? [[tiles.cols, tiles.rows, `Autotiles of a tileset (${tiles.cols} x ${tiles.rows})`], ...CUT_PRESETS] : CUT_PRESETS;
+  const presets = tiles ? [[tiles.cols, tiles.rows, `Frames of an image (${tiles.cols} x ${tiles.rows})`], ...CUT_PRESETS] : CUT_PRESETS;
   $('cut-presets').replaceChildren(...presets.map(([c, r, label]) => {
     const b = el('button', { type: 'button', className: 'small-button', textContent: label });
     b.addEventListener('click', () => setCutGrid(c, r));
@@ -4926,12 +4926,12 @@ function drawCut() {
   }
   const n = cells.size;
   const all = n === cols * rows;
-  $('cut-all').textContent = all ? 'Leave every piece out' : 'Use all';
-  $('cut-all').title = all ? 'Every piece is taken: leave them all out, then click the ones to take' : 'Take every piece, also the empty ones';
-  $('cut-ok').textContent = `Cut out ${n} piece${n === 1 ? '' : 's'}`;
+  $('cut-all').textContent = all ? 'Exclude every frame' : 'Use all';
+  $('cut-all').title = all ? 'Every frame is selected. Exclude every frame, then individually select ones to cut.' : 'Take every piece, also the empty ones';
+  $('cut-ok').textContent = `Cut ${n} frame${n === 1 ? '' : 's'}`;
   $('cut-ok').disabled = !n;
   const one = cellRect(image.width, image.height, cols, rows, 0, 0);
-  $('cut-size').textContent = `Each piece ${one.w} x ${one.h}. Click pieces to leave them out or take them in.`;
+  $('cut-size').textContent = `Each frame is ${one.w} x ${one.h}. Click to select frames to exclude or cut.`;
 }
 
 $('cut-canvas').addEventListener('click', (e) => {
@@ -4961,7 +4961,7 @@ $('cut-dialog').addEventListener('close', async () => {
   const { file, cols, rows } = job;
   if (cols * rows === 1) {
     // One piece is the whole picture: assign it as it is (cutting it would only rename it).
-    toast(`${file.path.split('/').pop()} is one piece as it is: assign it, or choose more columns or rows to cut it.`, 8000);
+    toast(`${file.path.split('/').pop()} is detected as a single frame. Assign it, or choose more columns or rows to cut.`, 8000);
     if (state.library.unrecognized.includes(file)) openAssignDialog(file);
     else if (asked) askNext();
     return;
@@ -4980,8 +4980,8 @@ $('cut-dialog').addEventListener('close', async () => {
   }
   filesTab = 'queue';
   if ($('files-dialog').open) renderFiles();
-  toast(added ? `${added} piece${added === 1 ? '' : 's'} of ${file.path.split('/').pop()} added to "To assign". Assign one, e.g. as the Body (walk) of an asset type, then put parts like a cloak over it.`
-    : 'Those pieces are assigned as parts already (Files → Assigned): unassign them to cut them again.', 12000);
+  toast(added ? `${added} frame${added === 1 ? '' : 's'} of ${file.path.split('/').pop()} were added to "To assign". Assign one to an asset type to use with parts.`
+    : 'The selections were assigned already. Unassign them to cut again.', 12000);
 });
 
 /**
@@ -5043,8 +5043,8 @@ async function openAgainAnswer(packName, twin) {
 }
 
 function askOpenAgain(packName, twin) {
-  const same = twin.same === twin.total ? `all ${twin.total}` : `${twin.same} of its ${twin.total}`;
-  $('same-text').textContent = `"${packName}" looks like "${twin.pack.name}", which is already open: ${same} images have the same name and size.`;
+  const same = twin.same === twin.total ? `all ${twin.total}` : `${twin.same} of ${twin.total}`;
+  $('same-text').textContent = `"${packName}" looks like the already loaded "${twin.pack.name}". ${same} images have the same name and size.`;
   return new Promise((resolve) => {
     const dialog = $('same-dialog');
     dialog.returnValue = '';
@@ -5096,10 +5096,10 @@ async function findSameFiles(packName = null, quiet = false) {
   if ($('alike-dialog').open) renderAlikes();
   if (hidden || !quiet) {
     toast(hidden
-      ? `Hid ${hidden} duplicate${hidden === 1 ? '' : 's'}: parts made of the same files as another part (other number or folder). See "Look-alikes…".`
+      ? `Hid ${hidden} duplicate${hidden === 1 ? '' : 's'} detected. See "Look-alikes…" to review.`
       : pairs.length
-        ? `${pairs.length} duplicate${pairs.length === 1 ? '' : 's'} found (parts made of the same files as another), all hidden already. See "Look-alikes…".`
-        : 'No duplicates: no part is made of the same files as another.', 8000);
+        ? `${pairs.length} duplicate${pairs.length === 1 ? '' : 's'} were already detected and hidden. See "Look-alikes…" to review.`
+        : 'No duplicates were detected.', 8000);
   }
   return hidden;
 }
@@ -5134,8 +5134,8 @@ async function checkLookalikesNow(packName) {
   else if (undecided.length || autoHidden) {
     const parts = [];
     if (autoHidden) parts.push(`Hid ${autoHidden} exact duplicate${autoHidden > 1 ? 's' : ''}.`);
-    if (undecided.length) parts.push(`${undecided.length} near copies to look at.`);
-    toast(`${parts.join(' ')} See "Look-alikes…".`, 8000);
+    if (undecided.length) parts.push(`${undecided.length} near copies.`);
+    toast(`${parts.join(' ')} See "Look-alikes…" to review.`, 8000);
   }
 }
 
@@ -5210,11 +5210,11 @@ function alikeCard(f) {
   }).catch(() => {});
   const pct = Math.round(result.ratio * 1000) / 10;
   const otherWhere = `${other.bodyType !== variant.bodyType ? `${other.bodyType} ` : ''}${otherName}`;
-  const verdict = result.sameFiles ? `the same files as ${otherWhere}${other.pid !== variant.pid ? ' (another number)' : ''}`
-    : result.identical ? `the same pixels as ${otherName}`
-    : !result.differ ? `the same image as ${otherName}; only its colour areas (mask) differ, in ${result.maskDiffer} pixels, so it recolours differently`
-      : `${pct >= 1 ? `${pct}% of its pixels` : `${result.differ} pixel${result.differ > 1 ? 's' : ''}`} differ from ${otherName}${result.maskDiffer ? ', and its colour areas differ too' : ''}`;
-  const toggle = el('button', { type: 'button', className: 'small-button', textContent: variant.hidden ? 'Show it again' : `Hide ${variant.pid}` });
+  const verdict = result.sameFiles ? `detected as copied files of ${otherWhere}${other.pid !== variant.pid ? ' (another number)' : ''}`
+    : result.identical ? `detected as having the same pixels as ${otherName}`
+    : !result.differ ? `detected as a copy of ${otherName}! Only the colour mask differs by ${result.maskDiffer} pixels, so it will recolour differently.`
+      : `${pct >= 1 ? `${pct}% of its pixels` : `${result.differ} pixel${result.differ > 1 ? 's' : ''}`} differ from ${otherName}${result.maskDiffer ? ', and its colour mask differs too' : ''}`;
+  const toggle = el('button', { type: 'button', className: 'small-button', textContent: variant.hidden ? 'Show again' : `Hide ${variant.pid}` });
   toggle.style.marginTop = '0';
   toggle.addEventListener('click', () => {
     decidedNow.add(variant.id); // stays in the list until the dialog is opened again
@@ -5266,15 +5266,15 @@ function renderAlikes() {
   const counts = new Map();
   for (const f of undecided) counts.set(f.variant.part, (counts.get(f.variant.part) || 0) + 1);
   const part = $('alike-part').value;
-  $('alike-part').replaceChildren(el('option', { value: '', textContent: `Every part (${undecided.length})` }),
+  $('alike-part').replaceChildren(el('option', { value: '', textContent: `Every undecided look-alike part (${undecided.length})` }),
     ...[...new Set([...PART_ORDER, ...counts.keys()])].filter((p) => counts.has(p) || p === part).map((p) => el('option', { value: p, textContent: `${p} (${counts.get(p) || 0})` })));
   $('alike-part').value = part;
   $('alike-count').textContent = shown.length < undecided.length ? `Showing ${shown.length} of ${undecided.length}` : '';
   const empty = shown.length < undecided.length || undecided.length
-    ? 'No look-alike matches the search or part.'
+    ? 'No look-alike matches the chosen part or search term.'
     : $('alike-hide-decided').checked && listed.length
-      ? 'Every look-alike is decided. Untick "Hide the ones already decided" to see them.'
-      : 'No copy looks like another part. Tick the box above to compare them anyway.';
+      ? 'Every detected look-alike is already determined. Untick "Hide manually and automatically detected" to see them.'
+      : 'No copy looks like another part or image. Tick "List similar, but non-identical parts or images" to compare them anyway.';
   $('alike-list').replaceChildren(...(shown.length ? shown.map(alikeCard) : [el('p', { className: 'muted', textContent: empty })]));
   updateAlikesButton();
 }
@@ -5303,7 +5303,7 @@ $('alike-hide-all').addEventListener('click', () => {
   saveSettings();
   renderAlikes();
   renderEditor();
-  toast(hidden ? `Hid ${hidden} cop${hidden === 1 ? 'y' : 'ies'}. "Show it again" brings one back.` : 'Every listed copy is hidden already.');
+  toast(hidden ? `Hid ${hidden} cop${hidden === 1 ? 'y' : 'ies'}. "Show again" reveals them again.` : 'Every listed copy is already hidden.');
 });
 $('alike-hide-decided').addEventListener('change', () => {
   state.settings.alikeHideDecided = $('alike-hide-decided').checked;
@@ -5647,13 +5647,13 @@ function galleryCard(item, observer) {
   const face = el('canvas', { width: 0, height: 0, className: 'gallery-face' });
   const sprite = el('canvas', { width: 0, height: 0, className: 'gallery-sprite' });
   const note = el('span', { className: 'gallery-note muted small' });
-  const pics = el('button', { type: 'button', className: 'gallery-pics', title: `See ${item.name} bigger.` }, [face, sprite]);
+  const pics = el('button', { type: 'button', className: 'gallery-pics', title: `See ${item.name} as a larger preview.` }, [face, sprite]);
   pics.item = item;
   pics.draw = () => galleryPicture(item.text, item.fileName || '').then(({ face: f, sprite: s, missing }) => {
     putPixels(face, f);
     putPixels(sprite, s);
     if (missing.length) {
-      note.textContent = `${missing.length} part${missing.length > 1 ? 's' : ''} not in the open folders`;
+      note.textContent = `${missing.length} part${missing.length > 1 ? 's' : ''} not open or loaded.`;
       note.title = missing.join(', ');
     }
   }).catch((err) => {
@@ -5674,13 +5674,13 @@ function galleryCard(item, observer) {
   });
   const buttons = [use];
   if (item.id) {
-    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open it to change it: Save → Save to the Gallery… (or Keep current character) then updates this one.' });
+    const edit = el('button', { type: 'button', className: 'small-button gallery-edit', textContent: 'Edit', title: 'Open to change and then save to update it.' });
     edit.addEventListener('click', async () => {
       await load();
       editingGalleryId = item.id;
       toast(`Editing "${item.name}": Save → Save to the Gallery… updates it there.`, 6000);
     });
-    const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Keep a copy of it in the Gallery, e.g. to change one of them.' });
+    const copy = el('button', { type: 'button', className: 'small-button gallery-copy', textContent: 'Copy', title: 'Create a copy in the “Gallery”.' });
     copy.addEventListener('click', () => {
       const entries = galleryEntries();
       const at = entries.findIndex((e) => e.id === item.id);
@@ -5699,7 +5699,7 @@ function galleryCard(item, observer) {
   }
   buttons.push(exportOne);
   if (item.id) {
-    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove from the gallery (files on your computer stay).' });
+    const remove = el('button', { type: 'button', className: 'small-button', textContent: 'Remove', title: 'Remove from the “Gallery” (files stay on your computer).' });
     remove.addEventListener('click', () => {
       saveGallery(galleryEntries().filter((e) => e.id !== item.id));
       renderGallery();
@@ -5732,14 +5732,14 @@ function renderGallery() {
   }, { root: $('gallery-list') });
   const sections = [];
   for (const [title, items, empty] of [
-    ['Your characters', stored.filter(match), 'Characters you save, or load from a file, show up here.'],
-    ['Presets in your folders', presets.filter(match), 'No presets found in the open folders.'],
+    ['Assets', stored.filter(match), 'Assets saved or loaded will be listed here.'],
+    ['Presets detected', presets.filter(match), 'No presets were detected!'],
   ]) {
     // Presets: character files that came with a folder. None: the section isn't shown.
     if (title.startsWith('Presets') && !presets.length) continue;
     sections.push(el('h4', { textContent: `${title} (${items.length})` }));
     if (title.startsWith('Presets')) {
-      sections.push(el('p', { className: 'muted small', textContent: 'Character files (.json) that came inside the folders you opened, e.g. the MZ generator\'s own presets or characters a pack maker included. Click one to see it, Use to load it.' }));
+      sections.push(el('p', { className: 'muted small', textContent: 'Asset presets (.json) that came inside the loaded packs or folders. Click one to see it, Use to load it.' }));
     }
     sections.push(items.length
       ? el('div', { className: 'gallery-grid' }, items.map((i) => galleryCard(i, observer)))
@@ -5763,7 +5763,7 @@ function saveKeptSetups(list) {
     localStorage.setItem(SETUPS_KEY, JSON.stringify(list));
     return true;
   } catch {
-    toast('Could not keep the setup: the browser storage is full. Delete some in Gallery → Setups.');
+    toast('Could not save the setup! Browser storage is full.');
     return false;
   }
 }
@@ -5782,14 +5782,14 @@ function keepSetup(data, how, extra = {}) {
 function setupSummary(data) {
   const n = (o) => (Array.isArray(o) ? o.length : Object.keys(o || {}).length);
   const bits = [
-    [n(data.assignments), 'file read as set', 'files read as set'],
+    [n(data.assignments), 'file assigned manually', 'files assigned manually'],
     [n(data.autoMasks), 'colour mask', 'colour masks'],
     [n(data.sets), 'set', 'sets'],
     [n(data.characters), 'character', 'characters'],
     [n(data.customGradients), 'colour', 'colours'],
-    [n(data.options?.extraSheets), 'added sheet', 'added sheets'],
+    [n(data.options?.extraSheets), 'added image template', 'added image templates'],
   ].filter(([count]) => count).map(([count, one, more]) => `${count} ${count === 1 ? one : more}`);
-  if (data.templates && n(data.templates)) bits.push('sheet sizes');
+  if (data.templates && n(data.templates)) bits.push('image template sizes');
   if (data.randomRules) bits.push('randomise rules');
   return bits.join(', ') || 'options only';
 }
@@ -5797,7 +5797,7 @@ function setupSummary(data) {
 function renderSetups() {
   const list = keptSetups();
   if (!list.length) {
-    $('setup-list').replaceChildren(el('p', { className: 'muted small', textContent: 'No setups yet: Save → Save setup keeps one here, and setups you load show up here too.' }));
+    $('setup-list').replaceChildren(el('p', { className: 'muted small', textContent: 'No saved or loaded setups are detected.' }));
     return;
   }
   $('setup-list').replaceChildren(...list.map((s) => {
@@ -5807,14 +5807,14 @@ function renderSetups() {
     } catch {
       data = null;
     }
-    const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: 'Use this setup for the folders you have open.' });
+    const use = el('button', { type: 'button', className: 'small-button primary', textContent: 'Use', title: 'Use selected setup for everything currently loaded.' });
     use.disabled = !data || !state.library.packs.length;
     use.addEventListener('click', () => {
       useSetup(data, state.library.packs.map((p) => p.name));
       renderSetups();
     });
     const save = el('button', { type: 'button', className: 'small-button', textContent: 'Export',
-      title: s.pictures?.length ? 'Download it as a .zip with the images of its folders, to share.' : 'Download it as a setup file to share.' });
+      title: s.pictures?.length ? 'Download it as a .zip with the images of its folders, to share.' : 'Export as a setup file.' });
     save.addEventListener('click', () => {
       const json = JSON.stringify(data, null, 2);
       const open = (s.pictures || []).filter((p) => state.library.packs.some((x) => x.name === p));
@@ -6864,9 +6864,9 @@ $('randomize').addEventListener('click', () => {
 $('copy-credits').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(currentCreditsText());
-    toast('Credits copied.');
+    toast('Credits were copied!');
   } catch {
-    toast('Could not copy: your browser blocked the clipboard.');
+    toast('Could not copy credits! The browser is blocking the clipboard.');
   }
 });
 

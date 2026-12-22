@@ -255,7 +255,7 @@ try {
     check('a sheet can be cut', cutOpen && await evaluate(`[...document.querySelectorAll('#cut-presets button')].length > 3`));
     await evaluate(`[...document.querySelectorAll('#cut-presets button')].find(b => b.textContent.startsWith('Rows')).click()`);
     await sleep(300);
-    check('the cut shows how many pieces', await evaluate(`document.getElementById('cut-ok').textContent === 'Cut out 4 pieces'`), await evaluate(`document.getElementById('cut-ok').textContent`));
+    check('the cut shows how many pieces', await evaluate(`document.getElementById('cut-ok').textContent === 'Cut 4 frames'`), await evaluate(`document.getElementById('cut-ok').textContent`));
     await evaluate(`document.getElementById('cut-ok').click()`);
     await sleep(1500);
     check('the pieces are files to assign', await evaluate(`(() => { const s = document.getElementById('files-search'); s.value = '(row'; s.dispatchEvent(new Event('input')); return document.querySelectorAll('#files-list .file-card').length; })()`) === 4);
@@ -1817,7 +1817,7 @@ try {
     await shot('9-image-type.png');
     check('own image types: added, sized, renamed, drawn that size, deleted and back with Undo', own === 'Big cards 250 100 4 3|true|Big cards|0|picture|1|true', own);
     await evaluate(`(() => { document.getElementById('templates-dialog').close(); return 1; })()`);
-    // Cut: a tileset is cut into its autotiles; Use all turns into Leave every piece out.
+    // Cut: a tileset is cut into its autotiles; Use all turns into Exclude every frame.
     const cut = await evaluate(`(async () => {
       document.getElementById('open-files').click(); await new Promise((r) => setTimeout(r, 300));
       document.querySelector('#files-tabs [data-tab="all"]').click();
@@ -1827,13 +1827,13 @@ try {
       if (!b) return 'no Cut button';
       b.click(); await new Promise((r) => setTimeout(r, 800));
       const grid = document.getElementById('cut-cols').value + 'x' + document.getElementById('cut-rows').value;
-      const preset = [...document.querySelectorAll('#cut-presets button')].some((x) => x.textContent.startsWith('Autotiles'));
+      const preset = [...document.querySelectorAll('#cut-presets button')].some((x) => x.textContent.startsWith('Frames of an image'));
       const all = document.getElementById('cut-all'); const before = all.textContent; all.click();
       const out = [grid, preset, before, all.textContent, document.getElementById('cut-ok').textContent].join('|');
       document.getElementById('cut-dialog').close(); q.value = ''; q.dispatchEvent(new Event('input'));
       return out;
     })()`);
-    check('Cut: a tileset is cut into its autotiles (8 x 4); every piece can be left out and taken again', cut === '8x4|true|Leave every piece out|Use all|Cut out 0 pieces', cut);
+    check('Cut: a tileset is cut into its autotiles (8 x 4); every piece can be left out and taken again', cut === '8x4|true|Exclude every frame|Use all|Cut 0 frames', cut);
     // Packs: every pack, top to bottom, each with its credits line.
     const packs = await evaluate(`(async () => {
       document.querySelector('#files-tabs [data-tab="packs"]').click(); await new Promise((r) => setTimeout(r, 300));
